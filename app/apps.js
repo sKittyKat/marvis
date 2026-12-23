@@ -136,7 +136,7 @@ class InstalledApps {
           .trim(),
       )
       .filter((name) => /^[\p{L}][\p{L}\p{N} .+-]{2,24}$/u.test(name))
-      .filter((name) => !never.test(name) && !/marvis|opensky|windows|webview|frame host|manager|helper|service|update/i.test(name));
+      .filter((name) => !never.test(name) && !/marvis|windows|webview|frame host|manager|helper|service|update/i.test(name));
     return [...new Set(said)].slice(0, 8);
   }
   async launch(name) {

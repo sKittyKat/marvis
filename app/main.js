@@ -14,13 +14,6 @@ const {
   powerMonitor,
   shell,
 } = require("electron");
-// Marvis grew out of Opensky and keeps its folder, with the settings, the keys and
-// the models that are already there.
-if (!app.commandLine.hasSwitch("user-data-dir"))
-  app.setPath(
-    "userData",
-    require("node:path").join(app.getPath("appData"), "Opensky"),
-  );
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly = process.env.MARVIS_WAYLAND_LOCAL === "1";
@@ -1388,9 +1381,7 @@ handle("permissions", async (action) => {
   if (action === "mic" && process.platform === "win32")
     shell.openExternal("ms-settings:privacy-microphone");
   if (action === "help" && linux)
-    shell.openExternal(
-      "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
-    );
+    shell.openExternal("https://github.com/sKittyKat/marvis#readme");
   return permissionState();
 });
 // Both setup and Computer check discard the picture locally. Hyprland
@@ -2238,6 +2229,16 @@ function finish(message, kind = "done") {
   end(kind, message);
   ui("busy", false);
   if (again) return carryOn();
+  // One request for each call. The microphone goes back to waiting for
+  // "Marvis", and the AI still remembers what was said.
+  if (voice && minding && kind !== "missed" && !lesson && !numbers.active) {
+    const token = epoch;
+    setImmediate(() => {
+      if (token === epoch && voice && !busy && !hearing && !reviewing())
+        stop("", true);
+    });
+    return;
+  }
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -3691,8 +3692,7 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
-  voiceGuide:
-    "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",
+  voiceGuide: "https://github.com/sKittyKat/marvis#readme",
 };
 handle("getKey", (id) => {
   if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);

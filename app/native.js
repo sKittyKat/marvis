@@ -52,7 +52,7 @@ function quartz() {
   const lib = ffi.load(
     "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
   );
-  const point = ffi.struct("SkyPoint", { x: "double", y: "double" });
+  const point = ffi.struct("MarvisPoint", { x: "double", y: "double" });
   const mouse = lib.func("CGEventCreateMouseEvent", "void *", [
     "void *",
     "int",

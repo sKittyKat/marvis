@@ -1,7 +1,7 @@
 // Guides the practice tasks. It only shows what setup sends and reports which
 // button was pressed. The tasks themselves run through the bar.
 const $ = (id) => document.getElementById(id);
-const tell = (action) => () => sky.send("coach", action);
+const tell = (action) => () => marvis.send("coach", action);
 function guide(card) {
   if (!card) return;
   $("title").textContent = card.title;
@@ -19,7 +19,7 @@ function guide(card) {
   );
   if (document.hasFocus()) $("title").focus();
 }
-sky.on((name, data) => {
+marvis.on((name, data) => {
   if (name === "guide") guide(data);
   if (name === "focus")
     (data ? $("row").lastElementChild : $("title"))?.focus();
@@ -39,13 +39,13 @@ document.onkeydown = (event) => {
     : event.target === row.lastElementChild;
   if (!leave) return;
   event.preventDefault();
-  sky.send("coach", event.shiftKey ? "bar:last" : "bar");
+  marvis.send("coach", event.shiftKey ? "bar:last" : "bar");
 };
-new ResizeObserver(() => sky.send("height", $("coach").offsetHeight)).observe(
+new ResizeObserver(() => marvis.send("height", $("coach").offsetHeight)).observe(
   $("coach"),
 );
-sky.invoke("settings").then(async (prefs) => {
+marvis.invoke("settings").then(async (prefs) => {
   setPlatform(prefs.platform);
   setUiLanguage(prefs.locale);
-  guide(await sky.invoke("setup", "card"));
+  guide(await marvis.invoke("setup", "card"));
 });

@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 let kind = "ctl";
 $("tile").ondragstart = (event) => {
   event.preventDefault();
-  sky.send("drag");
+  marvis.send("drag");
 };
 // Dragging always has another way: Finder shows Marvis, and the + button
 // below the list adds it.
@@ -11,18 +11,18 @@ $("tile").onclick = () => {
   $("text").textContent = tr(
     "Press + below the list, then choose Marvis. Finder shows where it is.",
   );
-  sky.send("reveal");
+  marvis.send("reveal");
 };
-$("later").onclick = () => sky.send("later");
-sky.on((name, state) => {
+$("later").onclick = () => marvis.send("later");
+marvis.on((name, state) => {
   if (name !== "access") return;
   const [input, screen] = $("pips").children;
   input.className = state.input === "ready" ? "now" : "";
   screen.className = state.screen === "ready" ? "now" : "";
 });
-sky.invoke("setup", "helperKind").then(async (now) => {
+marvis.invoke("setup", "helperKind").then(async (now) => {
   kind = now;
-  const prefs = await sky.invoke("settings");
+  const prefs = await marvis.invoke("settings");
   setPlatform(prefs.platform);
   setUiLanguage(prefs.locale);
   $("title").textContent = tr("Drag Marvis into the list");

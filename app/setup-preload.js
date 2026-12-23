@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer: ipc } = require("electron");
-contextBridge.exposeInMainWorld("sky", {
+contextBridge.exposeInMainWorld("marvis", {
   on: (fn) => {
     ipc.on("setup", (_, name, data) => fn(name, data));
   },

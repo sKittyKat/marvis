@@ -58,7 +58,7 @@ function wantedWidth() {
 function resize(width, height) {
   if (width === size.width && height === size.height) return;
   size = { width, height };
-  sky.send("resize", width, height);
+  marvis.send("resize", width, height);
 }
 function fit() {
   setRoom();
@@ -188,7 +188,7 @@ function show(next, text = "") {
 let updateRequest;
 function answerUpdate(action = "dismiss") {
   if (updateRequest === undefined) return;
-  sky.send("next", action, updateRequest);
+  marvis.send("next", action, updateRequest);
   updateRequest = undefined;
 }
 function closeSheet() {
@@ -225,7 +225,7 @@ function inline(text) {
               {
                 role: "link",
                 tabindex: "0",
-                onclick: () => sky.invoke("openLink", part).catch(fail),
+                onclick: () => marvis.invoke("openLink", part).catch(fail),
                 onkeydown: (e) => e.key === "Enter" && e.currentTarget.click(),
               },
               part,
@@ -293,8 +293,8 @@ function notice({
       refresh();
       if (request !== undefined) return;
       if (b.act === "settings") openSettings(b.page);
-      else if (b.act === "mic") sky.invoke("permissions", "mic").catch(fail);
-      else sky.send("next", b.act);
+      else if (b.act === "mic") marvis.invoke("permissions", "mic").catch(fail);
+      else marvis.send("next", b.act);
     });
   const buttons = [left && button("sec", left), right && button("pri", right)];
   openSheet(
@@ -323,7 +323,7 @@ function offer(data = offered) {
   notice(data);
   $("sheet").dataset.kind = "offer";
   closing = data.close;
-  if (data.seen) sky.send("next", data.seen);
+  if (data.seen) marvis.send("next", data.seen);
 }
 function fail(e) {
   notice({
@@ -371,7 +371,7 @@ panel.onmouseleave = () => {
 };
 input.oninput = () => {
   refresh();
-  if (!lesson && !prefs?.wayland && input.value.length % 8 === 1) sky.send("warm");
+  if (!lesson && !prefs?.wayland && input.value.length % 8 === 1) marvis.send("warm");
   if (input.value.trim()) readyScreen();
   else notNeeded();
 };
@@ -453,7 +453,7 @@ async function startDoze() {
     node.port.onmessage = ({ data }) => {
       if (doze !== mine) return;
       mine.at = performance.now();
-      sky.send("wake", data);
+      marvis.send("wake", data);
     };
     mine.context
       .createMediaStreamSource(mic)
@@ -485,7 +485,7 @@ function borrowDoze() {
 }
 async function startVoice(automatic, trialId) {
   const v = version;
-  const session = await sky.invoke("voice", automatic, trialId);
+  const session = await marvis.invoke("voice", automatic, trialId);
   if (v !== version || !session) return;
   voice = true;
   show("listening");
@@ -498,7 +498,7 @@ async function startVoice(automatic, trialId) {
   stream = mic;
   function audioFailed() {
     if (v !== version) return;
-    sky.send("stop", "microphone");
+    marvis.send("stop", "microphone");
     // Drop queued audio and release capture before the main process replies.
     reset();
   }
@@ -531,7 +531,7 @@ async function startVoice(automatic, trialId) {
       refresh();
     }
     wave.set(loudness(data));
-    sky.send("audio", data);
+    marvis.send("audio", data);
   };
   context
     .createMediaStreamSource(stream)
@@ -553,14 +553,14 @@ $("command").onsubmit = async (e) => {
     clearTimeout(startErrorTimer);
     closeSheet();
     // Keep a rejected edit in place. Only the main process can end review.
-    if (lesson?.editor) sky.send("command", input.value, lesson.editor);
+    if (lesson?.editor) marvis.send("command", input.value, lesson.editor);
     else {
-      sky.send("command", input.value);
+      marvis.send("command", input.value);
       input.value = "";
     }
     refresh();
   } else if (lesson || prefs?.wayland || prefs?.voice === false) return;
-  else if (voice) sky.send("stop");
+  else if (voice) marvis.send("stop");
   else await beginVoice();
 };
 // A second press while voice is still connecting would open another
@@ -580,7 +580,7 @@ async function beginVoice(automatic = false, trialId) {
     // Stop can close the AudioContext while addModule is still loading.
     // A cancelled start must never shut down the next recording.
     if (requested !== version) return;
-    sky.send("stop");
+    marvis.send("stop");
     startErrorTimer = setTimeout(() => fail(e), 60);
   } finally {
     if (starting === requested) starting = undefined;
@@ -619,7 +619,7 @@ function typeInstead(e) {
   // After a pause the microphone can still be on.
   if (!paused || voice) {
     reset();
-    sky.send("stop");
+    marvis.send("stop");
   }
   input.value += e.key;
   refresh();
@@ -629,10 +629,10 @@ closeReply.onclick = () => {
   if (closeReply.hidden || $("sheet").dataset.kind !== "reply") return;
   closeSheet();
   refresh();
-  sky.send("hide");
+  marvis.send("hide");
 };
-$("stop").onclick = () => sky.send("stop");
-$("carry").onclick = () => sky.send("next", "carry");
+$("stop").onclick = () => marvis.send("stop");
+$("carry").onclick = () => marvis.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   // Sending clears the prompt and turns Send into the microphone button.
@@ -659,19 +659,19 @@ document.onkeydown = (e) => {
     e.target === (e.shiftKey ? input : lastBarButton())
   ) {
     e.preventDefault();
-    return sky.send("next", e.shiftKey ? "practice:last" : "practice");
+    return marvis.send("next", e.shiftKey ? "practice:last" : "practice");
   }
   if (e.key !== "Escape") return typeInstead(e);
   if (!$("settings").hidden) settingsBack();
-  else if (lesson) sky.send("stop");
+  else if (lesson) marvis.send("stop");
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
     if (kind === "notice" && updateRequest === undefined)
-      sky.send("next", "dismiss");
-    if (kind === "offer" && closing) sky.send("next", closing);
+      marvis.send("next", "dismiss");
+    if (kind === "offer" && closing) marvis.send("next", closing);
     closeSheet();
     refresh();
-  } else sky.send("hide");
+  } else marvis.send("hide");
 };
 const screenCancelled = Error("Cancelled");
 function capture() {
@@ -698,7 +698,7 @@ function capture() {
     }
     display = s;
     s.getVideoTracks()[0].onended = () => {
-      if (s === display) sky.send("stop");
+      if (s === display) marvis.send("stop");
     };
     video.srcObject = s;
     const shows = await Promise.race([
@@ -898,7 +898,7 @@ $("command").addEventListener("pointerdown", (e) => {
   if (e.button || e.target.closest("button")) return;
   if (e.target === input && input.value) return;
   grip = { id: e.pointerId, x: e.screenX, y: e.screenY };
-  sky.send("drag", "start");
+  marvis.send("drag", "start");
 });
 addEventListener("pointermove", (e) => {
   if (grip?.id !== e.pointerId) return;
@@ -908,11 +908,11 @@ addEventListener("pointermove", (e) => {
     $("command").setPointerCapture(grip.id);
     panel.classList.add("moving");
   }
-  sky.send("drag", "move");
+  marvis.send("drag", "move");
 });
 function letGo(e) {
   if (grip?.id !== e.pointerId) return;
-  if (grip.moving) sky.send("drag", "end");
+  if (grip.moving) marvis.send("drag", "end");
   panel.classList.remove("moving");
   grip = undefined;
 }
@@ -954,7 +954,7 @@ function rest() {
   usedBefore = used;
   if (now - used < time || now < readUntil) return;
   used = now;
-  sky.send("hide", "unused");
+  marvis.send("hide", "unused");
 }
 setInterval(rest, 500);
 for (const name of ["pointermove", "pointerdown", "wheel", "keydown", "focus"])
@@ -969,7 +969,7 @@ for (const name of ["pointermove", "pointerdown", "wheel", "keydown", "focus"])
     },
     { capture: true, passive: true },
   );
-sky.on("ui", async (name, data) => {
+marvis.on("ui", async (name, data) => {
   switch (name) {
     case "prefs":
       applyPrefs(data);
@@ -1110,13 +1110,13 @@ sky.on("ui", async (name, data) => {
       break;
     case "media":
       try {
-        sky.send(
+        marvis.send(
           "result",
           data.id,
           await media(data.kind, data.arg, data.fresh, data.windowOnly),
         );
       } catch (e) {
-        sky.send("result", data.id, null, e.message);
+        marvis.send("result", data.id, null, e.message);
       }
   }
 });

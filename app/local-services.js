@@ -135,7 +135,11 @@ async function ready(name, request = fetch, signal) {
   if (
     health?.status !== "ok" ||
     (name === "minicpm" &&
-      (health.engine !== "comni" || health.opensky_local !== true))
+      // The build that only this computer can reach says so as “<name>_local”.
+      (health.engine !== "comni" ||
+        !Object.keys(health).some(
+          (key) => key.endsWith("_local") && health[key] === true,
+        )))
   ) {
     throw Error(
       "Start Studio’s loopback-only MiniCPM server on " +

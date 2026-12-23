@@ -1,33 +1,50 @@
-// Turns the installed Opensky 0.9.12 into Marvis, or back.
+// Turns the app it's built on, once installed, into Marvis, or back.
 //   node install.mjs                 back up, then install
-//   node install.mjs --undo          put Opensky back
+//   node install.mjs --undo          put the first app back
 //   node install.mjs --to <folder>   build a copy to try, without touching Windows
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const here = import.meta.dirname;
-const at = process.argv.indexOf("--to");
-const trial = at > 0 ? path.resolve(process.argv[at + 1]) : null;
-const undo = process.argv.includes("--undo");
-const installed = path.join(process.env.LOCALAPPDATA, "Programs", "opensky");
-const folder = trial ?? installed;
 const me = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8"));
 const name = me.productName;
-// What Marvis is built on. Another version has other files.
+// The app whose program files Marvis uses. Another version has other files.
+const first = "Opensky";
 const base = "0.9.12";
-const program = path.join(folder, name + ".exe");
-const original = path.join(folder, "Opensky.exe");
-// Electron looks for the part that handles crashes under the program's name.
-const crashes = (name) => path.join(folder, name + "_wer.dll");
-const code = path.join(folder, "resources/app.asar");
-const helper = path.join(folder, "resources/hands");
-const icon = path.join(folder, "resources/logo.ico");
+
+const undo = process.argv.includes("--undo");
+const at = process.argv.indexOf("--to");
+const trial = at > 0 ? path.resolve(process.argv[at + 1]) : null;
+const { LOCALAPPDATA, APPDATA } = process.env;
+const programs = {
+  own: path.join(LOCALAPPDATA, "Programs", name),
+  first: path.join(LOCALAPPDATA, "Programs", first.toLowerCase()),
+};
+const settings = {
+  own: path.join(APPDATA, name),
+  first: path.join(APPDATA, first),
+};
+const installed = fs.existsSync(programs.own) ? programs.own : programs.first;
+let folder = trial ?? installed;
+const file = (...parts) => path.join(folder, ...parts);
+
 const kept = {
   code: path.join(here, "backup", `app-${base}.asar`),
-  program: path.join(here, "backup", `Opensky-${base}.exe`),
+  program: path.join(here, "backup", `${first}-${base}.exe`),
+  files: path.join(here, "backup", "files"),
+  windows: path.join(here, "backup", "windows"),
+};
+// What else has the first name in it. Electron looks for the part that handles
+// crashes under the program's name.
+const helper = (name) => `resources/controls/${name.toLowerCase()}-controls.exe`;
+const others = {
+  uninstaller: `Uninstall ${first}.exe`,
+  updates: "resources/app-update.yml",
+  licence: "resources/LICENSE",
+  crashes: first + "_wer.dll",
+  controls: helper(first),
 };
 
 // An asar is a list of files as JSON, then the files one after another.
@@ -99,9 +116,9 @@ function pack(asar) {
   return Buffer.concat([head, ...bodies]);
 }
 
-// The two small programs in helper/ are built with the compiler of Windows.
 const run = (file, args) =>
   execFileSync(file, args, { encoding: "utf8", windowsHide: true });
+// The small programs in helper/ are built with the compiler of Windows.
 function compile(source, to, refs = []) {
   const net = path.join(
     process.env.SystemRoot,
@@ -116,10 +133,17 @@ function compile(source, to, refs = []) {
 }
 const powershell = (...args) =>
   run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args]);
-const windows = (from, to, name, icon, version) =>
+function windows(from, was, now, version, icon, ...more) {
+  fs.mkdirSync(kept.windows, { recursive: true });
+  const say = { from, to: folder, was, name: now, version, icon };
   process.stdout.write(
-    powershell("-File", path.join(here, "helper/windows.ps1"), from, to, icon, name, version),
+    powershell(
+      ...["-File", path.join(here, "helper/windows.ps1")],
+      ...Object.entries(say).flatMap(([key, value]) => ["-" + key, value]),
+      ...["-kept", kept.windows, ...more],
+    ),
   );
+}
 
 // Written beside it first, so a failure never leaves half a file.
 function put(data, file) {
@@ -138,66 +162,116 @@ function keep(from, to) {
 const versionOf = (asar) =>
   JSON.parse(contents(asar, asar.list.files["package.json"])).version;
 const untouched = (asar) => !asar.list.files.app.files["claude.js"];
+// The programs and the settings go to folders with the other name, or neither.
+function move(from, to) {
+  const pairs = [
+    [programs[from], programs[to]],
+    [settings[from], settings[to]],
+  ];
+  const done = [];
+  for (const [a, b] of pairs) {
+    if (!fs.existsSync(a) || a === b) continue;
+    if (fs.existsSync(b)) {
+      if (a === programs[from]) throw Error(`There is already something in ${b}`);
+      console.log(`${b} is used as it is, and ${a} stays.`);
+      continue;
+    }
+    try {
+      fs.renameSync(a, b);
+      done.push([a, b]);
+    } catch (error) {
+      for (const [a, b] of done.reverse()) fs.renameSync(b, a);
+      throw Error(`Couldn’t rename ${a}. Close what is open in it, then run this again.`, { cause: error });
+    }
+  }
+  folder = programs[to];
+}
 
-if (trial && !fs.existsSync(code))
+if (trial && !fs.existsSync(file("resources/app.asar")))
   fs.cpSync(installed, trial, { recursive: true });
-if (!fs.existsSync(code))
-  throw Error(`Install Opensky ${base} first. Marvis is built on it.`);
+if (!fs.existsSync(file("resources/app.asar")))
+  throw Error(`Install ${first} ${base} first. Marvis uses its program files.`);
 const open = powershell(
   "-Command",
-  `@(Get-Process Opensky, ${name} -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${folder.replaceAll("'", "''")}\\*' }).Count`,
+  `@(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('${folder.replaceAll("'", "''")}\\') }).Count`,
 );
 if (Number(open))
   throw Error(`${name} is still open. Quit it, then run this again.`);
 
-const current = read(code);
-if (undo) {
-  if (untouched(current)) console.log("Opensky is already the original.");
-  else {
-    put(fs.readFileSync(kept.program), original);
-    put(fs.readFileSync(kept.code), code);
-    fs.rmSync(program, { force: true });
-    fs.rmSync(crashes(name), { force: true });
-    fs.rmSync(helper, { recursive: true, force: true });
-    if (!trial) windows(program, original, "Opensky", original, base);
-    fs.rmSync(icon, { force: true });
-    console.log("Opensky is back as it was.");
+const from = folder;
+const current = read(file("resources/app.asar"));
+if (undo && untouched(current)) console.log(`${first} is already the original.`);
+else if (undo) {
+  if (!trial) move("own", "first");
+  for (const one of Object.values(others)) {
+    fs.mkdirSync(path.dirname(file(one)), { recursive: true });
+    put(fs.readFileSync(path.join(kept.files, one)), file(one));
   }
+  put(fs.readFileSync(kept.program), file(first + ".exe"));
+  put(fs.readFileSync(kept.code), file("resources/app.asar"));
+  for (const one of [name + ".exe", name + "_wer.dll", helper(name), "resources/remove.ps1", "resources/logo.ico"])
+    fs.rmSync(file(one), { force: true });
+  fs.rmSync(file("resources/hands"), { recursive: true, force: true });
+  if (!trial) windows(from, name, first, base, file(first + ".exe"), "-back");
+  console.log(`${first} is back as it was.`);
 } else {
+  // Everything that will be needed to go back is kept before anything changes.
   if (untouched(current)) {
     if (versionOf(current) !== base)
       throw Error(
-        `Marvis is built on Opensky ${base}, and this is ${versionOf(current)}. Nothing was changed.`,
+        `Marvis uses ${first} ${base}, and this is ${versionOf(current)}. Nothing was changed.`,
       );
-    keep(code, kept.code);
+    keep(file("resources/app.asar"), kept.code);
   }
-  if (fs.existsSync(original)) keep(original, kept.program);
-  const result = pack(read(kept.code));
-  // The program file is large, so it's only made again for a reason.
-  const sources = ["helper/program.cs", "assets/icon.ico", "package.json"];
-  const made = fs.existsSync(program) && fs.statSync(program).mtimeMs;
-  if (sources.some((file) => fs.statSync(path.join(here, file)).mtimeMs > made)) {
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), "marvis-"));
-    try {
-      const maker = path.join(work, "program.exe");
-      compile("program.cs", maker);
-      run(maker, [kept.program, program + ".new", path.join(here, "assets/icon.ico"), name, me.version]);
-      fs.renameSync(program + ".new", program);
-    } finally {
-      fs.rmSync(work, { recursive: true, force: true });
-      fs.rmSync(program + ".new", { force: true });
+  if (fs.existsSync(file(first + ".exe"))) keep(file(first + ".exe"), kept.program);
+  for (const one of Object.values(others))
+    if (fs.existsSync(file(one))) keep(file(one), path.join(kept.files, one));
+  for (const one of [kept.code, kept.program, ...Object.values(others).map((one) => path.join(kept.files, one))])
+    if (!fs.existsSync(one)) throw Error(`${one} is missing. Nothing was changed.`);
+
+  const icon = path.join(here, "assets/icon.ico");
+  const work = file("new");
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(work);
+  const made = {};
+  try {
+    const maker = path.join(work, "maker.exe");
+    compile("program.cs", maker);
+    const program = name + ".exe";
+    // The program file is large, so it's only made again for a reason.
+    const sources = ["helper/program.cs", "assets/icon.ico", "package.json"];
+    const time = fs.existsSync(file(program)) && fs.statSync(file(program)).mtimeMs;
+    if (sources.some((one) => fs.statSync(path.join(here, one)).mtimeMs > time)) {
+      made[program] = "program.exe";
+      run(maker, [kept.program, path.join(work, "program.exe"), icon, program, name, name, me.version]);
     }
+    made[helper(name)] = "controls.exe";
+    run(maker, [
+      ...[path.join(kept.files, others.controls), path.join(work, "controls.exe"), "-"],
+      ...[path.basename(helper(name)), name + " screen controls", name, me.version],
+    ]);
+    made["resources/hands/marvis-hands.exe"] = "hands.exe";
+    compile("hands.cs", path.join(work, "hands.exe"), [
+      ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"],
+      ...["System.Web.Extensions", "System.Data"],
+    ]);
+    made["resources/app.asar"] = "app.asar";
+    fs.writeFileSync(path.join(work, "app.asar"), pack(read(kept.code)));
+    if (!trial && folder !== programs.own) move("first", "own");
+    fs.rmSync(file("resources/hands"), { recursive: true, force: true });
+    for (const [to, one] of Object.entries(made)) {
+      fs.mkdirSync(path.dirname(file(to)), { recursive: true });
+      fs.renameSync(file("new", one), file(to));
+    }
+  } finally {
+    fs.rmSync(file("new"), { recursive: true, force: true });
   }
-  fs.rmSync(helper, { recursive: true, force: true });
-  fs.mkdirSync(helper, { recursive: true });
-  compile("hands.cs", path.join(helper, "marvis-hands.exe"), [
-    ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"],
-    ...["System.Web.Extensions", "System.Data"],
-  ]);
-  if (fs.existsSync(crashes("Opensky"))) fs.copyFileSync(crashes("Opensky"), crashes(name));
-  put(result, code);
-  fs.copyFileSync(path.join(here, "assets/icon.ico"), icon);
-  fs.rmSync(original, { force: true });
-  if (!trial) windows(original, program, name, icon, me.version);
+  fs.copyFileSync(icon, file("resources/logo.ico"));
+  fs.copyFileSync(path.join(here, "helper/remove.ps1"), file("resources/remove.ps1"));
+  fs.copyFileSync(path.join(kept.files, others.crashes), file(name + "_wer.dll"));
+  for (const one of [first + ".exe", ...Object.values(others)])
+    fs.rmSync(file(one), { force: true });
+  fs.copyFileSync(path.join(here, "LICENSE"), file(others.licence));
+  if (!trial) windows(from, first, name, me.version, file("resources/logo.ico"));
   console.log(`${name} ${me.version} is in ${folder}`);
 }

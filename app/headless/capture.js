@@ -224,8 +224,8 @@ function quartz() {
   const lib = ffi.load(
     "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
   );
-  const point = ffi.struct("SkyCapturePoint", { x: "double", y: "double" });
-  const rect = ffi.struct("SkyCaptureRect", { origin: point, size: point });
+  const point = ffi.struct("MarvisCapturePoint", { x: "double", y: "double" });
+  const rect = ffi.struct("MarvisCaptureRect", { origin: point, size: point });
   const main = lib.func("uint32_t CGMainDisplayID()");
   const displayBounds = lib.func("CGDisplayBounds", rect, ["uint32_t"]);
   const create = lib.func("void *CGEventCreate(void *)");
@@ -333,8 +333,8 @@ function user32() {
   const lib = ffi.load("user32.dll");
   const aware = lib.func("int SetProcessDpiAwarenessContext(intptr_t)");
   const metric = lib.func("int GetSystemMetrics(int)");
-  const point = ffi.struct("SkyCapturePOINT", { x: "int32_t", y: "int32_t" });
-  const where = lib.func("int GetCursorPos(_Out_ SkyCapturePOINT *)");
+  const point = ffi.struct("MarvisCapturePOINT", { x: "int32_t", y: "int32_t" });
+  const where = lib.func("int GetCursorPos(_Out_ MarvisCapturePOINT *)");
   aware(-4);
   return {
     bounds: () => ({ x: 0, y: 0, width: metric(0), height: metric(1) }),
@@ -350,8 +350,8 @@ function user32() {
 function shot(kind, r) {
   const head = `$ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-Add-Type -Namespace Sky -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
-[void][Sky.Dpi]::SetProcessDPIAware()
+Add-Type -Namespace Marvis -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][Marvis.Dpi]::SetProcessDPIAware()
 $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $o=New-Object System.IO.MemoryStream
 `;

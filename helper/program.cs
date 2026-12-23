@@ -1,11 +1,10 @@
-// Makes Marvis.exe from the program file Marvis is built on: another name,
-// version and icon in its details, and nothing else. The signature goes, because
-// it was for the file as it came. The first author stays named in the details.
-//   program.exe <from.exe> <to.exe> <icon.ico> <name> <version>
+// Gives a program file another name, version and, if there is one, icon in its
+// details, and changes nothing else. The signature goes, because it was for the
+// file as it came. The licence that names the authors lies beside the program.
+//   program.exe <from.exe> <to.exe> <icon.ico or -> <file name> <title> <product> <version>
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -48,7 +47,7 @@ static class Program
         return all;
     }
 
-    static byte[] Details(FileVersionInfo was, string name, string version)
+    static byte[] Details(string file, string title, string product, string version)
     {
         var parts = Array.ConvertAll((version + ".0").Split('.'), uint.Parse);
         uint high = parts[0] << 16 | parts[1], low = parts[2] << 16 | parts[3];
@@ -57,23 +56,42 @@ static class Program
         foreach (var number in new uint[] { 0xFEEF04BD, 0x10000, high, low, high, low, 0x3F, 0, 0x40004, 1, 0, 0, 0 }) write.Write(number);
         var texts = new List<byte[]>();
         Action<string, string> say = (key, value) => texts.Add(Block(key, true, Encoding.Unicode.GetBytes((value ?? "") + "\0")));
-        say("CompanyName", was.CompanyName);
-        say("FileDescription", name);
+        say("CompanyName", product);
+        say("FileDescription", title);
         say("FileVersion", version);
-        say("InternalName", name);
-        say("LegalCopyright", was.LegalCopyright);
-        say("OriginalFilename", name + ".exe");
-        say("ProductName", name);
+        say("InternalName", file);
+        say("LegalCopyright", "MIT licence, see the LICENSE file");
+        say("OriginalFilename", file);
+        say("ProductName", product);
         say("ProductVersion", version);
         return Block("VS_VERSION_INFO", false, fixedInfo.ToArray(),
             Block("StringFileInfo", true, new byte[0], Block("040904b0", true, new byte[0], texts.ToArray())),
             Block("VarFileInfo", true, new byte[0], Block("Translation", false, new byte[] { 0x09, 0x04, 0xB0, 0x04 })));
     }
 
+    // An .ico is a list and then the pictures. In a program each picture is on its
+    // own, and the list has their numbers in place of where they start.
+    static void Icons(IntPtr update, byte[] ico, IntPtr name, ushort language)
+    {
+        const int first = 700;
+        var list = new MemoryStream();
+        list.Write(ico, 0, 6);
+        for (int i = 0; i < BitConverter.ToUInt16(ico, 4); i++)
+        {
+            int at = 6 + i * 16, size = BitConverter.ToInt32(ico, at + 8), start = BitConverter.ToInt32(ico, at + 12);
+            var picture = new byte[size];
+            Array.Copy(ico, start, picture, 0, size);
+            Must(UpdateResource(update, new IntPtr(Icon), new IntPtr(first + i), language, picture, size), "Icon");
+            list.Write(ico, at, 12);
+            list.Write(BitConverter.GetBytes((ushort)(first + i)), 0, 2);
+        }
+        var names = list.ToArray();
+        Must(UpdateResource(update, new IntPtr(GroupIcon), name, language, names, names.Length), "Icons");
+    }
+
     static int Main(string[] args)
     {
-        string from = args[0], to = args[1], icon = args[2], name = args[3], version = args[4];
-        var was = FileVersionInfo.GetVersionInfo(from);
+        string from = args[0], to = args[1], icon = args[2];
         // Where the details and the first icon are. A name can be a number or text.
         ushort versionLanguage = 1033, iconLanguage = 1033;
         var versionName = new IntPtr(1);
@@ -100,28 +118,10 @@ static class Program
             if (!ImageRemoveCertificate(file.SafeFileHandle.DangerousGetHandle(), 0))
                 Console.WriteLine("It had no signature.");
 
-        // An .ico is a list and then the pictures. In a program each picture is on
-        // its own, and the list has their numbers in place of where they start.
-        var ico = File.ReadAllBytes(icon);
-        int count = BitConverter.ToUInt16(ico, 4);
-        var list = new MemoryStream();
-        list.Write(ico, 0, 6);
         var update = BeginUpdateResource(to, false);
         Must(update != IntPtr.Zero, "Change");
-        const int first = 700;
-        for (int i = 0; i < count; i++)
-        {
-            int at = 6 + i * 16, size = BitConverter.ToInt32(ico, at + 8), start = BitConverter.ToInt32(ico, at + 12);
-            var picture = new byte[size];
-            Array.Copy(ico, start, picture, 0, size);
-            Must(UpdateResource(update, new IntPtr(Icon), new IntPtr(first + i), iconLanguage, picture, size), "Icon");
-            list.Write(ico, at, 12);
-            list.Write(BitConverter.GetBytes((ushort)(first + i)), 0, 2);
-        }
-        if (iconText != null) iconName = Marshal.StringToHGlobalUni(iconText);
-        var names = list.ToArray();
-        Must(UpdateResource(update, new IntPtr(GroupIcon), iconName, iconLanguage, names, names.Length), "Icons");
-        var details = Details(was, name, version);
+        if (icon != "-") Icons(update, File.ReadAllBytes(icon), iconText == null ? iconName : Marshal.StringToHGlobalUni(iconText), iconLanguage);
+        var details = Details(args[3], args[4], args[5], args[6]);
         Must(UpdateResource(update, new IntPtr(VersionInfo), versionName, versionLanguage, details, details.Length), "Details");
         Must(EndUpdateResource(update, false), "Save");
         return 0;

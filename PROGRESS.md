@@ -3,17 +3,17 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
+Updated 2026-12-24 06:39 · 40 completed · 1 in progress · 1 not started
 
 ## To do
 
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
-| 1 | Find how Opensky connects to an AI | Completed | 2026-12-23 23:32 |
+| 1 | Find how the app connects to an AI | Completed | 2026-12-23 23:32 |
 | 2 | Check what a Claude subscription allows | Completed | 2026-12-23 23:32 |
 | 3 | Write the Claude connection | Completed | 2026-12-23 23:34 |
 | 4 | Test with the real Claude sign-in | Completed | 2026-12-23 23:41 |
-| 5 | Update the installed Opensky, with a backup | Completed | 2026-12-23 23:42 |
+| 5 | Update the installed app, with a backup | Completed | 2026-12-23 23:42 |
 | 6 | Check Claude in the running app | Completed | 2026-12-23 23:42 |
 | 7 | Delete the test copy | Completed | 2026-12-23 23:42 |
 
@@ -21,11 +21,11 @@ Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
 
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
-| 8 | Look at how Opensky opens, listens and animates | Completed | 2026-12-23 23:57 |
-| 9 | Add the “open sky” wake phrase, heard only on this PC | Completed | 2026-12-24 00:22 |
+| 8 | Look at how the app opens, listens and animates | Completed | 2026-12-23 23:57 |
+| 9 | Add a wake phrase, heard only on this PC | Completed | 2026-12-24 00:22 |
 | 10 | Smooth the bar's opening, closing and resizing | Completed | 2026-12-24 00:22 |
 | 11 | Test the wake phrase, false alarms and smoothness | Completed | 2026-12-24 00:25 |
-| 12 | Update the installed Opensky and check it | Completed | 2026-12-24 00:25 |
+| 12 | Update the installed app and check it | Completed | 2026-12-24 00:25 |
 | 13 | Check a click on a button with the new version, while the PC is idle | Completed | 2026-12-24 02:31 |
 | 14 | Look again and carry on instead of the “target changed” Paused card | Completed | 2026-12-24 00:39 |
 | 15 | Use click.svg as the logo in the bar, windows, tray and taskbar | Completed | 2026-12-24 00:42 |
@@ -38,7 +38,7 @@ Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
 | 17 | Faster answers and actions | Completed | 2026-12-24 01:24 |
 | 18 | Understand requests better | Completed | 2026-12-24 01:24 |
 | 19 | Drag the bar anywhere | Completed | 2026-12-24 01:24 |
-| 20 | Make Opensky's pointer look like Claude's cursor | Completed | 2026-12-24 01:24 |
+| 20 | Make the pointer look like Claude's cursor | Completed | 2026-12-24 01:24 |
 
 ## Works beside me
 
@@ -48,7 +48,7 @@ Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
 | 22 | Click and type without taking the mouse | Completed | 2026-12-24 02:31 |
 | 23 | Add a switch to skip questions before risky actions | Completed | 2026-12-24 02:11 |
 | 24 | Try Illustrator and Photoshop scripting on a real document | Not Started |  |
-| 25 | Update the installed Opensky with it | Completed | 2026-12-24 02:31 |
+| 25 | Update the installed app with it | Completed | 2026-12-24 02:31 |
 | 26 | Stop waiting for apps that never answer, such as After Effects | Completed | 2026-12-24 03:29 |
 | 27 | Run simple requests at once, without AI | Completed | 2026-12-24 03:29 |
 | 28 | Give Claude a head start, and more thought for project work | Completed | 2026-12-24 03:29 |
@@ -64,8 +64,10 @@ Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
 
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
-| 36 | Rename Opensky to Marvis | Completed | 2026-12-24 06:19 |
+| 36 | Rename the app to Marvis | Completed | 2026-12-24 06:19 |
 | 37 | Make “Marvis” the word that calls it | Completed | 2026-12-24 06:19 |
 | 38 | Turn the patches into Marvis's own source, with an installer | Completed | 2026-12-24 06:19 |
 | 39 | Update the installed app to Marvis | Completed | 2026-12-24 06:19 |
 | 40 | Create the public repository on sKittyKat and push it | Completed | 2026-12-24 06:20 |
+| 41 | Replace what is left of the old name: folders, helpers, uninstaller, links, code | Completed | 2026-12-24 06:39 |
+| 42 | Update the installed app to 1.0.1 and push | In Progress |  |

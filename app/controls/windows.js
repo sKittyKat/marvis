@@ -74,9 +74,9 @@ function sameTarget(reply, window, expected) {
 }
 
 // It's a small program of its own, because one app that doesn't answer can block
-// Windows UI Automation for good. An installed copy has it signed beside the
-// archive that this file is in. From source, npm start builds it into vendor.
-const helperFile = "opensky-controls.exe";
+// Windows UI Automation for good. An installed copy has it beside the archive
+// that this file is in.
+const helperFile = "marvis-controls.exe";
 function helperPath(arch = process.arch, folder = __dirname) {
   const root = path.join(folder, "../..");
   return path.basename(root) === "app.asar"

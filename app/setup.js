@@ -138,13 +138,13 @@ function go(next, problem = "") {
   scene.climb(heights[next]);
   $("win").classList.toggle("bright", next === "ready");
   rail();
-  sky.send("step", next);
+  marvis.send("step", next);
   screens[next]();
   // Keyboard and screen reader start at the heading, then the main button.
   (view.querySelector("input") || view.querySelector("h1"))?.focus();
 }
 function after() {
-  if (single) return sky.send("close");
+  if (single) return marvis.send("close");
   const list = path();
   go(list[at(step) + 1]);
 }
@@ -215,14 +215,14 @@ const screens = {
         foot(
           link(tr("Open the guide"), () => {
             guideVisit = visit;
-            return sky.invoke("getKey", "voiceGuide");
+            return marvis.invoke("getKey", "voiceGuide");
           }),
           next,
         ),
       );
       // Check only the configured loopback server. Leave the microphone off
       // until the person presses the button, even if the server is ready.
-      sky
+      marvis
         .invoke("setup", "checkWhisper")
         .catch(() => false)
         .then((available) => {
@@ -325,7 +325,7 @@ const screens = {
       foot(link(tr("Skip"), after)),
     );
     const mine = token;
-    sky.invoke("setup", "listen").catch((error) => voiceTrouble(error, mine));
+    marvis.invoke("setup", "listen").catch((error) => voiceTrouble(error, mine));
     setTimeout(() => {
       if (mine === token && !$("next"))
         $("sub").textContent = tr(
@@ -455,12 +455,12 @@ const screens = {
       });
     };
     try {
-      await sky.invoke("connector");
+      await marvis.invoke("connector");
       if (!current()) return;
       progress.hidden = true;
       add.state("ok", tr("Added"));
       sign.state("go", tr("Waiting for you"));
-      const models = await sky.invoke("account", true);
+      const models = await marvis.invoke("account", true);
       if (!current()) return;
       sign.state("ok", tr("Signed in"));
       pick.state("go");
@@ -470,7 +470,7 @@ const screens = {
           .find(Boolean) || models[0];
       if (!best)
         throw Error("Your plan has no model that can see the screen yet.");
-      prefs = await sky.invoke("connect", {
+      prefs = await marvis.invoke("connect", {
         connection: "chatgpt",
         model: best.id,
       });
@@ -513,11 +513,11 @@ const screens = {
     );
     const mine = token;
     try {
-      const [best] = await sky.invoke("account", "claude");
+      const [best] = await marvis.invoke("account", "claude");
       if (mine !== token) return;
       sign.state("ok", tr("Signed in"));
       pick.state("go");
-      prefs = await sky.invoke("connect", {
+      prefs = await marvis.invoke("connect", {
         connection: "claude",
         model: best.id,
       });
@@ -570,7 +570,7 @@ const screens = {
       if (busy || mine !== token) return;
       working(true);
       try {
-        const state = await sky.invoke("onDevice", action);
+        const state = await marvis.invoke("onDevice", action);
         if (mine !== token) return;
         working(false);
         $("sub").textContent = description;
@@ -651,7 +651,7 @@ const screens = {
       if (busy || mine !== token) return;
       working(true);
       try {
-        const saved = await sky.invoke("connect", {
+        const saved = await marvis.invoke("connect", {
           connection: "here",
           model: "qwen3-vl-2b",
         });
@@ -690,7 +690,7 @@ const screens = {
         next.disabled = true;
         next.textContent = tr("Checking…");
         try {
-          const saved = await sky.invoke("connect", {
+          const saved = await marvis.invoke("connect", {
             connection: choice.connection,
             model: choice.id,
             key: field.value.trim(),
@@ -802,7 +802,7 @@ const screens = {
             ...services.map((s) =>
               h(
                 "button",
-                { onclick: () => sky.invoke("getKey", s.keyPage) },
+                { onclick: () => marvis.invoke("getKey", s.keyPage) },
                 s.name,
               ),
             ),
@@ -907,7 +907,7 @@ const screens = {
       below.replaceChildren();
       save = null;
       try {
-        const { models, root, deferred } = await sky.invoke(
+        const { models, root, deferred } = await marvis.invoke(
           "inspectServer",
           tested,
           secret,
@@ -965,7 +965,7 @@ const screens = {
           const valid = begin(deferred && tr("Testing"));
           try {
             if (deferred) {
-              const checked = await sky.invoke(
+              const checked = await marvis.invoke(
                 "inspectServer",
                 root,
                 secret,
@@ -979,7 +979,7 @@ const screens = {
                 return;
               }
             }
-            const saved = await sky.invoke("connect", {
+            const saved = await marvis.invoke("connect", {
               connection: "custom",
               model,
               key: secret,
@@ -1213,7 +1213,7 @@ const screens = {
       const next = toggle.getAttribute("aria-checked") !== "true";
       toggle.setAttribute("aria-checked", String(next));
       try {
-        prefs = await sky.invoke("startAtLogin", next);
+        prefs = await marvis.invoke("startAtLogin", next);
       } catch {
         toggle.setAttribute("aria-checked", String(!next));
       }
@@ -1255,7 +1255,7 @@ const screens = {
       ),
       foot(
         prefs.startAtLoginAvailable && toggle,
-        primary(tr("Start using Marvis"), () => sky.invoke("setup", "finish")),
+        primary(tr("Start using Marvis"), () => marvis.invoke("setup", "finish")),
       ),
     );
   },
@@ -1308,7 +1308,7 @@ async function demo(text, canvas, mark, stop) {
 /* Voice */
 async function withoutVoice() {
   const visit = ++token;
-  const saved = await sky.invoke("set", "voice", false);
+  const saved = await marvis.invoke("set", "voice", false);
   if (visit !== token) return;
   prefs = saved;
   go("ai");
@@ -1317,19 +1317,19 @@ async function askMicrophone() {
   const visit = ++token;
   let saved = prefs;
   if (prefs.platform === "linux" && !prefs.packagedVoice)
-    saved = await sky.invoke("set", "localVoice", true);
+    saved = await marvis.invoke("set", "localVoice", true);
   if (visit !== token) return;
-  if (!saved.voice) saved = await sky.invoke("set", "voice", true);
+  if (!saved.voice) saved = await marvis.invoke("set", "voice", true);
   if (visit !== token) return;
-  const permissions = await sky.invoke("permissions", "askMic");
+  const permissions = await marvis.invoke("permissions", "askMic");
   if (visit !== token) return;
   prefs = { ...saved, permissions };
   if (mac() && prefs.permissions.mic !== "ready") return go("mic", "mic");
   go("voice");
 }
 async function micSettings() {
-  if (!prefs.voice) prefs = await sky.invoke("set", "voice", true);
-  await sky.invoke("permissions", "mic");
+  if (!prefs.voice) prefs = await marvis.invoke("set", "voice", true);
+  await marvis.invoke("permissions", "mic");
   if (!mac()) go("voice");
 }
 // macOS doesn't tell apps about the switch, so look for it.
@@ -1337,7 +1337,7 @@ async function watchMicrophone() {
   const mine = token;
   while (mine === token) {
     await pause(800);
-    prefs = await sky.invoke("settings");
+    prefs = await marvis.invoke("settings");
     if (mine === token && mac() && prefs.permissions.mic === "ready")
       return go("voice");
   }
@@ -1374,7 +1374,7 @@ function heard({ text, scroll, failed, reason }) {
   if (!$("next"))
     view.querySelector(".foot").lastChild.replaceWith(
       primary(tr("Continue"), () => {
-        sky.invoke("setup", "quiet");
+        marvis.invoke("setup", "quiet");
         after();
       }),
     );
@@ -1386,10 +1386,10 @@ async function openAccess(kind) {
   try {
     const action = kind === "ctl" ? "input" : "screen";
     const help = prefs.permissions[action] === "help";
-    const permissions = await sky.invoke("permissions", help ? "help" : action);
+    const permissions = await marvis.invoke("permissions", help ? "help" : action);
     if (visit !== token) return;
     prefs.permissions = permissions;
-    if (mac()) await sky.invoke("setup", "helper", kind);
+    if (mac()) await marvis.invoke("setup", "helper", kind);
     else {
       if (help) return go("access", "later");
       // Closing the test stream leaves the permission at "test". Remember
@@ -1408,7 +1408,7 @@ async function pressed() {
   if (step !== "shortcut" || $("next")) return;
   const keys = [...view.querySelectorAll(".kc")];
   for (const key of keys) key.classList.add("down");
-  sky.invoke("setup", "showBar");
+  marvis.invoke("setup", "showBar");
   await pause(220);
   for (const key of keys) key.classList.remove("down");
   if (step !== "shortcut" || $("next")) return;
@@ -1446,7 +1446,7 @@ function coach(done) {
   taskDone = done;
   const current = tasks[task];
   const phrase = say(tr(current.ask));
-  sky.send("guide", {
+  marvis.send("guide", {
     title: done
       ? tr(current.done[0])
       : tr(spoken() ? "Say {phrase}" : "Type {phrase}", { phrase }),
@@ -1471,7 +1471,7 @@ function coachButton(action) {
 }
 
 let onConnector = () => {};
-sky.on((name, data) => {
+marvis.on((name, data) => {
   if (name === "prefs") prefs = data;
   else if (name === "go") {
     single = !!prefs?.onboarded && !["welcome", "mic"].includes(data);
@@ -1485,7 +1485,7 @@ sky.on((name, data) => {
   else if (name === "ended" && step === "practice") {
     if (["done", "reply"].includes(data) && !taskDone) coach(true);
   } else if (name === "granted" && step === "access") {
-    sky.invoke("settings").then((next) => {
+    marvis.invoke("settings").then((next) => {
       prefs = next;
       const { input, screen } = prefs.permissions;
       go("access");
@@ -1495,7 +1495,7 @@ sky.on((name, data) => {
     });
   }
 });
-$("close").onclick = () => sky.send("close");
+$("close").onclick = () => marvis.send("close");
 document.onkeydown = (event) => {
   if (event.isComposing) return;
   if (event.key === "Enter" && event.target === view.querySelector("h1"))
@@ -1510,13 +1510,13 @@ window.addEventListener("focus", async () => {
   }
   const visit = token;
   const before = JSON.stringify(prefs.permissions);
-  const saved = await sky.invoke("settings");
+  const saved = await marvis.invoke("settings");
   if (visit !== token) return;
   prefs = saved;
   if (step === "access" && JSON.stringify(prefs.permissions) !== before)
     go("access", trouble);
 });
-Promise.all([sky.invoke("settings"), sky.invoke("setup", "begin")]).then(
+Promise.all([marvis.invoke("settings"), marvis.invoke("setup", "begin")]).then(
   ([saved, wanted]) => {
     prefs = saved;
     setPlatform(prefs.platform);

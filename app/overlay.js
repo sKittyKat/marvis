@@ -65,8 +65,8 @@ function tapPointer() {
   void peak.offsetWidth;
   peak.classList.add("tap");
 }
-sky.on("clear", () => document.body.replaceChildren());
-sky.on("mark", (s, pixel) => {
+marvis.on("clear", () => document.body.replaceChildren());
+marvis.on("mark", (s, pixel) => {
   if (s.action === "pointer") return movePointer(s, pixel);
   if (s.action === "tap") return tapPointer();
   if (s.action === "numbers") {

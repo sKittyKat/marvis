@@ -12,7 +12,7 @@ const here = () =>
         : "this computer",
   );
 const set = async (name, value) =>
-  applyPrefs(await sky.invoke("set", name, value));
+  applyPrefs(await marvis.invoke("set", name, value));
 // Run something from a page and show its problem there, not over it.
 const attempt = (fn) => async (value) => {
   $("settings").querySelector(".problem")?.remove();
@@ -38,8 +38,8 @@ function accessRows() {
   const { input, screen, mic } = prefs.permissions;
   const fix = (action) => () =>
     prefs.platform === "darwin" && action !== "mic"
-      ? sky.invoke("openSetup", "access").catch(fail)
-      : sky.invoke("permissions", action).then(watchAccess, fail);
+      ? marvis.invoke("openSetup", "access").catch(fail)
+      : marvis.invoke("permissions", action).then(watchAccess, fail);
   const rows = [];
   const add = (title, detail, state, action) => {
     const off = ["allow", "settings", "help", "restricted"].includes(state);
@@ -88,7 +88,7 @@ function accessRows() {
 }
 // Access changes in System Settings. Notice when people come back.
 async function watchAccess() {
-  applyPrefs(await sky.invoke("settings"));
+  applyPrefs(await marvis.invoke("settings"));
 }
 window.addEventListener("focus", () => {
   if (page === "access" || page === "main") watchAccess().catch(() => {});
@@ -140,7 +140,7 @@ function hearing() {
   );
 }
 const connect = async (connection, model) => {
-  const saved = await sky.invoke("connect", { connection, model });
+  const saved = await marvis.invoke("connect", { connection, model });
   if (saved) applyPrefs(saved);
   return saved;
 };
@@ -162,7 +162,7 @@ function checkButton(label) {
     checking = button.disabled = true;
     button.textContent = tr("Testing…");
     try {
-      const result = await sky.invoke("testAccess");
+      const result = await marvis.invoke("testAccess");
       if (visit !== navigation) return;
       checkResults = result;
       checking = false;
@@ -229,7 +229,7 @@ const pages = {
           tr("Open at login"),
           "",
           prefs.startAtLogin,
-          attempt((on) => sky.invoke("startAtLogin", on).then(applyPrefs)),
+          attempt((on) => marvis.invoke("startAtLogin", on).then(applyPrefs)),
         ),
       section("more", tr("More"), "", {
         value: tr("Version {version}", { version: prefs.version }),
@@ -326,7 +326,7 @@ const pages = {
       placeholder: tr("Search models"),
       "aria-label": tr("Search models"),
     });
-    sky.invoke("models").then(
+    marvis.invoke("models").then(
       (models) => {
         find.oninput = () => {
           const query = find.value.trim().toLowerCase();
@@ -361,7 +361,7 @@ const pages = {
     return [find, list];
   },
   switch() {
-    const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const setup = (step) => () => marvis.invoke("openSetup", step).catch(fail);
     const variable = prefs.credentials.openrouter?.env;
     const router =
       variable &&
@@ -651,7 +651,7 @@ const pages = {
         ),
       section("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>
-        sky.invoke("openSetup", "welcome").catch(fail),
+        marvis.invoke("openSetup", "welcome").catch(fail),
       ),
     ];
   },
@@ -721,7 +721,7 @@ const pages = {
         btn(
           "sec",
           tr("Check now"),
-          quietly(() => sky.invoke("checkUpdates")),
+          quietly(() => marvis.invoke("checkUpdates")),
         ),
       ),
     ];
@@ -749,7 +749,7 @@ function stopRecording(action = "cancel") {
   recording = null;
   window.removeEventListener("keydown", onShortcutKey, true);
   // Leaving the page resumes the old shortcut. A change registers its own.
-  if (action === "cancel") sky.invoke("shortcut", "cancel").catch(fail);
+  if (action === "cancel") marvis.invoke("shortcut", "cancel").catch(fail);
 }
 // Electron's names for the keys. The physical key counts, so the shortcut
 // stays the same on every keyboard layout.
@@ -787,7 +787,7 @@ async function onShortcutKey(event) {
     event.shiftKey && "Shift",
   ].filter(Boolean);
   stopRecording("change");
-  const result = await sky
+  const result = await marvis
     .invoke("shortcut", "change", [...held, key].join("+"))
     .catch(() => ({ error: "unsaved" }));
   if (!result?.error) return go("shortcut");
@@ -823,7 +823,7 @@ async function onShortcutKey(event) {
 }
 async function recordShortcut() {
   if (recording) return;
-  const request = (recording = sky.invoke("shortcut", "record"));
+  const request = (recording = marvis.invoke("shortcut", "record"));
   try {
     await request;
   } catch (error) {
@@ -973,7 +973,7 @@ panel.addEventListener("pointerdown", ({ target }) => {
   if (!$("settings").contains(target) && !$("gear").contains(target))
     leaveSettings();
 });
-sky
+marvis
   .invoke("settings")
   .then(async (saved) => {
     setPlatform(saved.platform);
@@ -988,7 +988,7 @@ sky
       !saved.autoListen &&
       ["chatgpt", "claude"].includes(saved.provider)
     )
-      sky.send("warm");
+      marvis.send("warm");
     settled = true;
     offer();
     await listenOnOpen();
