@@ -3,9 +3,53 @@
   --command-height: 42px;
   border-radius: var(--radius-sheet);
   margin: 0 auto;
-  overflow: hidden;
-  transition: width var(--motion-move) var(--ease-out);
+  /* Nothing inside can scroll the bar itself while it is still growing. */
+  overflow: clip;
+  position: relative;
+  transform-origin: 50% 0;
+  /* The window makes room first. */
+  transition:
+    width var(--motion-move) var(--ease-out) 20ms,
+    height var(--motion-move) var(--ease-out) 20ms,
+    opacity 220ms ease-out,
+    transform var(--motion-move) var(--ease-out);
   width: 240px;
+}
+/* Before the bar opens, and while it closes. */
+#bar.away {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.94);
+  transition:
+    width var(--motion-move) var(--ease-out) 20ms,
+    height var(--motion-move) var(--ease-out) 20ms,
+    opacity 150ms ease-in,
+    transform 170ms ease-in;
+}
+/* What changes in the row fades in instead of popping up. */
+#command > :is(#prompt, #words, #wave, #rec, #mark, #carry) {
+  transition: opacity 260ms ease-out;
+}
+#command > .rnd:not(#gear) {
+  transition:
+    background var(--motion-quick),
+    opacity 260ms ease-out,
+    transform 260ms var(--ease-out);
+}
+@starting-style {
+  #command > :is(#prompt, #words, #wave, #rec, #mark, #carry) {
+    opacity: 0;
+  }
+  #command > .rnd:not(#gear) {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.gone {
+  left: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  translate: -50%;
 }
 #command {
   align-items: center;
@@ -14,8 +58,12 @@
   height: var(--command-height);
   padding: 0 6px 0 7px;
 }
+#bar.moving,
+#bar.moving * {
+  cursor: grabbing !important;
+}
 #command img {
-  -webkit-app-region: drag;
+  cursor: grab;
   border-radius: var(--radius-small);
   flex: none;
   height: 28px;
@@ -47,11 +95,16 @@
   height: 26px;
   width: 104px;
 }
-.listening:not(.heard) #wave {
-  flex: 1;
+/* The wave gives its room to the words little by little. */
+.listening #wave {
+  flex: 1 0 56px;
+  transition:
+    flex-grow var(--motion-move) var(--ease-out),
+    opacity 260ms ease-out;
+  width: 56px;
 }
 .heard #wave {
-  width: 56px;
+  flex-grow: 0.0001;
 }
 #rec {
   background: var(--color-stop);
@@ -85,8 +138,10 @@
 
 #sheet,
 #settings {
+  margin-left: calc(50% - var(--wide, 352px) / 2);
   max-height: calc(var(--room) - var(--command-height));
   overflow: auto;
+  width: var(--wide, 352px);
   overscroll-behavior: contain;
   padding: 4px 16px 16px;
 }

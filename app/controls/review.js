@@ -236,7 +236,7 @@ const shortcut = "CommandOrControl+Shift+Enter";
 const width = 352;
 const wait = 24000;
 // A click that was already on its way shouldn't answer a new question.
-const settle = 400;
+const settle = 400 + 160;
 
 function pictureOf(step, frame, item) {
   if (step.action.includes("click")) {
@@ -292,7 +292,7 @@ function approve(
     voice: !!listen,
     keys: globalKeys ? (mac ? "⌘ ⇧ Return" : "Ctrl + Shift + Enter") : "",
   });
-  const { picture, marker } = pictureOf(step, frame, proposal.item);
+  const { picture, marker } = frame ? pictureOf(step, frame, proposal.item) : {};
   return new Promise((resolve) => {
     const { workArea } = display || screen.getPrimaryDisplay();
     const { x, y, height } = workArea;
@@ -384,9 +384,9 @@ function approve(
       pending = null;
       clearTimeout(timer);
       signal.removeEventListener("abort", cancel);
-      ipcMain.off("opensky:review", respond);
-      ipcMain.off("opensky:painted", painted);
-      ipcMain.off("opensky:read", reached);
+      ipcMain.off("marvis:review", respond);
+      ipcMain.off("marvis:painted", painted);
+      ipcMain.off("marvis:read", reached);
       if (registered) globalShortcut.unregister(shortcut);
       voice?.close();
       if (!panel.isDestroyed()) panel.destroy();
@@ -400,9 +400,9 @@ function approve(
     counter++;
     const timer = setTimeout(() => finish(false, "timeout"), wait);
     signal.addEventListener("abort", cancel, { once: true });
-    ipcMain.on("opensky:review", respond);
-    ipcMain.on("opensky:painted", painted);
-    ipcMain.on("opensky:read", reached);
+    ipcMain.on("marvis:review", respond);
+    ipcMain.on("marvis:painted", painted);
+    ipcMain.on("marvis:read", reached);
     panel.webContents.once("preload-error", cancel);
     panel.on("closed", cancel);
     panel.webContents.once("render-process-gone", cancel);

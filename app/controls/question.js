@@ -53,7 +53,7 @@ const verbs = {
   right_click: "Right-click “{name}”?",
 };
 function question(
-  { step, item, kind, app, words = "", hand, browser },
+  { step, item, kind, app, words = "", hand, browser, say },
   tr,
   { voice = false, keys = "", platform = process.platform } = {},
 ) {
@@ -70,8 +70,8 @@ function question(
   const pressing = () =>
     tr(
       where
-        ? "Opensky will press {keys} in {app}."
-        : "Opensky will press {keys}.",
+        ? "Marvis will press {keys} in {app}."
+        : "Marvis will press {keys}.",
       {
         keys: keyNames(step.text, platform),
         app: where,
@@ -80,8 +80,8 @@ function question(
   const clicking = () =>
     tr(
       where
-        ? "Opensky will click “{name}” in {app}."
-        : "Opensky will click “{name}”.",
+        ? "Marvis will click “{name}” in {app}."
+        : "Marvis will click “{name}”.",
       { name, app: where },
     );
   // What the click, key or text does, in the plainest terms we have.
@@ -90,7 +90,7 @@ function question(
     if (action === "press") return pressing();
     if (name) return clicking();
     return tr(
-      "Opensky can’t read what this button does. Check the picture first.",
+      "Marvis can’t read what this button does. Check the picture first.",
     );
   };
   if (browser && (action === "type" || action === "select")) {
@@ -154,6 +154,11 @@ function question(
     details += "\n" + tr("Inside “{scope}”.", { scope: visible(item.scope) });
   if (browser && (action === "type" || action === "select"))
     details += "\n“" + visible(step.text) + "”";
+  // A script or an unnamed button, which none of the above describes.
+  if (say) {
+    title = tr(say.title);
+    details = visible(say.details || "");
+  }
   no = tr(no);
   const spoken = voice && !hand;
   const how = hand

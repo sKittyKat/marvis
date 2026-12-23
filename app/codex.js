@@ -75,7 +75,7 @@ function command() {
     if (win && existsSync(js)) return ["node.exe", [js]];
   }
   throw Error(
-    "Sign in with ChatGPT in Settings first. Opensky adds the Codex CLI for you.",
+    "Sign in with ChatGPT in Settings first. Marvis adds the Codex CLI for you.",
   );
 }
 
@@ -170,8 +170,8 @@ class Server {
   async account() {
     await this.request("initialize", {
       clientInfo: {
-        name: "opensky",
-        title: "Opensky",
+        name: "marvis",
+        title: "Marvis",
         version: require("../package.json").version,
       },
       capabilities: { experimentalApi: true },
@@ -261,7 +261,8 @@ class Subscription {
         (audio, signal) =>
           transcribe(audio, this.request, signal, this.language, this.tr),
         this.partial && ((text) => this.partial(text)),
-        (text) => {
+        (text, quiet) => {
+          if (this.whole?.(text, quiet)) return true;
           // A screenshot may still have a qualifier. Only navigation and
           // numbered controls can skip the longer pause.
           const step = this.shortcuts.peek(text, this.language);
@@ -277,7 +278,7 @@ class Subscription {
   }
   async start() {
     if (!(await this.server.account()))
-      throw Error("Sign in with ChatGPT in Opensky Settings.");
+      throw Error("Sign in with ChatGPT in Marvis Settings.");
     const { data } = await this.server.request("model/list");
     const models = require("./providers").codexModels(data);
     const model = this.model
@@ -336,8 +337,10 @@ class Subscription {
         ? (pending?.controller ?? new AbortController())
         : null;
     if (turnController) this.voiceTurn = turnController;
-    if (!this.threadId) this.status("Connecting to ChatGPT…");
-    await this.ready;
+    if (!this.direct) {
+      if (!this.threadId) this.status("Connecting to ChatGPT…");
+      await this.ready;
+    }
     if (this.closed || g !== this.generation) return;
     this.arm();
     if (turnController) {
@@ -364,6 +367,7 @@ class Subscription {
         if (!this.closed && g === this.generation) this.done(result);
         return;
       }
+      if (await this.instant?.(text, g)) return;
       // Only an exact built-in screenshot command matches here. Keep both the
       // transcript and the image local, with the usual clipboard review.
       if (navigation(step) || step?.action === "copy_region") {
@@ -378,6 +382,10 @@ class Subscription {
       }
       if (this.closed || g !== this.generation) return;
       audio = null;
+    }
+    if (this.direct) {
+      if (!turnController && (await this.instant(text, g))) return;
+      return this.work(text, g);
     }
     this.status("Looking…");
     const view = new View(this);
@@ -426,6 +434,7 @@ class Subscription {
       if (active.pending || id == null || active.seen?.has(id))
         throw Error("Paused · Duplicate or overlapping tool request.");
       (active.seen ??= new Set()).add(id);
+      if (await this.worked?.(id, p, active)) return;
       if (p.tool !== "desktop" || ++active.rounds > 20)
         throw Error("Paused. Ask to continue.");
       const steps = p.arguments?.steps;
@@ -476,6 +485,28 @@ class Subscription {
       // Changing between a close-up and a full view always needs a picture,
       // even if every pixel is the same color.
       const unchanged = !prompt && hash && hash === active.lastFrame;
+      const closing =
+        !box &&
+        hash &&
+        !unchanged &&
+        this.closing?.(p.arguments, next.steps, result);
+      if (closing) {
+        active.pending = false;
+        this.current = null;
+        this.server.send({
+          id,
+          result: {
+            success: true,
+            contentItems: [
+              {
+                type: "inputText",
+                text: "Executed. The request is finished, and the person has seen your closing words. Reply with only: OK",
+              },
+            ],
+          },
+        });
+        return this.done(closing);
+      }
       // A wait immediately after a screen transition can leave the model
       // referring to the old target. Show the settled view once. Later waits
       // on the same screen still get just the result and fresh control hints.

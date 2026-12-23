@@ -97,50 +97,61 @@
   /* Centered with margins, so arriving can still scale it. */
   margin: -13.5px 0 0 -13.5px;
 }
-/* Opensky's own pointer. It points up and to the left, like the one people
+/* Marvis's own pointer. It points up and to the left, like the one people
    know. The margins put its tip on the exact coordinate. Leave transform
    to movePointer so the first fade cannot move it to the window origin. */
 .pointer {
   animation: pointer-fade var(--motion-quick) var(--ease-out);
-  filter: drop-shadow(0 0 7px var(--color-glow))
-    drop-shadow(0 0 18px var(--color-glow));
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.32))
+    drop-shadow(0 0 11px var(--color-glow));
   height: 34px;
   left: 0;
-  margin: -2px 0 0 -16px;
+  /* The tip of the arrow is at (4, 4) of 32. */
+  --tip: 4.6px;
+  margin: calc(-1 * var(--tip)) 0 0 calc(-1 * var(--tip));
   position: absolute;
   top: 0;
   transition: transform var(--motion-quick) var(--ease-out);
   width: 34px;
+  will-change: transform;
 }
 .pointer.slow {
   transition-duration: var(--motion-arrive);
 }
 .pointer svg {
+  display: block;
   overflow: visible;
-  transform: rotate(-38deg);
-  transform-origin: 50% 20%;
+  transform-origin: var(--tip) var(--tip);
   width: 34px;
 }
-/* The outer edge of the curved peak is at (68.43, 23.23) in the SVG.
-   Rotate and press around that same point in the 34px drawing. */
-.windows .pointer {
-  --tip-x: 18.81px;
-  --tip-y: 1.076px;
-  margin: calc(-1 * var(--tip-y)) 0 0 calc(-1 * var(--tip-x));
+.pointer path {
+  fill: url(#sky);
+  paint-order: stroke;
+  stroke: var(--color-primary);
+  stroke-linejoin: round;
+  stroke-width: 3.6;
 }
-.windows .pointer svg {
-  display: block;
-  transform-origin: var(--tip-x) var(--tip-y);
+.pointer .ice {
+  stop-color: var(--color-ice);
+}
+.pointer .blue {
+  stop-color: var(--color-sky);
+}
+.pointer i {
+  border: 2px solid var(--color-sky);
+  border-radius: 50%;
+  height: 40px;
+  left: calc(var(--tip) - 22px);
+  opacity: 0;
+  position: absolute;
+  top: calc(var(--tip) - 22px);
+  width: 40px;
 }
 .pointer.tap svg {
   animation: tap var(--motion-quick);
 }
-.pointer path {
-  fill: var(--color-accent);
-  fill-opacity: 0.82;
-  stroke: var(--color-primary);
-  stroke-linejoin: round;
-  stroke-width: 7;
+.pointer.tap i {
+  animation: ring 460ms var(--ease-out);
 }
 @keyframes pointer-fade {
   from {
@@ -149,11 +160,22 @@
 }
 @keyframes tap {
   50% {
-    transform: rotate(-38deg) scale(0.78);
+    transform: scale(0.8);
+  }
+}
+@keyframes ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .pointer,
+  .pointer.tap i,
   .pointer.tap svg {
     animation: none;
     transition: none;

@@ -1,8 +1,16 @@
-/* Opensky’s own menu, below its icon. See design/COMPONENTS.md. */
+/* Marvis’s own menu, below its icon. See design/COMPONENTS.md. */
 #menu {
   border-radius: var(--radius-tile);
   padding: 6px;
   width: 250px;
+  transform-origin: 50% 100%;
+}
+#menu.away {
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 110ms ease-in,
+    transform 110ms ease-in;
 }
 #menu header {
   align-items: center;

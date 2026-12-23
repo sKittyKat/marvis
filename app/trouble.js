@@ -30,6 +30,12 @@ function kind(message, connection) {
     if (/usage limit|rate limit|quota|limit reached/i.test(message))
       return "limit";
   }
+  if (connection === "claude") {
+    if (/Sign in with Claude|Claude Code isn’t installed/.test(message))
+      return "claudeSignIn";
+    if (/hit your|usage limit|rate limit|limit reached/i.test(message))
+      return "limit";
+  }
   if (/API key|provider key|\bsk-/i.test(message)) {
     // Some services fold a lost connection into their advice about the key.
     if (!/network/i.test(message)) return "key";
@@ -86,14 +92,14 @@ function trouble(message, { connection, platform, tr, original = message }) {
       right: { label: "Settings", act: "settings", page: "voice" },
     },
     microphone: {
-      title: "Opensky can’t hear you",
-      text: "Check that the microphone is on and that Opensky may use it. You can still type.",
+      title: "Marvis can’t hear you",
+      text: "Check that the microphone is on and that Marvis may use it. You can still type.",
       left: dismiss("Type instead"),
       right: { label: "Turn on", act: "mic" },
     },
     access: {
-      title: "Opensky isn’t allowed to click",
-      text: "Turn on “Click and type” and Opensky will finish this for you.",
+      title: "Marvis isn’t allowed to click",
+      text: "Turn on “Click and type” and Marvis will finish this for you.",
       left: dismiss("Not now"),
       right: { label: "Turn on", act: "setup:access" },
     },
@@ -110,10 +116,16 @@ function trouble(message, { connection, platform, tr, original = message }) {
       left: dismiss("Not now"),
       right: { label: "Sign in", act: "setup:chatgpt" },
     },
+    claudeSignIn: {
+      title: "Claude isn’t connected yet",
+      text: original,
+      left: dismiss("Not now"),
+      right: retry,
+    },
     limit: {
       title: "You’ve reached your {service} limit",
       text:
-        connection === "chatgpt"
+        ["chatgpt", "claude"].includes(connection)
           ? "It comes back when your plan resets. Quick commands still work."
           : "Check your credit with {service}, or try again soon. Quick commands still work.",
       left: dismiss("OK"),
@@ -199,11 +211,11 @@ function unanswered(why, effect, tr) {
   return {
     id: timeout ? "timeout" : "cancelled",
     title: tr(
-      timeout ? "No answer, so Opensky stopped" : stopped[effect] || "Stopped",
+      timeout ? "No answer, so Marvis stopped" : stopped[effect] || "Stopped",
     ),
     text: tr(
       timeout
-        ? "Opensky waits 24 seconds, then cancels to be safe."
+        ? "Marvis waits 24 seconds, then cancels to be safe."
         : "Everything is still as it was, in case you cancelled by accident.",
     ),
     left: dismiss(tr("Discard")),
@@ -225,7 +237,7 @@ function unsure(tr, reason, canLook = true) {
     title: tr("Did that work?"),
     text: tr(
       advice[reason] ??
-        "Opensky couldn’t confirm the result. It stopped to avoid a second click.",
+        "Marvis couldn’t confirm the result. It stopped to avoid a second click.",
     ),
     ...(canLook
       ? {

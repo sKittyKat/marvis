@@ -6,24 +6,24 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"
     />
-    <title>Opensky</title>
+    <title>Marvis</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="ui.css" />
     <link rel="stylesheet" href="bar.css" />
   </head>
   <body>
-    <main id="bar" class="surface">
+    <main id="bar" class="surface away">
       <form id="command">
-        <img src="../assets/icon.svg" alt="" title="Drag to move Opensky" />
+        <img src="../assets/icon.svg" alt="" title="Drag to move Marvis" />
         <canvas id="wave" hidden></canvas>
         <i id="rec" hidden></i>
         <input
           id="prompt"
           dir="auto"
-          placeholder="Ask Opensky…"
+          placeholder="Ask Marvis…"
           autocomplete="off"
           spellcheck="false"
-          aria-label="Ask Opensky"
+          aria-label="Ask Marvis"
         />
         <span id="words" dir="auto" hidden></span>
         <i id="mark" class="st" hidden></i>

@@ -1,6 +1,7 @@
 const { quickCommand, withoutTrailingPunctuation } = require("./languages");
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
+const { installedApps } = require("./apps");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
@@ -52,7 +53,9 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  process.platform === "win32"
+    ? "Use open for the listed names and for any other app installed on this computer, by its usual name such as discord or photoshop. If it isn't installed, use a clearly identified icon on the current screen or explain that. Never substitute a different app."
+    : "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
 const shortcutHint =
   "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 
@@ -196,6 +199,14 @@ function local(input, language, platform = process.platform) {
   }
   const step = shortcut(text, platform);
   if (step) return step;
+  // Any other installed app, once its name is clear.
+  const other =
+    platform === "win32" &&
+    /^(?:open|launch|start|buka) (?:up )?(?:(?:my|the) )?(.+?)(?: app)?$/.exec(
+      text,
+    );
+  const found = other && installedApps.find(other[1], true);
+  if (found) return { action: "open", text: found.name };
   // Keep punctuation keys (press primary+.) intact and accept key aliases.
   // Normalize and validate each candidate in order: the raw text, then
   // prefixes stripped with the literal period kept, then the spoken form.
@@ -337,7 +348,7 @@ const tool = {
               type: "string",
               enum: effects,
               description:
-                "What this step itself causes. pay: buys, books or orders. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command. agree: accepts terms, installs or grants access. Otherwise none. Opensky asks the person first.",
+                "What this step itself causes. pay: buys, books or orders. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command. agree: accepts terms, installs or grants access. Otherwise none. Marvis asks the person first.",
             },
           },
         },
@@ -431,9 +442,10 @@ function validate(steps) {
       throw Error("Invalid text");
     if (a === "open") {
       const name = appName(s.text);
-      if (!appNames.includes(name))
+      const other = !appNames.includes(name) && installedApps.find(s.text);
+      if (!appNames.includes(name) && !other)
         throw new UnsupportedCommand("Unsupported app", openHint);
-      s.text = name;
+      s.text = other ? other.name : name;
     }
     if (a === "press") {
       s.text = normalizeShortcut(s.text);
@@ -468,7 +480,7 @@ function validate(steps) {
   }
   return steps;
 }
-// Only model tool calls must declare an effect. Opensky's own commands
+// Only model tool calls must declare an effect. Marvis's own commands
 // are checked locally without a model supplying their consequences.
 function validateModel(steps) {
   validate(steps);

@@ -25,13 +25,14 @@ function entries({
   updates,
   updateReady,
   settings,
+  skips,
 }) {
   const list = [];
   if (fix) list.push({ ...fix, fix: true });
   if (busy) list.push({ id: "stop", label: tr("Stop") });
   list.push({
     id: "show",
-    label: tr("Ask Opensky"),
+    label: tr("Ask Marvis"),
     hint: keys.join(mac ? " " : " + "),
   });
   if (!busy && listening !== undefined)
@@ -41,6 +42,12 @@ function entries({
         : { id: "listen", label: tr("Start listening") },
     );
   list.push({ line: true });
+  if (skips !== undefined)
+    list.push({
+      id: "skips",
+      label: tr("Skip risky-action questions"),
+      hint: tr(skips ? "On" : "Off"),
+    });
   if (settings)
     list.push({
       id: "settings",
@@ -53,20 +60,20 @@ function entries({
       label: tr(updateReady ? "Restart to update" : "Check for updates"),
     });
   if (!list.at(-1).line) list.push({ line: true });
-  list.push({ id: "quit", label: tr("Quit Opensky"), hint: mac ? "⌘ Q" : "" });
+  list.push({ id: "quit", label: tr("Quit Marvis"), hint: mac ? "⌘ Q" : "" });
   return list;
 }
 
-// Where Opensky lives: the menu bar or tray, the Dock or taskbar, or both.
+// Where Marvis lives: the menu bar or tray, the Dock or taskbar, or both.
 class Presence {
   constructor({ state, choose, open, tr }) {
     Object.assign(this, { state, choose, open, tr });
-    this.tip = "Opensky";
+    this.tip = "Marvis";
     ipcMain.on("menu:size", (event, height) => {
       if (event.sender !== this.menu?.webContents) return;
       if (Number.isFinite(height)) this.place(Math.ceil(height));
     });
-    // Quitting closes every window. One that refuses would keep Opensky running
+    // Quitting closes every window. One that refuses would keep Marvis running
     // where nobody can see it, and no update could be installed.
     app.on("before-quit", () => (this.quitting = true));
     ipcMain.on("menu:choose", (event, id) => {
@@ -132,7 +139,7 @@ class Presence {
   createTray() {
     const image = nativeImage
       .createFromPath(path.join(__dirname, "../assets/tray.png"))
-      .resize({ width: 18, height: 18 });
+      .resize(win ? { width: 16, height: 16 } : { width: 18, height: 18 });
     this.tray = new Tray(image);
     this.tray.setToolTip(this.tip);
     if (!mac && !win) {
@@ -159,8 +166,8 @@ class Presence {
       transparent: true,
       resizable: true,
       show: false,
-      title: "Opensky",
-      icon: path.join(__dirname, "../assets/icon.png"),
+      title: "Marvis",
+      icon: path.join(process.resourcesPath, "logo.ico"),
       webPreferences: { sandbox: true, contextIsolation: true },
     }));
     anchor.setOpacity(0);
@@ -188,18 +195,18 @@ class Presence {
     else if (!win && this.tray)
       this.tray.setContextMenu(Menu.buildFromTemplate(this.template()));
   }
-  // The right-click menu of Opensky's button in the Windows taskbar.
+  // The right-click menu of Marvis's button in the Windows taskbar.
   tasks() {
     const task = (id, title) => ({
       program: process.execPath,
       arguments: (app.isPackaged ? "" : `"${app.getAppPath()}" `) + "--" + id,
       title,
       description: title,
-      iconPath: process.execPath,
+      iconPath: path.join(process.resourcesPath, "logo.ico"),
       iconIndex: 0,
     });
     app.setUserTasks([
-      task("show", this.tr("Ask Opensky")),
+      task("show", this.tr("Ask Marvis")),
       task("settings", this.tr("Settings…")),
       task("stop", this.tr("Stop")),
     ]);
@@ -248,7 +255,14 @@ class Presence {
     everywhere(menu);
     menu.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     menu.webContents.on("will-navigate", (event) => event.preventDefault());
-    menu.on("blur", () => menu.hide());
+    // The page fades it out first.
+    menu.on("blur", () => {
+      if (!menu.isVisible()) return;
+      menu.webContents.send("menu:leave");
+      setTimeout(() => {
+        if (!menu.isDestroyed() && !menu.isFocused()) menu.hide();
+      }, 130);
+    });
     menu.on("hide", () => (this.hidden = Date.now()));
     menu.on("closed", () => {
       if (this.menu === menu) this.menu = null;
@@ -274,8 +288,12 @@ class Presence {
         screen.getDisplayNearestPoint(point),
       ),
     );
-    this.menu.show();
-    this.menu.focus();
+    const { menu } = this;
+    if (!mac) menu.setOpacity(0);
+    menu.show();
+    menu.focus();
+    if (!mac)
+      setTimeout(() => menu.isDestroyed() || menu.setOpacity(1), 50);
   }
 }
 // Next to its icon, and 10 inside the screen on every side.

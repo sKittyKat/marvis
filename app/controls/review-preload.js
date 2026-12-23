@@ -38,7 +38,7 @@ ipcRenderer.once("proposal", async (_, data) => {
       if (data.marker) frame(image, data.marker);
       else image.className = "whole";
     } catch {
-      ipcRenderer.send("opensky:review", false);
+      ipcRenderer.send("marvis:review", false);
       return;
     }
   }
@@ -49,7 +49,7 @@ ipcRenderer.once("proposal", async (_, data) => {
     text.onscroll = null;
     get("allow").disabled = false;
     get("how").textContent = data.how || "";
-    ipcRenderer.send("opensky:read");
+    ipcRenderer.send("marvis:read");
   };
   for (const [id, answer] of [
     ["allow", true],
@@ -57,12 +57,20 @@ ipcRenderer.once("proposal", async (_, data) => {
     ["stop", "stop"],
   ])
     get(id).onclick = (event) => {
-      if (event.isTrusted) ipcRenderer.send("opensky:review", answer);
+      if (event.isTrusted) ipcRenderer.send("marvis:review", answer);
     };
   ipcRenderer.send(
-    "opensky:painted",
+    "marvis:painted",
     Math.ceil(document.querySelector("main").getBoundingClientRect().height),
   );
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    document.querySelector("main").animate(
+      [
+        { opacity: 0, transform: "scale(0.95)", transformOrigin: "50% 0" },
+        { opacity: 1, transform: "none", transformOrigin: "50% 0" },
+      ],
+      { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
   text.onscroll = read;
   read();
   if (text.onscroll) get("how").textContent = data.scroll || "";

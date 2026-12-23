@@ -2,6 +2,7 @@ const childProcess = require("node:child_process");
 const { randomBytes } = require("node:crypto");
 const { existsSync } = require("node:fs");
 const { createServer } = require("node:net");
+const { constants, cpus, setPriority } = require("node:os");
 const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { wave } = require("./speech");
@@ -34,7 +35,7 @@ function freePort() {
   });
 }
 
-// Runs a packaged server for as long as Opensky is open. It starts on first
+// Runs a packaged server for as long as Marvis is open. It starts on first
 // use, and a later request restarts it if it has stopped.
 class PackagedServer {
   constructor(
@@ -57,7 +58,7 @@ class PackagedServer {
   }
   // Resolves to the address of a server that has already proved it works.
   start() {
-    if (this.closed) return Promise.reject(Error("Opensky is closing."));
+    if (this.closed) return Promise.reject(Error("Marvis is closing."));
     if (this.url) return Promise.resolve(this.url);
     this.starting ??= this.launch().finally(() => (this.starting = null));
     return this.starting;
@@ -76,21 +77,26 @@ class PackagedServer {
           this.programs = this.programs.slice(1);
       }
     }
-    throw failure ?? Error("Opensky is closing.");
+    throw failure ?? Error("Marvis is closing.");
   }
   async open(program) {
     const port = await freePort();
-    if (this.closed) throw Error("Opensky is closing.");
+    if (this.closed) throw Error("Marvis is closing.");
     // Web pages can send requests to a local port, so the path is a secret.
     const path = "/" + randomBytes(16).toString("hex");
     const url = "http://127.0.0.1:" + port + path;
     const child = this.spawn(join(this.dir, program), this.args(port, path), {
       cwd: this.folder(),
       windowsHide: true,
-      // The server exits when this pipe closes, even if Opensky crashes.
+      // The server exits when this pipe closes, even if Marvis crashes.
       stdio: ["pipe", "ignore", "ignore"],
     });
     this.child = child;
+    try {
+      setPriority(child.pid, constants.priority.PRIORITY_ABOVE_NORMAL);
+    } catch {
+      // It is only slower then.
+    }
     const controller = new AbortController();
     const exited = new Promise((_, reject) => {
       const end = (error) => {
@@ -165,6 +171,7 @@ class WhisperServer extends PackagedServer {
     return [
       ["--host", "127.0.0.1", "--port", String(port)],
       ["--request-path", path, "--model", model],
+      ["--threads", String(Math.min(8, Math.max(4, cpus().length >> 1)))],
     ].flat();
   }
   async warm(url, options) {
@@ -178,6 +185,7 @@ class WhisperServer extends PackagedServer {
       "silence.wav",
     );
     form.append("response_format", "json");
+    form.append("audio_ctx", "512");
     const started = performance.now();
     const res = await this.request(url + "/inference", {
       ...options,

@@ -1,0 +1,71 @@
+# Marvis progress
+
+A simple to-do list of everything this project needs, kept up to date as the work goes.
+Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
+
+Updated 2026-12-24 06:20 · 39 completed · 0 in progress · 1 not started
+
+## To do
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 1 | Find how Opensky connects to an AI | Completed | 2026-12-23 23:32 |
+| 2 | Check what a Claude subscription allows | Completed | 2026-12-23 23:32 |
+| 3 | Write the Claude connection | Completed | 2026-12-23 23:34 |
+| 4 | Test with the real Claude sign-in | Completed | 2026-12-23 23:41 |
+| 5 | Update the installed Opensky, with a backup | Completed | 2026-12-23 23:42 |
+| 6 | Check Claude in the running app | Completed | 2026-12-23 23:42 |
+| 7 | Delete the test copy | Completed | 2026-12-23 23:42 |
+
+## Wake phrase and smooth motion
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 8 | Look at how Opensky opens, listens and animates | Completed | 2026-12-23 23:57 |
+| 9 | Add the “open sky” wake phrase, heard only on this PC | Completed | 2026-12-24 00:22 |
+| 10 | Smooth the bar's opening, closing and resizing | Completed | 2026-12-24 00:22 |
+| 11 | Test the wake phrase, false alarms and smoothness | Completed | 2026-12-24 00:25 |
+| 12 | Update the installed Opensky and check it | Completed | 2026-12-24 00:25 |
+| 13 | Check a click on a button with the new version, while the PC is idle | Completed | 2026-12-24 02:31 |
+| 14 | Look again and carry on instead of the “target changed” Paused card | Completed | 2026-12-24 00:39 |
+| 15 | Use click.svg as the logo in the bar, windows, tray and taskbar | Completed | 2026-12-24 00:42 |
+| 16 | Tuck the bar away when unused, so only the tray icon stays until called | Completed | 2026-12-24 00:49 |
+
+## Faster, smarter, draggable
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 17 | Faster answers and actions | Completed | 2026-12-24 01:24 |
+| 18 | Understand requests better | Completed | 2026-12-24 01:24 |
+| 19 | Drag the bar anywhere | Completed | 2026-12-24 01:24 |
+| 20 | Make Opensky's pointer look like Claude's cursor | Completed | 2026-12-24 01:24 |
+
+## Works beside me
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 21 | Work inside apps directly, not from a picture | Completed | 2026-12-24 01:58 |
+| 22 | Click and type without taking the mouse | Completed | 2026-12-24 02:31 |
+| 23 | Add a switch to skip questions before risky actions | Completed | 2026-12-24 02:11 |
+| 24 | Try Illustrator and Photoshop scripting on a real document | Not Started |  |
+| 25 | Update the installed Opensky with it | Completed | 2026-12-24 02:31 |
+| 26 | Stop waiting for apps that never answer, such as After Effects | Completed | 2026-12-24 03:29 |
+| 27 | Run simple requests at once, without AI | Completed | 2026-12-24 03:29 |
+| 28 | Give Claude a head start, and more thought for project work | Completed | 2026-12-24 03:29 |
+| 29 | Turn speech into text faster | Completed | 2026-12-24 04:16 |
+| 30 | Start the first step while the person still talks | Completed | 2026-12-24 04:16 |
+| 31 | Pop-ups and new windows: noticed, judged and worked through without asking | Completed | 2026-12-24 05:55 |
+| 32 | Wait out an app's loading and start screens (Premiere) before acting | Completed | 2026-12-24 05:55 |
+| 33 | Never pass a closing step on from a gone pop-up to the app behind it | Completed | 2026-12-24 05:55 |
+| 34 | Retry a screen picture that never arrives | Completed | 2026-12-24 05:55 |
+| 35 | Test with Premiere's start screen and its real pop-up, then install | Completed | 2026-12-24 05:55 |
+
+## Marvis
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 36 | Rename Opensky to Marvis | Completed | 2026-12-24 06:19 |
+| 37 | Make “Marvis” the word that calls it | Completed | 2026-12-24 06:19 |
+| 38 | Turn the patches into Marvis's own source, with an installer | Completed | 2026-12-24 06:19 |
+| 39 | Update the installed app to Marvis | Completed | 2026-12-24 06:19 |
+| 40 | Create the public repository on sKittyKat and push it | Completed | 2026-12-24 06:20 |

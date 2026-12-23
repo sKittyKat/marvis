@@ -101,7 +101,7 @@ function aiLine() {
 }
 function aiStatus() {
   const id = prefs.provider;
-  if (id === "chatgpt") return tr("Signed in");
+  if (id === "chatgpt" || id === "claude") return tr("Signed in");
   if (["here", "ollama", "studio", "minicpm"].includes(id))
     return tr("On {computer}", { computer: here() });
   const saved = prefs.credentials[id];
@@ -211,10 +211,10 @@ const pages = {
       ),
       prefs.platform !== "linux" &&
         row(
-          tr("Show Opensky in"),
+          tr("Show Marvis in"),
           "",
           segments(
-            tr("Show Opensky in"),
+            tr("Show Marvis in"),
             [
               ["bar", tr(places[0])],
               ["dock", tr(places[1])],
@@ -241,7 +241,11 @@ const pages = {
     const chat = prefs.provider === "chatgpt";
     const list = chat
       ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
-      : (service?.models || []).filter((m) => !m.live || m.id === prefs.model);
+      : prefs.provider === "claude"
+        ? claudeModels.map((m) => ({ ...m, connection: "claude" }))
+        : (service?.models || []).filter(
+            (m) => !m.live || m.id === prefs.model,
+          );
     const current = prefs.provider + " " + prefs.model;
     const key = (m) => m.connection + " " + m.id;
     if (prefs.model && !list.some((m) => key(m) === current))
@@ -380,6 +384,7 @@ const pages = {
       );
     return [
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
+      opens("Claude", tr("Uses the plan you already have"), setup("claude")),
       opens(
         tr("On {computer}", { computer: here() }),
         tr("Private and free. One 1.9 GB download."),
@@ -410,7 +415,7 @@ const pages = {
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice &&
         toggles(
-          tr("Start listening when Opensky opens"),
+          tr("Start listening when Marvis opens"),
           prefs.hears === "ai" &&
             (followsWindow()
               ? tr(
@@ -423,6 +428,14 @@ const pages = {
                 )),
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
+        ),
+      prefs.voice &&
+        prefs.packagedVoice &&
+        toggles(
+          "Open when I say “Marvis”",
+          "Only this computer listens for it. Nothing is saved or sent.",
+          prefs.wakePhrase,
+          attempt((on) => set("wakePhrase", on)),
         ),
       hearing(),
     ];
@@ -486,7 +499,7 @@ const pages = {
           {
             value: "matters",
             title: tr("Only when it matters"),
-            detail: tr("Moving, sending, buying, deleting or recording."),
+            detail: tr("Moving, sending, buying, deleting, recording or running."),
             badge: tr("Suggested"),
           },
           {
@@ -496,8 +509,8 @@ const pages = {
           },
           {
             value: "never",
-            title: tr("Never"),
-            detail: tr("Opensky acts without checking with you."),
+            title: tr("Never, skip risky-action questions"),
+            detail: tr("Sends, deletes, buys and runs without checking with you."),
           },
         ],
         prefs.reviewMode,
@@ -545,14 +558,14 @@ const pages = {
       return [
         tip(
           tr(
-            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
+            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Marvis.",
           ),
         ),
       ];
     return [
       caps(prefs.shortcutKeys),
       prefs.shortcutKeys.length
-        ? tip(tr("Opens and hides Opensky from any app."))
+        ? tip(tr("Opens and hides Marvis from any app."))
         : tip(tr("Not set"), "warn"),
       two(btn("sec", tr("Change"), () => recordShortcut())),
     ];
@@ -567,7 +580,7 @@ const pages = {
       section(
         "instructions",
         tr("Instructions"),
-        tr("How Opensky should work with you"),
+        tr("How Marvis should work with you"),
       ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),
@@ -696,7 +709,7 @@ const pages = {
   },
   updates() {
     return [
-      row("Opensky " + prefs.version, prefs.updateProgress, ""),
+      row("Marvis " + prefs.version, prefs.updateProgress, ""),
       prefs.packaged &&
         toggles(
           tr(prefs.updatesItself ? "Update automatically" : "Check every day"),
@@ -867,6 +880,12 @@ function go(next) {
   page = next;
   draw1(title, back, pages[next]());
   // Fit the page with or without the command bar before scrollTop is clamped.
+  // Deeper pages come from the right, and going back comes from the left.
+  if (next !== from)
+    comeIn(
+      settings,
+      from && `translateX(${back === from ? 18 : -18}px)`,
+    );
   refresh();
   const opener = settings.querySelector(`[data-page="${from}"]`);
   if (opener) {
@@ -898,6 +917,7 @@ function closeSettings() {
   navigation++;
   checkResults = [];
   stopRecording();
+  fadeAway($("settings"));
   $("settings").hidden = true;
   $("settings").replaceChildren();
   panel.classList.remove("paged");
@@ -966,7 +986,7 @@ sky
       !saved.startedAtLogin &&
       saved.onboarded &&
       !saved.autoListen &&
-      saved.provider === "chatgpt"
+      ["chatgpt", "claude"].includes(saved.provider)
     )
       sky.send("warm");
     settled = true;

@@ -62,15 +62,54 @@ function resize(width, height) {
 }
 function fit() {
   setRoom();
-  const width = wantedWidth();
+  // An even width keeps the center, and so every edge, on a whole pixel.
+  const width = 2 * Math.ceil(wantedWidth() / 2);
+  // What is inside has its final width at once, so no line wraps on the way.
+  panel.style.setProperty("--wide", width + "px");
   panel.style.width = width + "px";
-  const height = panel.offsetHeight;
+  const height = parts().reduce((sum, part) => sum + part.offsetHeight, 0);
   if (!height) return;
+  panel.style.height = height + "px";
   resize(Math.max(width, size.width), Math.max(height, size.height));
   clearTimeout(shrink);
-  shrink = setTimeout(() => resize(width, panel.offsetHeight || height), 430);
+  shrink = setTimeout(() => resize(width, height), 480);
 }
-new ResizeObserver(fit).observe(panel);
+// The bar itself is on its way to its size. Its parts already have theirs.
+const parts = () =>
+  [...panel.children].filter((part) => !part.classList.contains("gone"));
+const grows = new ResizeObserver(fit);
+for (const part of parts()) grows.observe(part);
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function comeIn(part, from = "translateY(8px)") {
+  if (calm.matches) return;
+  part.animate(
+    [
+      { opacity: 0, transform: from },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+  );
+}
+// What closes stays for a moment as a picture of itself, while the bar closes
+// around it.
+function fadeAway(part) {
+  if (part.hidden || !part.firstChild || calm.matches) return;
+  const { offsetTop, offsetWidth, offsetHeight, scrollTop } = part;
+  const ghost = document.createElement("section");
+  ghost.className = "gone";
+  ghost.inert = true;
+  ghost.ariaHidden = "true";
+  ghost.style.cssText = `top:${offsetTop}px;width:${offsetWidth}px;height:${offsetHeight}px;padding:${getComputedStyle(part).padding}`;
+  ghost.append(...part.childNodes);
+  panel.append(ghost);
+  ghost.scrollTop = scrollTop;
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 180,
+    easing: "ease-out",
+    fill: "forwards",
+  }).onfinish = () => ghost.remove();
+}
 // Moving to a shorter display can leave the panel itself unchanged. Fit
 // open pages on a screen change and read the work area when opening one.
 function setRoom() {
@@ -103,7 +142,7 @@ function refresh() {
       : tr("Learning · {count}/8", { count: lesson.count })
     : hasReply
       ? tr("Ask a follow-up…")
-      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
+      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Marvis…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
@@ -154,6 +193,7 @@ function answerUpdate(action = "dismiss") {
 }
 function closeSheet() {
   answerUpdate();
+  fadeAway($("sheet"));
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
   $("sheet").replaceChildren();
@@ -162,10 +202,12 @@ function openSheet(kind, ...nodes) {
   // A replacement can arrive without first closing the old sheet.
   answerUpdate();
   if (!$("settings").hidden) closeSettings();
+  fadeAway($("sheet"));
   $("sheet").replaceChildren(...nodes.filter(Boolean));
   $("sheet").dataset.kind = kind;
   $("sheet").hidden = false;
   $("sheet").scrollTop = 0;
+  comeIn($("sheet"));
   refresh();
 }
 
@@ -291,6 +333,10 @@ function fail(e) {
   });
 }
 function finish({ kind, text, notice: problem }) {
+  if (kind === "missed") {
+    used = usedBefore;
+    readUntil = performance.now() + (text ? 5500 : 1500);
+  }
   clearTimeout(startErrorTimer);
   if (kind === "notice") return notice(problem);
   if (kind === "paused") return show("paused", text);
@@ -325,7 +371,9 @@ panel.onmouseleave = () => {
 };
 input.oninput = () => {
   refresh();
-  if (!lesson && !prefs?.wayland && input.value.length === 1) sky.send("warm");
+  if (!lesson && !prefs?.wayland && input.value.length % 8 === 1) sky.send("warm");
+  if (input.value.trim()) readyScreen();
+  else notNeeded();
 };
 $("gear").onfocus = () => {
   over = true;
@@ -335,6 +383,18 @@ $("gear").onblur = () => {
   over = panel.matches(":hover");
   refresh();
 };
+let early, unneeded;
+function readyScreen() {
+  if (lesson || prefs?.wayland || prefs?.oneWindow || display || opening) return;
+  if (prefs?.direct) return;
+  early = capture();
+  early.catch(() => {});
+  clearTimeout(unneeded);
+  unneeded = setTimeout(notNeeded, 60000);
+}
+function notNeeded() {
+  if (!busy && !voice) releaseDisplay();
+}
 function releaseDisplay() {
   displayVersion++;
   lastSample = null;
@@ -356,8 +416,72 @@ function reset() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   voice = audioReady = busy = waiting = false;
+  if (doze?.given) endDoze();
+  setTimeout(startDoze, 300);
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
+}
+// While the bar waits, the sound goes to the main process, which looks for
+// “Marvis” on this computer. The request then goes on with this microphone,
+// so nothing said right after it is lost.
+const microphone = {
+  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+};
+let dozes = false,
+  doze;
+function endDoze(keep) {
+  const old = doze;
+  doze = null;
+  old?.context?.close().catch(() => {});
+  if (!keep) old?.stream?.getTracks().forEach((t) => t.stop());
+}
+async function startDoze() {
+  if (!dozes || doze || voice || starting !== undefined) return;
+  const mine = (doze = { at: performance.now() });
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia(microphone);
+    if (doze !== mine) return mic.getTracks().forEach((t) => t.stop());
+    mine.stream = mic;
+    // It only listens, so it leaves the speakers alone.
+    mine.context = new AudioContext({
+      sampleRate: 16000,
+      sinkId: { type: "none" },
+    });
+    await mine.context.audioWorklet.addModule("audio.js");
+    if (doze !== mine) return;
+    const node = new AudioWorkletNode(mine.context, "pcm");
+    node.port.onmessage = ({ data }) => {
+      if (doze !== mine) return;
+      mine.at = performance.now();
+      sky.send("wake", data);
+    };
+    mine.context
+      .createMediaStreamSource(mic)
+      .connect(node)
+      .connect(mine.context.destination);
+    await mine.context.resume();
+  } catch {
+    // No microphone right now. The check below tries again.
+    if (doze === mine) endDoze();
+  }
+}
+// Sleep and an unplugged headset can end the sound without a word.
+setInterval(() => {
+  if (doze && !doze.given && performance.now() - doze.at > 6000) endDoze();
+  startDoze();
+}, 4000);
+let plugged;
+navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+  clearTimeout(plugged);
+  plugged = setTimeout(() => {
+    if (doze && !doze.given) endDoze();
+    startDoze();
+  }, 1000);
+});
+function borrowDoze() {
+  if (doze?.stream?.getAudioTracks()[0]?.readyState !== "live") return;
+  doze.given = true;
+  return doze.stream;
 }
 async function startVoice(automatic, trialId) {
   const v = version;
@@ -365,9 +489,8 @@ async function startVoice(automatic, trialId) {
   if (v !== version || !session) return;
   voice = true;
   show("listening");
-  const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
+  const mic =
+    borrowDoze() ?? (await navigator.mediaDevices.getUserMedia(microphone));
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
     return;
@@ -402,6 +525,7 @@ async function startVoice(automatic, trialId) {
     if (!voice || v !== version) return;
     if (data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
+    if (doze) endDoze(doze.given);
     if (!audioReady) {
       audioReady = true;
       refresh();
@@ -554,7 +678,7 @@ function capture() {
   if (opening) return opening;
   if (display) return Promise.resolve();
   const v = displayVersion;
-  opening = (async () => {
+  opening = (async function open(tries) {
     // Chromium keeps to a frame rate by dropping frames, even the last one
     // before the screen goes still. Then every picture is an old one.
     const s = await navigator.mediaDevices
@@ -563,8 +687,8 @@ function capture() {
         // The source can fail even when Windows already allows sharing.
         throw Error(
           prefs?.platform === "win32" && cause?.name === "NotReadableError"
-            ? "Opensky couldn’t see the screen. Check screen capture in Windows Settings."
-            : "Opensky couldn’t see the screen.",
+            ? "Marvis couldn’t see the screen. Check screen capture in Windows Settings."
+            : "Marvis couldn’t see the screen.",
           { cause },
         );
       });
@@ -577,10 +701,20 @@ function capture() {
       if (s === display) sky.send("stop");
     };
     video.srcObject = s;
-    await video.play();
+    const shows = await Promise.race([
+      video.play().then(() => true),
+      new Promise((resolve) => setTimeout(resolve, tries < 2 ? 3000 : 9000, false)),
+    ]);
     if (v !== displayVersion) throw screenCancelled;
+    if (!shows) {
+      if (tries === 2) throw Error("Marvis couldn’t see the screen.");
+      // Not releaseDisplay(), which would cancel this request too.
+      display = video.srcObject = null;
+      s.getTracks().forEach((t) => t.stop());
+      return open(tries + 1);
+    }
     opening = null;
-  })().catch((error) => {
+  })(0).catch((error) => {
     if (v !== displayVersion) throw screenCancelled;
     releaseDisplay();
     throw error;
@@ -757,6 +891,84 @@ function record(seconds) {
   announce(said);
   recordTimer = setInterval(tick, 500);
 }
+// The bar can be dragged by any part of its row. A press that doesn't move is
+// still a click, and written text can still be selected.
+let grip;
+$("command").addEventListener("pointerdown", (e) => {
+  if (e.button || e.target.closest("button")) return;
+  if (e.target === input && input.value) return;
+  grip = { id: e.pointerId, x: e.screenX, y: e.screenY };
+  sky.send("drag", "start");
+});
+addEventListener("pointermove", (e) => {
+  if (grip?.id !== e.pointerId) return;
+  if (!grip.moving) {
+    if (Math.hypot(e.screenX - grip.x, e.screenY - grip.y) < 5) return;
+    grip.moving = true;
+    $("command").setPointerCapture(grip.id);
+    panel.classList.add("moving");
+  }
+  sky.send("drag", "move");
+});
+function letGo(e) {
+  if (grip?.id !== e.pointerId) return;
+  if (grip.moving) sky.send("drag", "end");
+  panel.classList.remove("moving");
+  grip = undefined;
+}
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+  addEventListener(name, letGo);
+// When nobody uses the bar it goes away by itself, and the icon beside the clock
+// stays. An answer that was still open is there again when it's called back.
+let used = performance.now(),
+  usedBefore = used,
+  // “Didn’t catch that” stays readable, but noise doesn't keep the bar open.
+  readUntil = 0,
+  leftAt = 0,
+  mouse = "";
+function restsAfter() {
+  if (busy || starting !== undefined) return;
+  if (lesson || practice || input.value.trim() || !$("settings").hidden) return;
+  if (mode === "paused") return 30000;
+  if (!["idle", "listening"].includes(mode)) return;
+  const { hidden, dataset, textContent } = $("sheet");
+  if (hidden) return 12000;
+  // Something that asks for an answer waits longer, a reply as long as it reads.
+  if (dataset.kind !== "reply") return 60000;
+  return Math.min(20000 + 60 * textContent.length, 120000);
+}
+function rest() {
+  const now = performance.now();
+  if (panel.classList.contains("away")) {
+    used = usedBefore = now;
+    leftAt ||= now;
+    if (now - leftAt > 300000 && $("sheet").dataset.kind === "reply") {
+      closeSheet();
+      refresh();
+    }
+    return;
+  }
+  leftAt = 0;
+  const time = restsAfter();
+  if (time === undefined) return void (used = now);
+  usedBefore = used;
+  if (now - used < time || now < readUntil) return;
+  used = now;
+  sky.send("hide", "unused");
+}
+setInterval(rest, 500);
+for (const name of ["pointermove", "pointerdown", "wheel", "keydown", "focus"])
+  addEventListener(
+    name,
+    (e) => {
+      // Chromium also reports a move when the bar changes under a still mouse.
+      const place = e.screenX + " " + e.screenY;
+      if (name === "pointermove" && place === mouse) return;
+      if (name === "pointermove") mouse = place;
+      used = performance.now();
+    },
+    { capture: true, passive: true },
+  );
 sky.on("ui", async (name, data) => {
   switch (name) {
     case "prefs":
@@ -764,6 +976,18 @@ sky.on("ui", async (name, data) => {
       break;
     case "open":
       openSettings(data);
+      break;
+    case "wake":
+      dozes = data;
+      if (dozes) startDoze();
+      else if (doze && !doze.given) endDoze();
+      break;
+    case "enter":
+      panel.classList.remove("away");
+      break;
+    case "leave":
+      notNeeded();
+      panel.classList.add("away");
       break;
     case "practice":
       if (!data) {
@@ -823,7 +1047,10 @@ sky.on("ui", async (name, data) => {
       show("working", data);
       break;
     case "listening":
-      if (voice) show("listening");
+      if (voice) {
+        show("listening");
+        readyScreen();
+      }
       break;
     case "answering": {
       clearTimeout(startErrorTimer);
@@ -878,7 +1105,7 @@ sky.on("ui", async (name, data) => {
       pendingFrame?.finish();
       // Keep a ready stream for this voice session. A pending open belongs
       // to the cancelled command and must not hold up its replacement.
-      if (opening) releaseDisplay();
+      if (opening && opening !== early) releaseDisplay();
       else if (recorder?.state === "recording") recorder.stop();
       break;
     case "media":

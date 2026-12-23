@@ -1,18 +1,19 @@
 const { whisperLanguage } = require("./languages");
 const { cleanTranscript } = require("./commands");
 const { translate } = require("./i18n");
+const { installedApps } = require("./apps");
 // The only configurable part of a local endpoint is its TCP port. Never follow
 // redirects, send API credentials or route local requests through a hosted fallback.
 const ports = { studio: 8080, whisper: 8178, minicpm: 9060, ollama: 11434 };
 function endpoint(name, env = process.env) {
   if (!Object.hasOwn(ports, name)) throw Error("Unknown local service.");
   const port =
-    env["OPENSKY_" + name.toUpperCase() + "_PORT"] || String(ports[name]);
+    env["MARVIS_" + name.toUpperCase() + "_PORT"] || String(ports[name]);
   if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
     throw Error("Invalid local port for " + name + ".");
   return "http://127.0.0.1:" + port;
 }
-// The speech server packaged with Opensky. Without it, people run their own.
+// The speech server packaged with Marvis. Without it, people run their own.
 let packaged = null;
 function usePackagedWhisper(server) {
   packaged = server;
@@ -106,11 +107,11 @@ async function ready(name, request = fetch, signal) {
     // Never look for another speech server when this installation is damaged.
     if (packaged.incomplete)
       throw new WhisperUnavailable(
-        "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.",
+        "Part of Marvis’s voice is missing. Install Marvis again to use it. You can still type.",
       );
     const url = await packaged.start().catch(() => {
       throw new WhisperUnavailable(
-        "Voice couldn’t start. Try again, or reopen Opensky. You can still type.",
+        "Voice couldn’t start. Try again, or reopen Marvis. You can still type.",
       );
     });
     signal?.throwIfAborted();
@@ -238,8 +239,7 @@ function timeoutError(error, signal, ms, text, tr) {
 }
 const whisperTimeout = 30000;
 // Whisper normally encodes up to 30 seconds, even for a short command.
-// Keep the whole clip plus at least 512 positions of padding on slower
-// machines. Only shorten the bundled server's window for our mono PCM16.
+// Keep the whole clip plus at least 256 positions of padding. Only shorten the bundled server's window for our mono PCM16.
 function speechWindow(audio) {
   if (
     audio.length <= 44 ||
@@ -255,7 +255,7 @@ function speechWindow(audio) {
   )
     return;
   // One position per 20 ms at 16 kHz.
-  const positions = Math.max(1024, Math.ceil((audio.length - 44) / 640) + 512);
+  const positions = Math.max(512, Math.ceil((audio.length - 44) / 640) + 256);
   if (positions < 1500) return String(positions);
 }
 async function transcribe(wav, request, signal, language, tr) {
@@ -272,15 +272,18 @@ async function transcribe(wav, request, signal, language, tr) {
   const audio = Buffer.from(wav.split(",")[1], "base64");
   const form = new FormData();
   form.append("file", new Blob([audio], { type: "audio/wav" }), "command.wav");
-  if (server?.inferenceMs >= 300) {
+  if (server) {
     const size = speechWindow(audio);
     if (size) form.append("audio_ctx", size);
   }
   form.append("response_format", "json");
   form.append("temperature", "0");
+  if (server) form.append("temperature_inc", "0");
   form.append("language", token);
   form.append("translate", "false");
-  const hint = vocabulary[token];
+  const hint =
+    vocabulary[token] &&
+    ["Marvis", ...installedApps.names(), vocabulary[token]].join(", ");
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
     signal,

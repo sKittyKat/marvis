@@ -1,4 +1,4 @@
-// Corner shapes follow the system, as in Opensky's other windows.
+// Corner shapes follow the system, as in Marvis's other windows.
 if (!/Mac/.test(navigator.platform))
   document.documentElement.classList.add("win");
 if (navigator.platform.startsWith("Win"))
@@ -40,7 +40,7 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
-// Opensky's own pointer, the peak of its logo. The tip is the exact place. It
+// Marvis's own pointer, the peak of its logo. The tip is the exact place. It
 // glides there from where it last was, and dips as it presses.
 let peak;
 function movePointer(step, pixel) {
@@ -49,7 +49,7 @@ function movePointer(step, pixel) {
   if (!peak?.isConnected) {
     peak = document.createElement("div");
     peak.innerHTML =
-      '<svg viewBox="12 20 102 80"><path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/></svg>';
+      '<i></i><svg viewBox="0 0 32 32"><linearGradient id="sky" x1="0" y1="0" x2="0.75" y2="0.75"><stop class="ice"/><stop class="blue" offset="0.7"/></linearGradient><path d="M6.6 4.3 27 12.2c1.6.6 1.5 2.9-.1 3.4l-8.2 2.5c-.6.2-1.1.6-1.3 1.3l-2.9 8c-.6 1.6-2.9 1.5-3.4-.1L4.2 6.6c-.5-1.5.9-2.9 2.4-2.3z"/></svg>';
     peak.className = "pointer";
     document.body.append(peak);
     // The first time, it comes up from a little below.

@@ -8,10 +8,12 @@ contextBridge.exposeInMainWorld("sky", {
     if (
       [
         "resize",
+        "drag",
         "stop",
         "hide",
         "result",
         "audio",
+        "wake",
         "command",
         "next",
         "warm",

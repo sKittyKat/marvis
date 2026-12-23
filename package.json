@@ -1,10 +1,10 @@
 {
-  "name": "opensky",
-  "productName": "Opensky",
-  "version": "0.9.12",
+  "name": "marvis",
+  "productName": "Marvis",
+  "version": "1.0.0",
   "private": true,
   "description": "Control your desktop by voice or text",
-  "author": "Saad Kamal and Opensky contributors",
+  "author": "sKittyKat",
   "main": "app/main.js",
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
@@ -16,11 +16,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/saadkamal/opensky.git"
+    "url": "git+https://github.com/sKittyKat/marvis.git"
   },
-  "homepage": "https://github.com/saadkamal/opensky",
+  "homepage": "https://github.com/sKittyKat/marvis",
   "bugs": {
-    "url": "https://github.com/saadkamal/opensky/issues"
+    "url": "https://github.com/sKittyKat/marvis/issues"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -31,5 +31,8 @@
     "minimatch@>=7": "11.0.13",
     "semver@7": "7.8.6",
     "plist": "5.0.1"
-  }
+  },
+  "contributors": [
+    "Saad Kamal and Opensky contributors"
+  ]
 }

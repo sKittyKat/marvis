@@ -1,5 +1,6 @@
-// Opensky’s menu. It shows what the main process sends and reports one choice.
+// Marvis’s menu. It shows what the main process sends and reports one choice.
 const menu = document.getElementById("menu");
+menuBridge.leave(() => menu.classList.add("away"));
 menuBridge.items(({ platform, state, kind, items }) => {
   setPlatform(platform);
   menu.replaceChildren(
@@ -10,7 +11,7 @@ menuBridge.items(({ platform, state, kind, items }) => {
       h(
         "div",
         null,
-        h("b", null, "Opensky"),
+        h("b", null, "Marvis"),
         h("small" + (kind ? "." + kind : ""), null, state),
       ),
     ),
@@ -25,6 +26,21 @@ menuBridge.items(({ platform, state, kind, items }) => {
           ),
     ),
   );
+  menu.classList.remove("away");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    menu.animate(
+      [
+        { opacity: 0, transform: "scale(0.95)" },
+        { opacity: 1, transform: "none" },
+      ],
+      // Its window becomes visible after 50 ms.
+      {
+        delay: 50,
+        duration: 180,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        fill: "backwards",
+      },
+    );
   menuBridge.size(menu.offsetHeight);
 });
 document.onkeydown = (event) => {

@@ -70,7 +70,36 @@ function noTranscript(client, pending) {
 // for the beginning of the next word to register.
 const thinkingBlocks = 60;
 const onsetBlocks = 4;
-const previewBlocks = 15;
+const previewBlocks = 60;
+// A sentence that is clearly over ends the request after this pause.
+const spokenBlocks = 35;
+// After a word that leads on to more, the speaker gets the full pause. So does
+// somebody who says what to write.
+const leadsOn =
+  /(?:^|[\s,])(?:and|n|or|but|then|so|because|if|when|while|with|without|to|for|from|of|in|on|at|by|into|about|as|like|than|that|which|who|what|where|how|the|a|an|my|your|his|her|their|our|these|those|is|are|was|be|can|could|will|would|should|please|also|maybe|saying|called|named|um+|uh+|er+|dan|atau|yang|di|ke|untuk|dengan|kalau)$/i;
+// But “what is this for” and “tell me how much it is” are whole.
+const asks =
+  /(?:^|\s)(?:what|what's|who|who's|where|which|how|when) .*\S (?:for|from|about|on|in|at|like|called|with|is|are|was)$/i;
+const writes =
+  /^(?:(?:please|can you|could you|now|and|then) )*(?:type|write|dictate|reply|answer|send|text|message|email|post|note|add (?:(?:a|an|the|this|my|another) )?(?:note|comment|text|line|word|sentence|paragraph|message|caption|reminder|event|task|to-?do|item)|say|tulis|taip|hantar|balas)\b/i;
+function finished(text) {
+  const words = text.trim();
+  return (
+    words.split(/\s+/).length > 2 &&
+    /[\p{L}\p{N}]$/u.test(words) &&
+    (!leadsOn.test(words) || asks.test(words)) &&
+    !writes.test(words)
+  );
+}
+// Whether an AI can start on these words before the pause is over.
+const likely = (text) => {
+  const words = text.trim();
+  return (
+    /[\p{L}\p{N}?!.]$/u.test(words) &&
+    (!leadsOn.test(words) || asks.test(words)) &&
+    !writes.test(words)
+  );
+};
 // Less sound than this, without any words in it, wasn't somebody speaking.
 const briefBlocks = 15;
 // A computer that needs this many milliseconds for a clip has none to spare for
@@ -137,7 +166,7 @@ class Speech {
     // The work under way waits for this one, so it's worth the time anywhere.
     if (
       !this.undecided &&
-      (this.skipPreviews || this.parts.length > 150 || !this.quick)
+      (this.skipPreviews || this.parts.length > 500 || !this.quick)
     )
       return;
     const controller = new AbortController();
@@ -148,6 +177,8 @@ class Speech {
         if (this.partialRequest !== request) return;
         this.heard(text);
         if (text) this.onPartial(text);
+        // Listen on only while that can still start something.
+        if (text && !this.held && this.sofar) this.skipPreviews = !this.sofar(text);
       })
       .catch(() => {})
       .finally(() => {
@@ -194,6 +225,7 @@ class Speech {
         pending.settled = true;
         if (this.pending === pending) {
           this.heard(pending.text);
+          if (pending.text && !this.held) this.sofar?.(pending.text);
           this.decide();
         }
         const clip = this.late.find((late) => late.pending === pending);
@@ -242,7 +274,17 @@ class Speech {
     if (!pending.settled || pending.stale) return;
     const { text, error, last } = pending;
     if (text) {
-      if (this.complete(text)) this.end();
+      if (
+        this.complete(text, this.quiet) ||
+        (this.recognize && this.quiet >= spokenBlocks && finished(text))
+      )
+        this.end();
+      // Twice for one request at most. Somebody may be thinking aloud.
+      else if (!pending.guessed && !this.held && this.guesses < 2 && likely(text)) {
+        pending.guessed = true;
+        this.guesses++;
+        this.likely?.(text);
+      }
     } else if (last || error?.cause?.name === "TimeoutError") this.end();
     else this.hear(true);
   }
@@ -279,7 +321,7 @@ class Speech {
     this.partialBlocks = 0;
     this.sound = 0;
     this.skipPreviews = false;
-    this.attempts = 0;
+    this.attempts = this.guesses = 0;
     this.parts = [];
     this.loud = 0;
     this.quiet = 0;
@@ -313,6 +355,7 @@ class Speech {
         this.active = true;
         this.partialBlocks = 0;
         this.sound = onsetBlocks;
+        this.onset?.();
         this.limit = this.room.limit;
       }
     } else {
@@ -328,9 +371,11 @@ class Speech {
         (this.quiet < this.pauseBlocks ||
           this.loud >= onsetBlocks ||
           this.quiet >= limit - onsetBlocks);
-      if (talking) this.discardTranscript();
-      else if (loud && this.pending) this.pending.stale = true;
-      if (!loud && !this.undecided) this.discardPartial();
+      if (talking) {
+        if (this.pending?.guessed) this.unlikely?.();
+        this.discardTranscript();
+      }
+      if (!talking && loud && this.pending) this.pending.stale = true;
       if (talking && !this.partialRequest) {
         this.partialBlocks++;
         // Find out sooner whether to stop the work under way.
@@ -346,12 +391,13 @@ class Speech {
       // server during longer dictation.
       if (
         this.recognize &&
-        this.quiet === this.pauseBlocks - 7 &&
-        this.parts.length <= 150 &&
-        this.attempts < (this.took > slow ? 1 : 2)
+        this.quiet === this.pauseBlocks - 9 &&
+        this.parts.length <= (this.took < 700 ? 500 : 150) &&
+        this.attempts < (this.took > slow ? 1 : 8)
       ) {
         this.attempts++;
         this.hear(false);
+        this.onset?.(true);
       }
       if ((!loud && this.quiet >= limit) || this.parts.length >= 1500)
         this.end();
@@ -359,4 +405,4 @@ class Speech {
     }
   }
 }
-module.exports = { Speech, wave, isLoud, noTranscript };
+module.exports = { finished, Room, Speech, wave, isLoud, noTranscript };

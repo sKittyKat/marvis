@@ -14,15 +14,22 @@ const {
   powerMonitor,
   shell,
 } = require("electron");
+// Marvis grew out of Opensky and keeps its folder, with the settings, the keys and
+// the models that are already there.
+if (!app.commandLine.hasSwitch("user-data-dir"))
+  app.setPath(
+    "userData",
+    require("node:path").join(app.getPath("appData"), "Opensky"),
+  );
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
-const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
+const waylandOnly = process.env.MARVIS_WAYLAND_LOCAL === "1";
 const linux = process.platform === "linux";
 const driver = linux ? require("./linux").linux() : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
   console.error(
-    "OPENSKY_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
+    "MARVIS_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
   );
   return app.exit(1);
 }
@@ -72,6 +79,12 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
+const { ClaudePlan, claudeAccount } = require("./claude");
+const { Wake } = require("./wake");
+const { Curtain, steady } = require("./motion");
+const { installedApps } = require("./apps");
+const { Hands } = require("./hands");
+const { Direct } = require("./direct");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -261,7 +274,7 @@ const packagedPrograms = (name) =>
         (mac ? "mac" : "win") + "-" + process.arch,
       );
 function packagedWhisper() {
-  if (linux || process.env.OPENSKY_WHISPER_PORT) return;
+  if (linux || process.env.MARVIS_WHISPER_PORT) return;
   const server = new WhisperServer(packagedPrograms("whisper"));
   server.incomplete = !server.available();
   // From source, people may not have built it. An installed app always has it.
@@ -304,7 +317,34 @@ const trace = (text, values) => {
 // a retry must never turn it into a plain click or a request to the AI.
 let request,
   acted = false;
+const targetChanged = "Paused · The target changed. Ask again.";
+let carried = 0;
+// What “Carry on” does, without the question. Nothing was sent to the changed
+// window. The AI gets a new picture, and every check starts from the beginning.
+// Local commands and workflows would repeat steps that already ran, so not those.
+const canCarryOn = () =>
+  !waylandOnly &&
+  !lesson &&
+  !!request &&
+  carried < 3 &&
+  request.number === undefined &&
+  !shortcuts.match(request.text, config.language) &&
+  !isWorkflow(request.text);
+function carryOn() {
+  const mine = request;
+  const token = epoch;
+  carried++;
+  busy = true;
+  ui("busy", true);
+  status(tr("Looking at your screen"));
+  watchEscape();
+  // A window that is opening or closing gets a moment longer each time.
+  setTimeout(() => {
+    if (token === epoch && request === mine) goOn("carry");
+  }, 500 * carried);
+}
 function rememberRequest(text) {
+  carried = 0;
   request = {
     text,
     number: numberCommand(text, numbers.active, config.language),
@@ -341,6 +381,13 @@ function problem(message) {
             ),
       ),
     );
+  if (original === targetChanged && !waylandOnly) {
+    if (canCarryOn()) return carryOn();
+    return end(
+      "note",
+      tr("The window kept changing, so I stopped. Try again."),
+    );
+  }
   // There is nothing to carry on, set up or switch to in local-only mode.
   if (waylandOnly)
     return end("notice", {
@@ -614,7 +661,7 @@ const guard = new Guard({
       });
       // Only a click in the question moves the keyboard. After a timeout the
       // person may be typing in the bar.
-      // Clicking its text brings Opensky forward too, whatever answers it.
+      // Clicking its text brings Marvis forward too, whatever answers it.
       const forward = () => !bar.isFocused() && frontApp()?.pid === process.pid;
       if (front && (touched || forward())) {
         await front.restore(proposal.signal);
@@ -644,6 +691,85 @@ const guard = new Guard({
 });
 function reviewMode() {
   return reviewLevel(config);
+}
+// Works in apps through their own controls. Its questions are the same as those
+// before a click, and Stop ends it the same way.
+const hands = new Hands();
+const direct = new Direct({
+  hands,
+  asks: (step, item, kind) => guard.asks(step, item, kind),
+  approve: (proposal) => guard.approve({ ...proposal, signal: guard.signal }),
+  say: (text, name) => status(tr(text, { name })),
+  acted: () => (acted = true),
+  mouse: () => driver.cursorPixels(),
+  point: (box) => {
+    const at = placeOnScreen(box);
+    if (at) showPointer(at, at.middle, at.bounds).catch(() => {});
+  },
+  tap: tapPointer,
+  // The screen a window is on is the one to work on.
+  onto: (box) => void placeOnScreen(box),
+  box: (box, text) => {
+    const at = placeOnScreen(box);
+    if (!at) return;
+    const w = (box[2] * 1000) / at.bounds.width,
+      h = (box[3] * 1000) / at.bounds.height;
+    mark({
+      action: "box",
+      x: Math.max(0, at.x - w / 2),
+      y: Math.max(0, at.y - h / 2),
+      w,
+      h,
+      ...(text && { text }),
+    });
+  },
+  // Otherwise Marvis's own Stop key would catch it.
+  unwatched: async (keys, press) => {
+    const token = epoch;
+    const own =
+      /(?:^|\+)esc(?:ape)?$/.test(keys) && globalShortcut.isRegistered("Escape");
+    if (own) globalShortcut.unregister("Escape");
+    try {
+      return await press();
+    } finally {
+      if (own && token === epoch && (busy || voice)) watchEscape();
+    }
+  },
+  link: (url) => shell.openExternal(url),
+  path: async (file) => {
+    const error = await shell.openPath(file);
+    if (error) throw Error(error);
+  },
+  program: async (name) => {
+    const text = name
+      .toLowerCase()
+      .replace(/^(?:the|my) | (?:app|application|program|folder)$/g, "")
+      .trim();
+    if (folders.includes(text)) return openProgram(text);
+    installedApps.refresh();
+    for (let i = 0; i < 30 && !installedApps.apps.length; i++) await delay(100);
+    if (installedApps.find(name)) return installedApps.launch(name);
+    if (windowsApps.includes(text) || programs[text]?.[1])
+      return openProgram(text);
+    throw Error("No app here is called “" + name + "”.");
+  },
+});
+// Where a control is, as the overlay counts it. It can be on another screen.
+function placeOnScreen([x, y, w, h]) {
+  const middle = { x: Math.round(x + w / 2), y: Math.round(y + h / 2) };
+  const display = workScreen
+    .all()
+    .find((one) => contains(monitorPixels(one), middle));
+  if (!display) return;
+  if (display.id !== shared().id && !(workScreen.automatic && workOn(display)))
+    return;
+  const bounds = monitorPixels(display);
+  return {
+    middle,
+    bounds,
+    x: ((middle.x - bounds.x) * 1000) / bounds.width,
+    y: ((middle.y - bounds.y) * 1000) / bounds.height,
+  };
 }
 // The answer to a question is always recognized on this computer. Without a
 // speech server here, people click or use the keys. It never goes to an AI.
@@ -759,7 +885,7 @@ function tellNews() {
   if (quietOpen) return void (quietOpen = false);
   if (config.asksLess === false)
     return ui("offer", {
-      title: tr("Opensky asks less now"),
+      title: tr("Marvis asks less now"),
       text: tr(
         "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.",
       ),
@@ -771,13 +897,13 @@ function tellNews() {
     return ui("offer", {
       ...(updates.installs()
         ? {
-            title: tr("Opensky keeps itself up to date"),
+            title: tr("Marvis keeps itself up to date"),
             text: tr(
               "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.",
             ),
           }
         : {
-            title: tr("Opensky checks for updates"),
+            title: tr("Marvis checks for updates"),
             text: tr(
               "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.",
             ),
@@ -792,12 +918,12 @@ function tellNews() {
   ui("offer", {
     ...(updates.ready
       ? {
-          title: tr("Opensky {version} is ready", { version }),
+          title: tr("Marvis {version} is ready", { version }),
           text: tr("It restarts in a few seconds and keeps your settings."),
           right: { label: tr("Restart"), act: "update:restart" },
         }
       : {
-          title: tr("Opensky {version} is available", { version }),
+          title: tr("Marvis {version} is available", { version }),
           text: tr("This copy can’t update itself. Download the new one."),
           right: { label: tr("View release"), act: "update:page" },
         }),
@@ -892,6 +1018,8 @@ function settings() {
     preferences: config.preferences || "",
     slow: !!config.slow,
     reviewMode: reviewMode(),
+    // It needs no picture until an app shows nothing else.
+    direct: connection === "claude" && !windowOnly.active && direct.available,
     shareControls: config.shareControls === true,
     // Only these desktops can name their buttons.
     controlNames: !driver.hypr && !driver.gnome,
@@ -913,6 +1041,7 @@ function settings() {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
     }),
+    wakePhrase: config.wakePhrase !== false,
     packagedVoice: !!whisper,
     onboarded: !!config.onboarded,
     setupStep: config.setupStep || "",
@@ -936,7 +1065,7 @@ function refreshSettings() {
   ui("prefs", data);
   setup?.send("prefs", data);
 }
-// Handlers answer only Opensky's own bar and setup window, never a frame
+// Handlers answer only Marvis's own bar and setup window, never a frame
 // inside them.
 const fromBar = (event) =>
   bar &&
@@ -958,7 +1087,9 @@ setupHandler("set", (event, name, value) => {
     throw Error("That setting couldn’t be changed.");
   return change(name, value);
 });
-handle("account", (login) => account(login === true));
+handle("account", (login) =>
+  login === "claude" ? claudeAccount() : account(login === true),
+);
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -969,11 +1100,11 @@ handle("startAtLogin", (enabled) => {
 handle("openLink", (address) => {
   const url = URL.parse(address);
   if (url?.protocol !== "https:" || url.username || url.password)
-    throw Error("Opensky only opens secure web addresses.");
+    throw Error("Marvis only opens secure web addresses.");
   return shell.openExternal(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
-// Setup reports where it is. Once somebody reaches the practice, Opensky is
+// Setup reports where it is. Once somebody reaches the practice, Marvis is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
   ...next,
@@ -1031,7 +1162,7 @@ handle("connector", async () => {
         {
           space: "There isn’t enough free space for the ChatGPT connector.",
           changed:
-            "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+            "The ChatGPT connector didn’t arrive intact, so Marvis threw it away. Try again.",
         }[error.kind] ||
           "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
       );
@@ -1129,7 +1260,7 @@ handle("connect", async (choice) => {
   // A new AI never inherits permission to be sent sound as soon as the
   // bar opens. A “no” to listening stays a no.
   if (!same && next.autoListen) delete next.autoListen;
-  // Speech stays here whenever Opensky brings its own speech server.
+  // Speech stays here whenever Marvis brings its own speech server.
   next.routerAudio =
     connection === "openrouter" &&
     !whisper &&
@@ -1143,7 +1274,7 @@ handle("connect", async (choice) => {
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
-      title: tr("Opensky asks again"),
+      title: tr("Marvis asks again"),
       text: tr(
         "You switched AI, so it checks with you before anything that matters.",
       ),
@@ -1190,6 +1321,7 @@ handle("models", async () => {
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
+    claude: claudeAccount,
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
     custom: async () =>
@@ -1234,7 +1366,7 @@ handle("permissions", async (action) => {
     const { signal } = guard;
     try {
       if (!(await testFrame(signal)))
-        throw Error("Opensky couldn’t see the screen.");
+        throw Error("Marvis couldn’t see the screen.");
       signal.throwIfAborted();
     } finally {
       checkingComputer = false;
@@ -1352,9 +1484,75 @@ const trimBar = () => {
   const { scaleFactor } = screen.getDisplayMatching(bar.getBounds());
   trim(bar, layout.last, scaleFactor, driver.resize);
 };
+// Where the bar was taken, and what's left of its way to its place.
+let grip, settle;
+ipcMain.on("drag", (event, state) => {
+  if (!fromBar(event) || !layout.last) return;
+  const at = screen.getCursorScreenPoint();
+  const from = bar.getBounds();
+  if (state === "start") {
+    settle?.();
+    grip = { x: at.x - from.x, y: at.y - from.y };
+    return;
+  }
+  if (!grip) return;
+  const { width, height } = layout.last;
+  const now = { x: at.x - grip.x, y: at.y - grip.y, width, height };
+  bar.setBounds(now);
+  if (state !== "end") return;
+  grip = undefined;
+  // Close to the top center it goes back to its usual place, where it follows
+  // the screen in use. Anywhere else it stays, also after a restart.
+  const { workArea } = screen.getDisplayMatching(now);
+  const home =
+    Math.abs(now.x + width / 2 - workArea.x - workArea.width / 2) < 32 &&
+    now.y - workArea.y < 32;
+  const to = home
+    ? layout.place(workArea, null, layout.last)
+    : layout.fit(screen, now);
+  glide(now, to);
+  const barPlace = home ? undefined : { center: layout.center, top: to.y };
+  try {
+    write({ ...config, barPlace });
+  } catch {
+    // It only means that the place is forgotten.
+  }
+});
+function glide(from, to) {
+  const started = performance.now();
+  let timer;
+  settle = () => {
+    clearTimeout(timer);
+    settle = undefined;
+    bar.setBounds(to);
+    trimBar();
+  };
+  const step = () => {
+    const part = (performance.now() - started) / 180;
+    if (part >= 1 || (from.x === to.x && from.y === to.y)) return settle?.();
+    const eased = 1 - (1 - part) ** 3;
+    bar.setBounds({
+      ...to,
+      x: Math.round(from.x + (to.x - from.x) * eased),
+      y: Math.round(from.y + (to.y - from.y) * eased),
+    });
+    timer = setTimeout(step, 5);
+  };
+  step();
+}
+// Back to where it was dragged before, if that screen is still there.
+function returnToPlace() {
+  const { center, top } = config.barPlace ?? {};
+  if (!Number.isFinite(center) || !Number.isFinite(top)) return;
+  const { width, height } = layout.last;
+  const place = { x: Math.round(center - width / 2), y: top, width, height };
+  bar.setBounds(layout.fit(screen, place));
+}
 function position(size) {
+  settle?.();
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
+  if (grip) grip.x += (next.width - bounds.width) / 2;
   if (Object.keys(next).some((key) => next[key] !== bounds[key])) {
     bar.setBounds(next);
     trimBar();
@@ -1381,6 +1579,7 @@ function presenceState() {
     text: tr("Ready"),
   };
   if (waylandOnly) return state;
+  if (config.onboarded) state.skips = reviewMode() === "never";
   const off = (text, label, id) =>
     Object.assign(state, { kind: "warn", text: tr(text), fix: { id, label } });
   const { mic, input, screen } = permissionState();
@@ -1409,20 +1608,47 @@ function choose(id) {
   if (id === "access") return setup.open("access");
   if (id === "mic") return openMicrophone();
   if (id === "show") return open();
-  // Settings has boxes to type in, such as for a key. While Opensky listens,
+  if (id === "skips") return skipQuestions(reviewMode() !== "never");
+  // Settings has boxes to type in, such as for a key. While Marvis listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
   show({ listen: false });
   if (id === "listen") ui("listen");
   if (id === "settings") ui("open", "main");
 }
+// Turns the questions before risky actions off, or back to how they were.
+function skipQuestions(skip) {
+  const { asked, ...rest } = config;
+  write({
+    ...rest,
+    asksLess: true,
+    reviewMode: skip ? "never" : asked || "matters",
+    ...(skip && { asked: reviewMode() }),
+  });
+  refreshSettings();
+  show({ listen: false });
+  end("notice", {
+    title: tr(skip ? "Questions are off" : "Marvis asks again"),
+    text: tr(
+      skip
+        ? "It now sends, deletes, buys and runs things without checking with you. A misheard request does too. Stop always works."
+        : "It checks with you before anything that matters.",
+    ),
+    left: { label: tr("Change"), act: "settings", page: "ask" },
+    right: { label: tr("OK"), act: "dismiss" },
+  });
+}
+let curtain;
+const gone = () => !bar.isVisible() || !!curtain?.closing;
 // Opening the bar starts listening. Coming back to one that was only out of
 // the way, or opening it for something else, doesn't.
-async function show({ listen = true } = {}) {
+// “Marvis” leaves the keyboard where it is and always listens.
+async function show({ listen = true, called = false } = {}) {
   if (!bar || bar.isDestroyed()) return;
   const opened =
-    listen && !bar.isVisible() && !visibility?.parked && !setup?.active;
-  const away = !bar.isVisible() && !visibility?.parked;
+    listen && gone() && !visibility?.parked && !setup?.active;
+  const away = gone() && !visibility?.parked;
+  curtain?.stay();
   visibility?.cancelFocus?.();
   if (visibility) visibility.parked = false;
   if (!bar.isFocused()) {
@@ -1452,8 +1678,20 @@ async function show({ listen = true } = {}) {
   if (bar.isDestroyed()) return;
   // Hyprland gives the keyboard to a window that appears, not to one that asks.
   if (driver.hypr && bar.isVisible() && !bar.isFocused()) bar.hide();
+  if (called) {
+    if (!bar.isVisible()) bar.showInactive();
+    // Showing it without the keyboard leaves it below other windows on top.
+    bar.moveTop();
+    curtain?.open();
+    guard.access.warm?.();
+    installedApps.refresh();
+    return void ui("listen");
+  }
   bar.show();
   bar.focus();
+  if (provider() === "claude") warmUp();
+  installedApps.refresh();
+  curtain?.open();
   guard.access.warm?.();
   ui("focus");
   if (waylandOnly && previous?.error) problem(previous.error.message);
@@ -1468,12 +1706,21 @@ const lastApp =
     top: () => require("./controls/window-mac").topApp(process.pid),
     delay,
   });
-// Without this, the keyboard stays with Opensky after somebody clicked the bar.
+// Without this, the keyboard stays with Marvis after somebody clicked the bar.
 function hideBar() {
+  if (windows && curtain && bar.isVisible()) {
+    // The keyboard goes back at once. Only the picture takes a moment to fade.
+    if (bar.isFocused()) {
+      const target = origin();
+      bar.blur();
+      if (target) driver.focus?.(target);
+    }
+    return curtain.close(() => bar.hide());
+  }
   bar.hide();
   if (mac) lastApp.restore(guard.signal, 1).catch(() => {});
 }
-// The window that gets the keyboard back. A click on Opensky's icon puts the
+// The window that gets the keyboard back. A click on Marvis's icon puts the
 // taskbar in front, and text typed there would go to Windows Search. People mean
 // the window from before, unless that's gone.
 function noteWindow() {
@@ -1533,7 +1780,7 @@ async function testSharing(inspect) {
     }
   }
 }
-// While Opensky waits for the first words, the bar keeps the keyboard, so
+// While Marvis waits for the first words, the bar keeps the keyboard, so
 // people can type instead. It hands it back as soon as they speak.
 let holding = false;
 // They're still speaking, so there's no work to pause yet.
@@ -1578,7 +1825,7 @@ function handBack() {
   if (!holding || holding === "interrupted") return;
   holding = false;
   if (!bar || bar.isDestroyed()) return;
-  // macOS doesn't always tell Opensky that a click brought it forward.
+  // macOS doesn't always tell Marvis that a click brought it forward.
   if (!bar.isFocused() && !(mac && lastApp.forward)) return;
   handedBack = performance.now();
   const version = barFocusVersion;
@@ -1711,8 +1958,25 @@ function clearOverlay() {
     overlay.webContents.send("clear");
   }
 }
+const foundScreens = new Map();
+const screenKey = () =>
+  JSON.stringify([
+    shared().id,
+    screen
+      .getAllDisplays()
+      .map(({ id, bounds, scaleFactor }) => [id, bounds, scaleFactor]),
+  ]);
 const sharing = createShare(async () => {
   if (windowOnly.active) return windowOnly.source();
+  if (windows) {
+    const key = screenKey();
+    const source = foundScreens.get(key) ?? (await findScreen());
+    if (source && key === screenKey()) foundScreens.set(key, source);
+    return source;
+  }
+  return findScreen();
+});
+async function findScreen() {
   const selected = driver.gnome && driver.portal.bounds;
   if (driver.gnome && !selected) return null;
   const sources = await desktopCapturer.getSources({
@@ -1732,7 +1996,7 @@ const sharing = createShare(async () => {
   return selected === driver.portal.bounds
     ? portalSource(sources, screen.getAllDisplays(), selected)
     : null;
-});
+}
 // Without a chosen screen, a request works on the one with the window the person
 // is in, or with their pointer if there is none. It stays there until it ends,
 // so the picture, the checks and the input are always about the same screen.
@@ -1838,7 +2102,7 @@ function workOn(display) {
   return true;
 }
 // An app can open on another screen, or a link can bring a window forward there.
-// Opensky did that itself, so it goes on there, unless the person did something.
+// Marvis did that itself, so it goes on there, unless the person did something.
 // It never opens or clicks anything again.
 async function followedStep(action, { hand, atApp }) {
   const from = shared().id;
@@ -1848,7 +2112,7 @@ async function followedStep(action, { hand, atApp }) {
       (k) => hand[k] != null && now[k] - hand[k] > (hand.own[k] ?? 0),
     );
   };
-  // Linux doesn't say what the person clicked. Only an app that Opensky just
+  // Linux doesn't say what the person clicked. Only an app that Marvis just
   // opened is surely its own doing.
   if (hand.clicks == null && action !== "open") return false;
   const { signal } = guard;
@@ -1878,7 +2142,8 @@ function cancel({ keepWarm = true } = {}) {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
-function stop(message = "") {
+// With `keep`, the AI stays ready and remembers what was said.
+function stop(message = "", keep = false) {
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -1892,8 +2157,16 @@ function stop(message = "") {
   sharing.end();
   pictures = [];
   left = { pictures };
-  live?.close();
-  live = null;
+  if (keep && live) {
+    live.speech?.reset();
+    idleTimer = setTimeout(() => {
+      live?.close();
+      live = null;
+    }, keepFor());
+  } else {
+    live?.close();
+    live = null;
+  }
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -1901,7 +2174,7 @@ function stop(message = "") {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip("Opensky");
+  presence?.setToolTip("Marvis");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (blocked) {
@@ -1911,14 +2184,15 @@ function stop(message = "") {
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("Marvis · Sharing screen and microphone")
+    : tr("Marvis · Listening");
 }
 // Ran without the AI.
 const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
 function finish(message, kind = "done") {
   clearThinkingBar();
+  let again = false;
   if (guard.unverified || guard.unverifiedClick) {
     kind = "notice";
     // It held the rest back, because the keys would have gone somewhere else.
@@ -1926,13 +2200,16 @@ function finish(message, kind = "done") {
       lesson || request === null || (!request && voice) || ranHere(request);
     if (here) request = null;
     else if (request) request.inspect = true;
-    message =
-      guard.lost && !here
-        ? paused(tr("Paused · The target changed. Ask again."))
-        : unsure(tr, guard.reason, !here);
+    again = guard.lost && !here && canCarryOn();
+    if (again) kind = "missed";
+    message = again ? "" : unsure(tr, guard.reason, !here);
   } else if (guard.unverifiedLaunch) {
     kind = "note";
-    message = tr("Did that work?");
+    // Large apps take a while to show anything.
+    message =
+      typeof guard.unverifiedLaunch === "string"
+        ? tr("Opening {name}…", { name: guard.unverifiedLaunch })
+        : tr("Did that work?");
   }
   if (lesson && !lesson.editor) {
     request = null;
@@ -1952,7 +2229,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Opensky");
+  presence?.setToolTip(voice ? listeningTip() : "Marvis");
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -1960,6 +2237,7 @@ function finish(message, kind = "done") {
   if (holding === "interrupted") holding = "clicked";
   end(kind, message);
   ui("busy", false);
+  if (again) return carryOn();
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -1967,13 +2245,13 @@ function finish(message, kind = "done") {
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, keepFor());
   }
 }
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
   compositor ? driver.cursor() : screen.getCursorScreenPoint();
-// On a Mac and on Windows, Opensky has its own pointer, so people can keep
+// On a Mac and on Windows, Marvis has its own pointer, so people can keep
 // using their mouse. On Linux it still drives the only one there is. It waits
 // until that rests, and a hand on the mouse during a click takes over.
 const ownPointer = !linux;
@@ -1987,7 +2265,7 @@ const tookMouse = (from, to) =>
 // When the person last moved the shared pointer, as far as we saw.
 let mouseMoved = -Infinity;
 let strayed;
-// Where the shared pointer was right after Opensky's last click.
+// Where the shared pointer was right after Marvis's last click.
 let parked = null;
 const samePlace = (a, b) => a.x === b.x && a.y === b.y;
 // On X11, whether nobody used the mouse or keyboard since then.
@@ -1996,7 +2274,7 @@ const unusedSince = idleSince({
   seconds: () => powerMonitor.getSystemIdleTime(),
   delay,
 });
-// Its next move counts from here. Opensky's own moves aren't the person's.
+// Its next move counts from here. Marvis's own moves aren't the person's.
 function watchPointer(place) {
   strayed = watchMovement(config.pointerMode);
   strayed(place);
@@ -2008,7 +2286,7 @@ function sawPointer(place) {
   watchPointer(place);
 }
 // Somebody can be dragging a file, and Linux doesn't say if a button is down.
-// Opensky takes the pointer only once it rests, and gives up after 5 seconds.
+// Marvis takes the pointer only once it rests, and gives up after 5 seconds.
 async function pointerRests(check) {
   const deadline = performance.now() + 5000;
   for (;;) {
@@ -2129,7 +2407,7 @@ async function capture(signal) {
   if (img.isEmpty()) throw Error("No screen image from the desktop.");
   return img;
 }
-// Every picture of the screen, without Opensky's own pointer in it.
+// Every picture of the screen, without Marvis's own pointer in it.
 const media = (kind, arg) =>
   unseen && kind !== "record"
     ? unseen.read(() => takeMedia(kind, arg))
@@ -2168,6 +2446,7 @@ async function captureMedia(kind, arg) {
     requests.set(id, (value, error) => {
       clearTimeout(timer);
       requests.delete(id);
+      if (error) foundScreens.clear();
       if (error) reject(Error(error));
       else resolve(value);
     });
@@ -2211,7 +2490,7 @@ function mark(s, center) {
   clearTimeout(pointerTimer);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
-// Opensky's own pointer glides to where it's about to act. It's kept out of
+// Marvis's own pointer glides to where it's about to act. It's kept out of
 // screenshots, or the check that nothing changed there would see it.
 let pointing = false,
   pointerTimer,
@@ -2249,6 +2528,8 @@ async function openProgram(name) {
   }
   if (process.platform === "win32" && windowsApps.includes(name))
     return openWindowsApp(name);
+  if (windows && !Object.hasOwn(programs, name))
+    return installedApps.launch(name);
   const target = programs[name][mac ? 0 : 1];
   if (mac) {
     await promisify(execFile)("/usr/bin/open", ["-a", target]);
@@ -2279,8 +2560,24 @@ function programInFront(expected) {
 // A browser link, folder or Store app can be handed off without identifying
 // the receiving app. Don't take a screenshot to confirm a local command.
 async function openLocal(name, signal) {
+  const front = () => (frontApp()?.id || "").toLowerCase();
+  const from = front();
   const expected = await openProgram(name);
   signal.throwIfAborted();
+  // It goes by another file name. Another app in front is the answer, or the
+  // same one if that's what was asked for.
+  const other = !expected && windows && installedApps.find(name);
+  if (other) {
+    if (from.replace(/\W|exe$/g, "").includes(other.short.replace(/\W/g, "")))
+      return;
+    for (let i = 0; i < 20; i++) {
+      await delay(200);
+      signal.throwIfAborted();
+      if (front() && front() !== from && !bar.isFocused()) return;
+    }
+    guard.unverifiedLaunch = other.name;
+    return;
+  }
   // Give a cold start a moment. Only re-read the app in front, never launch
   // again or send input to find out whether the handoff worked.
   for (let i = 0; expected && i < 6; i++) {
@@ -2544,7 +2841,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
   let background = false,
     physical = false,
     away = false,
-    // On Linux, the shared pointer is Opensky's until this step is done.
+    // On Linux, the shared pointer is Marvis's until this step is done.
     steering = false;
   let atApp,
     typedIn,
@@ -2620,7 +2917,10 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
-    physical = pointerInput || ["press", "type", "move", "open"].includes(a);
+    physical =
+      pointerInput ||
+      ["press", "type", "move"].includes(a) ||
+      (a === "open" && !windows);
     if (voice && ownPointer && driver.typing()) guard.concurrent = true;
     // Without a place, it means where the person is pointing.
     if (!ownPointer && pointerInput && s.x == null) {
@@ -2728,7 +3028,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     let arrived = false,
       still;
     // What the person does from here on isn't part of this step. `own` is what
-    // Opensky is about to add to the counts. A Mac counts its shortcuts too.
+    // Marvis is about to add to the counts. A Mac counts its shortcuts too.
     let hand;
     const starts = (own = {}) => {
       hand = {
@@ -2829,7 +3129,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "Marvis-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly
@@ -3054,7 +3354,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     if (a.includes("click") || a === "press") returned = null;
     if (a === "type") {
       guard.wrote(s.text);
-      // On X11, Opensky's own keys count as use too.
+      // On X11, Marvis's own keys count as use too.
       hand.at = performance.now();
     }
     if (!localOnly) await delay(config.slow ? 250 : 55);
@@ -3095,6 +3395,7 @@ function connect() {
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
     chatgpt: Subscription,
+    claude: ClaudePlan,
     openai: OpenAI,
     google: Google,
     api: Live,
@@ -3115,7 +3416,7 @@ function connect() {
   // bar stays, with Stop in reach.
   function prepare() {
     if (!reviewing() && visibility.park()) {
-      presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      presence?.setToolTip(voice ? listeningTip() : tr("Marvis · Working"));
       // A button's name shows below it, in a window of its own. Hyprland fades
       // that out for 0.15 seconds after the bar is gone.
       const named =
@@ -3163,8 +3464,16 @@ function connect() {
         beforeNextStep = showStop();
     }, 600);
   }
+  if (mode === "claude") hands.warm();
   return (live = new Client(key, {
     prepare,
+    ...(mode === "claude" && !windowOnly.active && { apps: direct }),
+    signal: () => guard.signal,
+    // Nothing the person does ends a request that works beside them.
+    beside: () => {
+      handBack();
+      disarm();
+    },
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
@@ -3215,6 +3524,24 @@ function connect() {
       return inPlace(() => runWorkflow(text, true));
     },
     controlRefs: config.shareControls === true,
+    // Whether the last step surely worked.
+    sure: () =>
+      !guard.uncertain &&
+      !guard.unverified &&
+      !guard.unverifiedClick &&
+      !guard.unfinished &&
+      !guard.skipped &&
+      !guard.lost,
+    // Where the mouse points on the shared screen, for “this” and “here”.
+    mouse: () => {
+      const { bounds } = shared();
+      const at = cursor();
+      if (!contains(bounds, at) || contains(bar.getBounds(), at)) return;
+      return {
+        x: Math.round(((at.x - bounds.x) * 1000) / bounds.width),
+        y: Math.round(((at.y - bounds.y) * 1000) / bounds.height),
+      };
+    },
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     bind: (frame) =>
@@ -3390,16 +3717,62 @@ ipcMain.on("stop", (event, reason) => {
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
-ipcMain.on("hide", () => {
-  stop();
+ipcMain.on("hide", (event, reason) => {
+  if (reason === "unused") {
+    if (!fromBar(event) || busy || hearing || reviewing()) return;
+    if (lesson || numbers.active || setup?.active) return;
+    // Out of sight it must not go on listening for requests. Without an open
+    // microphone there's nothing to stop, and a follow-up still works.
+    // After many pictures a new conversation is quicker.
+    const long = provider() === "claude" && live?.server?.seq >= 12;
+    if (voice || long) stop("", provider() === "claude" && !long);
+  } else stop();
   if (!bar.isDestroyed()) hideBar();
+});
+// While the bar waits, the page keeps the microphone and “Marvis” opens it.
+// The words are looked for on this computer only. Nothing is kept.
+let minding = false,
+  locked = false;
+const wake = new Wake({
+  woke: () => {
+    if (!minding || voice || busy || reviewing() || lesson) return wake.reset();
+    show({ called: true }).catch(() => wake.reset());
+  },
+});
+function mind() {
+  const on =
+    !!whisper &&
+    !waylandOnly &&
+    !!config.onboarded &&
+    config.voice !== false &&
+    config.wakePhrase !== false &&
+    !locked &&
+    !setup?.active &&
+    !windowOnly.active &&
+    configured() &&
+    ["ready", "test"].includes(permissionState().mic);
+  if (on === minding) return;
+  minding = on;
+  wake.reset();
+  // The first time it's called shouldn't be the slow one.
+  if (on) ready("whisper", fetch).catch(() => {});
+  ui("wake", on);
+}
+ipcMain.on("wake", (event, bytes) => {
+  if (!fromBar(event) || !minding) return;
+  if (!wake.saved && (voice || busy || reviewing() || lesson)) return;
+  wake.audio(bytes);
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
-  else live?.audio(bytes);
+  else {
+    // What was said while the bar opened comes first.
+    for (const missed of wake.take(bytes.byteLength)) live?.audio(missed);
+    live?.audio(bytes);
+  }
 });
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
@@ -3441,7 +3814,7 @@ async function startListening(requested, automatic) {
   }
   if (!hearsDirectly() && !whisperLanguage(config.language))
     throw Error(
-      "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
+      "Marvis can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
   if (mac)
     await requestMicrophone(systemPreferences, null).catch((error) => {
@@ -3460,11 +3833,15 @@ async function startListening(requested, automatic) {
     watchEscape();
     busy = true;
     ui("busy", true);
-    status(
-      hearsDirectly()
-        ? tr("Connecting to {service}", { service: serviceName(provider()) })
-        : tr("Starting voice…"),
-    );
+    // Usually it is ready at once. Then these words would only flash by.
+    const late = setTimeout(() => {
+      if (requested !== epoch || voice) return;
+      status(
+        hearsDirectly()
+          ? tr("Connecting to {service}", { service: serviceName(provider()) })
+          : tr("Starting voice…"),
+      );
+    }, 300);
     try {
       await client.voiceReady();
     } catch (error) {
@@ -3480,6 +3857,8 @@ async function startListening(requested, automatic) {
         right: { label: tr("Try again"), act: "listen" },
       });
       return;
+    } finally {
+      clearTimeout(late);
     }
     busy = false;
   }
@@ -3509,11 +3888,24 @@ async function startListening(requested, automatic) {
   return { capture: !compositor, rate: client.rate || 24000 };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
-ipcMain.on("warm", () => {
+const keepFor = () => (provider() === "claude" ? 600000 : 90000);
+ipcMain.on("warm", warmUp);
+function warmUp() {
   if (lesson || waylandOnly) return;
   // Stop ended the reader that tells where keys go. Starting it reads nothing.
   guard.access.warm?.();
-  if (!configured() || provider() !== "chatgpt" || live || busy || voice)
+  if (provider() === "claude") {
+    hands.warm();
+    installedApps.refresh();
+    if (!windowOnly.active) direct.ready();
+  }
+  if (
+    !configured() ||
+    !["chatgpt", "claude"].includes(provider()) ||
+    live ||
+    busy ||
+    voice
+  )
     return;
   try {
     const candidate = connect();
@@ -3529,11 +3921,11 @@ ipcMain.on("warm", () => {
         candidate.close();
         live = null;
       }
-    }, 90000);
+    }, keepFor());
   } catch {
     // Reported when they send the request.
   }
-});
+}
 function runWorkflow(input, voice, failed) {
   shortcuts.reset();
   numbers.clear();
@@ -3573,7 +3965,7 @@ async function waylandCommand(event, input) {
       else mark(step);
     } else {
       if (previous?.error) throw previous.error;
-      if (!previous) throw Error("Focus a window before opening Opensky.");
+      if (!previous) throw Error("Focus a window before opening Marvis.");
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");
@@ -3733,7 +4125,7 @@ async function saveLesson(input, current) {
           )
         : error.code
           ? tr(
-              "Couldn’t save the workflow. Check that Opensky can write to its data folder.",
+              "Couldn’t save the workflow. Check that Marvis can write to its data folder.",
             )
           : tr(
               "Check the name and steps. Use {{text}} for typing. Escape discards the draft.",
@@ -3888,7 +4280,9 @@ ipcMain.on("next", (event, act, updateRequest) => {
   }
   if (act.startsWith("setup:")) return setup.open(act.slice(6));
   if (act === "listen") return ui("listen");
-  if (act !== "retry" && act !== "carry") return;
+  if (act === "retry" || act === "carry") return goOn(act);
+});
+function goOn(act) {
   // A stale retry for a local lesson must not reopen the microphone.
   if (lesson || request === null) return;
   // A live conversation has no words to repeat.
@@ -3922,7 +4316,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
           text,
     number,
   );
-});
+}
 async function run(input, command) {
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
@@ -3934,8 +4328,16 @@ async function run(input, command) {
     return end("note", tr("Type browser commands in the bar."));
   acted = false;
   if (command === undefined) numbers.clear();
-  const step =
-    command === undefined
+  const simple =
+    command === undefined &&
+    provider() === "claude" &&
+    configured() &&
+    !windowOnly.active &&
+    !lesson &&
+    direct.simple(input).yes;
+  const step = simple
+    ? undefined
+    : command === undefined
       ? shortcuts.match(input, config.language)
       : { action: "numbers", command };
   const target = !step && pointTarget(input, config.language);
@@ -4151,8 +4553,10 @@ else
       unseen = new Unseen({ win: overlay, needed, showing: () => pointing });
     }
     bar = windowFor("bar", compact);
+    if (windows) steady(bar);
     if (windows) trueFocus(bar, () => driver.active());
     toBar = mail(bar.webContents);
+    curtain = new Curtain(bar, (state) => ui(state));
     visibility = new Visibility(bar, driver, driver.leaving && barLeaves);
     if (waylandOnly)
       bar.on("blur", () => {
@@ -4168,6 +4572,8 @@ else
     if (windows) bar.on("moved", trimBar);
     bar.webContents.on("before-input-event", (_, input) => barTyped(input));
     bar.setBounds(layout.place(primary().workArea, null));
+    if (windows) returnToPlace();
+    installedApps.refresh();
     driver.steady?.().catch(() => {});
     if (mac)
       systemPreferences.subscribeWorkspaceNotification(
@@ -4232,6 +4638,15 @@ else
         refreshSettings();
         presence.refresh();
       });
+    for (const [name, value] of [
+      ["lock-screen", true],
+      ["unlock-screen", false],
+    ])
+      powerMonitor.on(name, () => {
+        locked = value;
+        mind();
+      });
+    setInterval(mind, 1000).unref?.();
     presence = new Presence({ state: presenceState, choose, open: show, tr });
     applyPresence();
     if (!waylandOnly) updates.schedule(config.automaticUpdates);
@@ -4244,7 +4659,7 @@ else
     app.on("second-instance", (_, argv, _cwd, data) => {
       if (argv.includes("--stop")) {
         stop();
-        if (!bar.isDestroyed()) bar.hide();
+        if (!bar.isDestroyed()) hideBar();
       } else if (argv.includes("--settings") && !waylandOnly)
         choose("settings");
       else if (
