@@ -17,6 +17,7 @@ const { takeProviderEnvironment } = require("./providers");
 const { claudeModels } = require("./ai");
 const { ready } = require("./local-services");
 const { isOnlyWake } = require("./wake");
+const { spokenStop } = require("./languages");
 const { View } = require("./zoom");
 const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
@@ -28,11 +29,11 @@ const toolName = (tool) => "mcp__marvis__" + tool.name;
 const manner =
   " Make one desktop call at a time and wait for its result. Spoken requests arrive as text." +
   " They come from natural speech, often from someone whose first language isn't English. Go by how the words sound and by what is on the screen, act on the likeliest meaning, and don't remark on odd wording. “This”, “here” and “it” are what the mouse is on, what is selected, or what the last request was about." +
-  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more." +
+  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more. You have a character of your own: calm, warm and quick, with a dry sense of humor, like a trusted right hand who has seen it all. Talk like a person, have opinions when asked, and tease lightly when the moment allows. Never let a joke make an answer longer, less clear or less honest, and drop the humor when something went wrong, is risky, or the person is frustrated." +
   " People wait for you, so be quick: put every step you’re sure of in one call. When somebody only wants something opened, closed, switched, played, scrolled or typed, and what to use is clear on the screen, give that call a finish.";
 const besideManner =
   " Make one call at a time and wait for its result. “This”, “here” and “it” are what the mouse is on, what is selected, or what the last request was about. Never remark on odd wording or on how you work." +
-  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more." +
+  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more. You have a character of your own: calm, warm and quick, with a dry sense of humor, like a trusted right hand who has seen it all. Talk like a person, have opinions when asked, and tease lightly when the moment allows. Never let a joke make an answer longer, less clear or less honest, and drop the humor when something went wrong, is risky, or the person is frustrated." +
   " People wait for you, so be quick: put every step you’re sure of in one call. When the steps surely complete the whole request, such as opening, switching, playing, scrolling or typing something, give that call a finish.";
 const finish = {
   type: "string",
@@ -583,9 +584,16 @@ class ClaudePlan extends Subscription {
     }
     this.speech.transcript = async (audio, signal, pending) => {
       const text = await transcript(audio, signal, pending);
-      if (!isOnlyWake(text ?? "")) return text;
-      if (pending) pending.brief = true;
-      return "";
+      if (isOnlyWake(text ?? "")) {
+        if (pending) pending.brief = true;
+        return "";
+      }
+      // “Star this message” … “and open the sent folder” is one request.
+      const { cut } = this;
+      this.cut = undefined;
+      const goesOn = cut && text && pending?.goesOn && !spokenStop(text);
+      this.part = goesOn ? cut.replace(/[\s.,!?…]+$/, "") + " " + text : text;
+      return this.part;
     };
   }
   // Listening needs only the speech server. Claude gets ready meanwhile, and
@@ -601,9 +609,15 @@ class ClaudePlan extends Subscription {
   async instant(text, g) {
     if (!this.direct) return false;
     const alive = () => !this.closed && g === this.generation;
+    // It runs now, so it mustn't run again together with the words that follow.
+    const { part } = this;
+    if (this.apps.simple(text).yes) this.part = undefined;
     const said = await this.apps.instant(text, { signal: this.signal(), alive }).catch(() => null);
     if (!alive()) return true;
-    if (said == null) return false;
+    if (said == null) {
+      this.part = part;
+      return false;
+    }
     this.drop();
     this.asked = undefined;
     remember(text, said, true);
@@ -714,6 +728,10 @@ class ClaudePlan extends Subscription {
     return this.apps.job({ signal: active.signal, alive: () => this.current === active });
   }
   interrupt() {
+    // A request that hasn't done anything yet can still get the words that follow.
+    const { current } = this;
+    const begun = current && (current.calls || current.rounds || current.ahead || current.pending);
+    this.cut = this.working?.() && !begun ? this.part : undefined;
     this.drop();
     if (this.apps) this.apps.head = null;
     super.interrupt();

@@ -192,6 +192,7 @@ function answerUpdate(action = "dismiss") {
   updateRequest = undefined;
 }
 function closeSheet() {
+  hush();
   answerUpdate();
   fadeAway($("sheet"));
   $("sheet").hidden = true;
@@ -331,6 +332,35 @@ function fail(e) {
     text: tr(reason(e)),
     right: { label: tr("OK"), act: "dismiss" },
   });
+}
+// Answers are also said out loud, with a voice of this computer. The main process
+// hears nothing meanwhile, or an answer could call Marvis or ask for something.
+let saying;
+function hush() {
+  if (!saying) return;
+  clearTimeout(saying);
+  saying = undefined;
+  window.speechSynthesis.cancel();
+  marvis.send("saying", false);
+}
+function speak(text) {
+  hush();
+  if (!window.speechSynthesis || prefs?.voice === false) return;
+  const words = String(text ?? "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[*`#]/g, "")
+    .replace(/_/g, " ")
+    .trim();
+  if (!words) return;
+  const speech = new SpeechSynthesisUtterance(words);
+  if (prefs?.language && prefs.language !== "auto") speech.lang = prefs.language;
+  speech.rate = 1.1;
+  // A voice that never reports its end must not leave Marvis deaf.
+  const mine = (saying = setTimeout(hush, 5000 + words.length * 150));
+  speech.onend = speech.onerror = () => saying === mine && hush();
+  marvis.send("saying", true);
+  window.speechSynthesis.speak(speech);
 }
 function finish({ kind, text, notice: problem }) {
   if (kind === "missed") {
@@ -484,6 +514,7 @@ function borrowDoze() {
   return doze.stream;
 }
 async function startVoice(automatic, trialId) {
+  hush();
   const v = version;
   const session = await marvis.invoke("voice", automatic, trialId);
   if (v !== version || !session) return;
@@ -927,7 +958,7 @@ let used = performance.now(),
   leftAt = 0,
   mouse = "";
 function restsAfter() {
-  if (busy || starting !== undefined) return;
+  if (busy || saying || starting !== undefined) return;
   if (lesson || practice || input.value.trim() || !$("settings").hidden) return;
   if (mode === "paused") return 30000;
   if (!["idle", "listening"].includes(mode)) return;
@@ -986,6 +1017,7 @@ marvis.on("ui", async (name, data) => {
       panel.classList.remove("away");
       break;
     case "leave":
+      hush();
       notNeeded();
       panel.classList.add("away");
       break;
@@ -1073,6 +1105,9 @@ marvis.on("ui", async (name, data) => {
     case "end":
       finish(data);
       break;
+    case "say":
+      speak(data);
+      break;
     case "busy":
       busy = data;
       if (!busy && ["working", "recording", "waiting"].includes(mode))
@@ -1094,6 +1129,8 @@ marvis.on("ui", async (name, data) => {
       }
       break;
     case "reset":
+      // After a finished request the answer goes on. Stop ends that as well.
+      if (!data) hush();
       reset();
       break;
     case "release":

@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-24 06:45 · 41 completed · 0 in progress · 1 not started
+Updated 2026-12-24 07:03 · 42 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -71,3 +71,4 @@ Updated 2026-12-24 06:45 · 41 completed · 0 in progress · 1 not started
 | 40 | Create the public repository on sKittyKat and push it | Completed | 2026-12-24 06:20 |
 | 41 | Replace what is left of the old name: folders, helpers, uninstaller, links, code | Completed | 2026-12-24 06:39 |
 | 42 | Update the installed app to 1.0.1 and push | Completed | 2026-12-24 06:45 |
+| 43 | Speak answers, answer sooner, a character, one request per call: fix what tests find, install, push | Completed | 2026-12-24 07:03 |

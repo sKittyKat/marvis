@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("marvis", {
         "result",
         "audio",
         "wake",
+        "saying",
         "command",
         "next",
         "warm",

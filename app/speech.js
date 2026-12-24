@@ -66,13 +66,13 @@ function noTranscript(client, pending) {
   client.done(client.tr?.(message) ?? message);
 }
 // How long somebody can think in the middle of a sentence, in 20 ms blocks.
-// Give a speaker a full second to pick up the sentence, plus a little room
+// Give a speaker most of a second to pick up the sentence, plus a little room
 // for the beginning of the next word to register.
-const thinkingBlocks = 60;
+const thinkingBlocks = 45;
 const onsetBlocks = 4;
 const previewBlocks = 60;
 // A sentence that is clearly over ends the request after this pause.
-const spokenBlocks = 35;
+const spokenBlocks = 20;
 // After a word that leads on to more, the speaker gets the full pause. So does
 // somebody who says what to write.
 const leadsOn =
@@ -124,7 +124,15 @@ class Speech {
     this.start = start;
     this.submit = submit;
     this.late = [];
+    // When there was last a sound, and how long the pause before this clip was.
+    this.soundAt = -Infinity;
+    this.gap = Infinity;
     this.reset();
+  }
+  // How many milliseconds somebody may still be thinking, after a request that
+  // ended with a shorter pause.
+  get pausing() {
+    return Math.max(0, thinkingBlocks * 20 - (performance.now() - this.soundAt));
   }
   // `complete` says whether these words are a whole built-in command. It must
   // not act on them.
@@ -296,7 +304,10 @@ class Speech {
     const { pending } = this;
     this.pending = null;
     const audio = wave(Buffer.concat(this.parts), this.rate);
-    if (pending) pending.brief = this.sound < briefBlocks;
+    if (pending) {
+      pending.brief = this.sound < briefBlocks;
+      pending.goesOn = this.gap < thinkingBlocks * 20;
+    }
     this.clear();
     if (held) {
       const clip = { audio, pending, wordless };
@@ -341,6 +352,11 @@ class Speech {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
     const loud = this.room.loud(data, !this.active && !!this.recognize);
+    if (loud) {
+      const now = performance.now();
+      if (!this.active && !this.loud) this.gap = now - this.soundAt;
+      this.soundAt = now;
+    }
     this.parts.push(data);
     if (!this.active) {
       if (this.parts.length > 14) this.parts.shift();

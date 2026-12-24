@@ -289,6 +289,9 @@ const status = (text) => {
   ui("status", text);
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
+// Somebody is still speaking, or their last words are still being read.
+const talking = () =>
+  !!(live?.speech?.active || live?.speech?.late?.length);
 function end(kind, data) {
   ui("end", {
     kind,
@@ -2167,7 +2170,7 @@ function stop(message = "", keep = false) {
   visibility?.restore(false);
   presence?.setToolTip("Marvis");
   globalShortcut.unregister("Escape");
-  ui("reset");
+  ui("reset", keep);
   if (blocked) {
     request = null;
     end("notice", unsure(tr, blocked, false));
@@ -2229,16 +2232,19 @@ function finish(message, kind = "done") {
   end(kind, message);
   ui("busy", false);
   if (again) return carryOn();
-  // One request for each call. The microphone goes back to waiting for
-  // "Marvis", and the AI still remembers what was said.
-  if (voice && minding && kind !== "missed" && !lesson && !numbers.active) {
-    const token = epoch;
-    setImmediate(() => {
-      if (token === epoch && voice && !busy && !hearing && !reviewing())
+  // After a short pause they may go on, and that is the next request. Otherwise
+  // the answer is said, and the microphone goes back to waiting for “Marvis”:
+  // one request for each call. The AI still remembers what was said.
+  const token = epoch;
+  setTimeout(
+    () => {
+      if (token !== epoch || busy || hearing || reviewing() || talking()) return;
+      if (kind === "reply" || kind === "done") ui("say", message);
+      if (voice && minding && kind !== "missed" && !lesson && !numbers.active)
         stop("", true);
-    });
-    return;
-  }
+    },
+    (voice && live?.speech?.pausing) || 0,
+  );
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -3758,14 +3764,26 @@ function mind() {
   if (on) ready("whisper", fetch).catch(() => {});
   ui("wake", on);
 }
+// Marvis hears its own voice through the speakers. Nothing it says is a request.
+let saying = false,
+  quietAgain;
+ipcMain.on("saying", (event, on) => {
+  if (!fromBar(event)) return;
+  clearTimeout(quietAgain);
+  if (on) {
+    saying = true;
+    wake.rest();
+    // The room still has the last word in it for a moment.
+  } else quietAgain = setTimeout(() => (saying = false), 300);
+});
 ipcMain.on("wake", (event, bytes) => {
-  if (!fromBar(event) || !minding) return;
+  if (!fromBar(event) || !minding || saying) return;
   if (!wake.saved && (voice || busy || reviewing() || lesson)) return;
   wake.audio(bytes);
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  if (!voice || saying) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else {
