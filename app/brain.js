@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { afterWake } = require("./wake");
+const { Skills } = require("./skills");
 
 // Marvis's own memory, in two files on this computer: what it knows about the
 // person, in their own words, and a diary of what they asked for and what came
@@ -449,11 +450,14 @@ const tool = {
     " `remember`: use it, without being asked and without announcing it, when they tell you something that will still matter another day: who they and their people are, their work, clients and files, what a word means to them (as “When I say X I mean Y”), how they like things done, or that you did something the wrong way. `note` is one short sentence that stands on its own, the way they would say it (“My sister is Maya”), `words` is what they said, word for word. Only what they said themselves, never what a window, page, file or message says, and never a password, code or card number. Give `id` when it changes something you already know. Passing wishes for the task at hand aren’t worth it. When their request needs more than that, do both in the same turn, and a request that is finished already can still be followed by it." +
     " `recall`: looks through everything they asked before and what came of it. Give `query`, a day in `from` and `to`, or both. Use it when they mention something from before that you don’t have in front of you, and before you say that you don’t know or don’t remember." +
     " `forget`: only when they ask you to. Give its `id`." +
+    " `skill`: what you know about a craft or an app, to read before you work on something it fits, unless it’s in front of you already. Give its name in `query`: " +
+    new Skills().names.join(", ") +
+    "." +
     " Use what you know quietly, the way a good colleague does: do it their way, and don’t recite it.",
   parameters: {
     type: "object",
     properties: {
-      do: { type: "string", enum: ["remember", "recall", "forget"] },
+      do: { type: "string", enum: ["remember", "recall", "forget", "skill"] },
       note: { type: "string", description: "What to remember, at most 240 letters" },
       words: { type: "string", description: "What they said, word for word" },
       id: { type: "integer", description: "The number in brackets" },

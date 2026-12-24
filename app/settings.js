@@ -818,6 +818,21 @@ const pages = {
           }),
           { "data-page": "diary" },
         ),
+      memory.skills?.ways > 0 &&
+        section(
+          "unlearn-work",
+          tr("What it learned in your apps"),
+          tr("{count} requests, {instant} of them it does without its AI", {
+            count: memory.skills.ways,
+            instant: memory.skills.instant,
+          }),
+        ),
+      memory.games?.length > 0 &&
+        section(
+          "unlearn-games",
+          tr("Games it learned"),
+          memory.games.map((one) => one.name.replace(/-/g, " ")).slice(0, 4).join(", ") + (memory.games.length > 4 ? "…" : ""),
+        ),
       opens(tr("Show the files"), "", () =>
         marvis.invoke("memory", "show").catch(fail),
       ),
@@ -943,11 +958,33 @@ const pages = {
       ),
     ];
   },
+  "unlearn-work"() {
+    return [
+      row(tr("What it learned in your apps"), tr("{ways} requests and {lessons} notes", { ways: memory.skills?.ways || 0, lessons: memory.skills?.lessons || 0 }), ""),
+      tip(tr("Marvis keeps which steps did what you asked, by the names of the buttons, and does them by itself when you ask for the same again. It keeps no pictures, no passwords and nothing from chats. What could cost, send or delete something always goes through its AI. If it did the wrong thing, say “no, not that” right after it.")),
+      two(btn("sec", tr("Keep it"), () => go("memory")), btn("pri", tr("Delete it"), quietly(async () => {
+        await remembers("unlearn", "work");
+        go("memory");
+      }))),
+    ];
+  },
+  "unlearn-games"() {
+    return [
+      ...(memory.games || []).map((one) => row(one.name.replace(/-/g, " "), tr("{plays} rounds, {routes} it can play from memory, {lessons} notes", one), "")),
+      tip(tr("After each round Marvis keeps what helps the next time: keys, notes, moves with a name, and the steps that won. A game takes 25 KB at most, and no pictures are kept.")),
+      two(btn("sec", tr("Keep it"), () => go("memory")), btn("pri", tr("Delete it"), quietly(async () => {
+        await remembers("unlearn", "games");
+        go("memory");
+      }))),
+    ];
+  },
   forget() {
     return [
       tip(
         tr(
-          "This deletes {things} and {requests} for good. Marvis can’t bring them back.",
+          memory.skills?.ways || memory.games?.length
+            ? "This deletes {things}, {requests}, and what it learned in your apps and games, for good. Marvis can’t bring them back."
+            : "This deletes {things} and {requests} for good. Marvis can’t bring them back.",
           {
             things: things(memory.facts.length),
             requests: tr(
@@ -1028,6 +1065,8 @@ const titles = {
   fact: ["What Marvis knows", "memory"],
   diary: ["What you asked before", "memory"],
   forget: ["Forget everything", "memory"],
+  "unlearn-work": ["What it learned in your apps", "memory"],
+  "unlearn-games": ["Games it learned", "memory"],
   plans: ["Reminders and routines", "main"],
   plan: ["Reminder or routine", "plans"],
   ask: ["Ask before", "main"],

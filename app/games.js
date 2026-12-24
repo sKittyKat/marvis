@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { Room, once } = require("./speech");
+const { Practice } = require("./practice");
 const { transcribe, isWake, isOnlyWake, afterWake } = require("./wake");
 
 // Game mode. While a game is in front, spoken words such as “jump” become key
@@ -169,6 +170,11 @@ const known = /^(?:robloxplayer.*|javaw|minecraft.*|solitaire|osu!?|retroarch|do
 const notGames = /[\\/](?:wallpaper_engine|blender|asobi|steamworks shared|steamvr|obs-studio|aseprite|rpg maker[^\\/]*|soundpad|voicemod|launcher)[\\/]|[\\/](?:epicgameslauncher|steam|steamwebhelper|battle\.net|riotclient[^\\/]*|robloxstudio[^\\/]*|unitycrashhandler\d*|gog ?galaxy|hyp|crashreport[^\\/]*)\.exe$/i;
 const looksLikeGame = ({ path: file = "", exe = "" }) => !notGames.test(file) && (stores.test(file) || known.test(exe));
 
+const line = (text) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+const spoken = (seconds) => {
+  const n = Math.max(1, Math.round(seconds));
+  return n < 90 ? `${n} ${n === 1 ? "second" : "seconds"}` : `${Math.round(n / 60)} minutes`;
+};
 // “Play”, “you play”, “can you take over?”: Marvis should play, in whatever words.
 const plays = new RegExp(
   "^(?:(?:ok|okay|now|please|hey|and|just|so|well|alright|all right|come on)[, ]+)*" +
@@ -182,11 +188,12 @@ const watching = /^(?:chrome|msedge|firefox|opera|brave|vivaldi|vlc|mpv|mpc-.*|p
 const bytes = 640;
 class Games {
   // `call` gets somebody who says Marvis's name, `tell` what they should hear.
-  constructor({ engine, file, call, tell, risk = () => false, byName = () => false, stopped, changed, escaping, raise, read = transcribe, now = Date.now }) {
+  constructor({ engine, file, call, tell, risk = () => false, byName = () => false, stopped, changed, escaping, raise, remembers = () => true, read = transcribe, now = Date.now }) {
     Object.assign(this, { engine, file, call, tell, risk, byName, stopped, changed, escaping, raise, read, now });
     this.on = false;
     this.front = undefined;
     this.asked = new Set();
+    this.practice = new Practice(path.join(path.dirname(file), "games"), { on: remembers, now });
     this.data = {};
     try {
       const read = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -289,9 +296,10 @@ class Games {
   }
   // The request is over. What Claude held down goes up again.
   over() {
-    this.lent = undefined;
+    this.lent = this.note = undefined;
     if (!this.playing) return;
     this.playing = false;
+    this.practice.finish();
     this.halt();
   }
   halt() {
@@ -324,6 +332,8 @@ class Games {
       return acts.length * many > 24 ? undefined : Array.from({ length: many }, (_, i) => [...(i ? [{ do: "wait", ms: 60 }] : []), ...acts]).flat();
     }
     const mine = this.own()?.keys || {};
+    const move = !this.guarded && this.game && this.practice.move(this.game.exe, said);
+    if (move && !move.rules) return move.acts;
     for (const word of [said, heardAs.get(said)]) {
       if (!word) continue;
       if (Object.hasOwn(mine, word)) return steps(mine[word]);
@@ -421,7 +431,7 @@ class Games {
   }
 
   // What Claude does in the game: presses, watches and looks. Gives back words and a picture.
-  async play({ acts, rules, seconds, look = true, keys: controls } = {}, signal) {
+  async play({ acts, rules, seconds, look = true, keys: controls, move, save, aim, learn, forget, end } = {}, signal) {
     await this.look();
     if (this.behind && this.game && !this.guarded) {
       await this.raise?.(this.game.window)?.catch(() => {});
@@ -431,6 +441,12 @@ class Games {
     if (!game) return { text: "No game is in front. Bring it to the front first, or tell them to." };
     const said = [];
     if (controls) said.push(`${this.learn(controls, false)} controls are kept for this game.`);
+    // That level or round is over, and the next one is a route of its own.
+    if (end && this.practice.run) {
+      this.practice.finish("", end);
+      this.practice.begin(game.exe, this.asking);
+    }
+    if (aim || learn || forget) said.push(`${this.practice.learn(game.exe, { aim, learn, forget })} notes are kept for this game.`);
     if (this.guarded) {
       return { text: [...said, "This game has anti-cheat or is played online against others. Marvis doesn’t play it by itself, and there is no way around that. Nothing was pressed. Say so in one sentence, and offer what does work: spoken keys if they turned them on, and answers about the game."].join(" ") };
     }
@@ -439,6 +455,13 @@ class Games {
     this.escaping?.();
     const ask = (op, more, limit = 5000) => this.engine.ask(op, { window: game.window, ...more }, { signal, limit });
     try {
+      if (move) {
+        const known = this.practice.move(game.exe, move);
+        if (!known) return { text: `There is no move “${line(move)}”. ${this.practice.about(game.exe)}` };
+        ({ acts, rules, seconds } = { ...known, acts: [...known.acts, ...(acts || [])] });
+      }
+      const pressed = Array.isArray(acts) && acts.length > 0;
+      const before = pressed || rules?.length ? (await ask("print")).print : undefined;
       if (Array.isArray(rules)) {
         const { before } = await ask("watch", { rules, ms: Math.min(60, Math.max(1, +seconds || 15)) * 1000 });
         const fired = Object.entries(before || {}).map(([name, times]) => `${name}: ${times}×`);
@@ -448,9 +471,11 @@ class Games {
         if (acts.length > 60) return { text: "Give at most 60 steps in one call." };
         await ask("do", { acts: free(acts) }, 65000);
         said.push("All of it was pressed.");
+        if (save?.name && this.practice.keepMove(game.exe, save, { acts, rules, seconds })) said.push(`“${line(save.name)}” is kept as a move.`);
       }
+      const { jpeg, black, w, h, fired, print } = look ? await ask("see", {}) : before ? await ask("print") : {};
+      if (before) this.practice.saw(game.exe, { before, after: print, acts, rules, seconds });
       if (!look) return { text: said.join(" ") || "Nothing to do." };
-      const { jpeg, black, w, h, fired } = await ask("see", {});
       const times = Object.entries(fired || {}).map(([name, n]) => `${name}: ${n}×`);
       if (times.length) said.push("Rules so far: " + times.join(", ") + ".");
       if (black) said.push("The picture is black. The game may be in exclusive full screen. Tell them to set it to borderless or windowed.");
@@ -460,6 +485,92 @@ class Games {
       return { text: [...said, error.message, "Stopped." === error.message ? "They took over or told it to stop. End now." : ""].filter(Boolean).join(" ") };
     }
   }
+  // Marvis has its last words for the request, which say how the game went.
+  ended(words) {
+    if (!this.playing) return;
+    this.practice.finish(words);
+  }
+  // Whether it can play this without an AI, at least from the beginning.
+  knows(text) {
+    const { game } = this;
+    if (!game || game.guarded) return false;
+    return this.practice.knows(game.exe, this.wish(text));
+  }
+  // “Play” is always the same request. Others are known by their own words.
+  wish(text) {
+    return plays.test(tidy(text)) ? "" : tidy(text);
+  }
+  // Plays what it knows by heart, and checks after each step that the game looks
+  // as it did then. Gives back what it says if that was all, or how far it came.
+  async byHeart(text, { signal, alive = () => true }) {
+    await this.look();
+    if (this.behind && this.game && !this.guarded) {
+      await this.raise?.(this.game.window)?.catch(() => {});
+      await this.look();
+    }
+    const { game, practice } = this;
+    if (!game || game.guarded) return {};
+    const asked = this.wish(text);
+    const ask = (op, more, limit = 5000) => this.engine.ask(op, { window: game.window, ...more }, { signal, limit });
+    const print = async () => (await ask("print")).print;
+    practice.begin(game.exe, asked);
+    const from = this.now();
+    const done = [];
+    let steps = 0;
+    try {
+      let now = await print();
+      for (let found; done.length < 20 && (found = practice.route(game.exe, now, asked, done)); ) {
+        const { route } = found;
+        const start = this.now();
+        const tried = found.at === 0 ? practice.shorter(route) : undefined;
+        this.playing = true;
+        this.escaping?.();
+        for (let at = found.at; at < route.steps.length; at++) {
+          if (!alive()) return {};
+          const step = route.steps[at];
+          const acts = step.acts.map((act, j) => (tried?.i === at && tried.j === j ? { ...act, ms: tried.ms } : act));
+          // A pause at the end is over as soon as it looks right.
+          let rest = 0;
+          while (acts.at(-1)?.do === "wait") rest += acts.pop().ms || 0;
+          if (step.rules) await ask("watch", { rules: step.rules, ms: Math.min(60, Math.max(1, +step.seconds || 15)) * 1000 });
+          const before = now;
+          if (acts.length) await ask("do", { acts: free(acts) }, 65000);
+          let landed;
+          for (const end = this.now() + rest + 700; ; ) {
+            now = await print();
+            if ((landed = practice.landed(route, at, now)) || this.now() > end || !alive()) break;
+            await new Promise((go) => setTimeout(go, 40));
+          }
+          if (!alive()) return {};
+          steps++;
+          practice.saw(game.exe, { before, after: now, acts: step.acts, rules: step.rules, seconds: step.seconds });
+          if (landed) {
+            practice.loosen(step, before);
+            continue;
+          }
+          if (found.at === 0) practice.played(game.exe, route, { tried, at });
+          return { steps, note: `You know this game. From memory you did ${steps} ${steps === 1 ? "step" : "steps"} of what worked before. Then it looked different than last time. Go on from the picture.` };
+        }
+        const seconds = Math.round((this.now() - start) / 100) / 10;
+        const before = practice.played(game.exe, route, { seconds, tried });
+        done.push(route);
+        done.said = seconds < before - 0.4 ? `Done, in ${spoken(seconds)}. That’s ${spoken(before - seconds)} faster than before.` : `Done again, in ${spoken(seconds)}.`;
+      }
+      if (!done.length) return {};
+      practice.run = undefined;
+      return { steps, said: done.length === 1 ? done.said : `Done, in ${spoken((this.now() - from) / 1000)}.` };
+    } catch (error) {
+      if (signal?.aborted || !alive()) return {};
+      return { steps, note: steps ? `From memory you did ${steps} steps, then this went wrong: ${error.message}` : "" };
+    }
+  }
+  // The game right now, so that Claude sees it with the request itself.
+  async picture(signal) {
+    const { game } = this;
+    if (!game || game.guarded || this.behind) return;
+    const { jpeg, black, w, h } = await this.engine.ask("see", { window: game.window }, { signal, limit: 3000 }).catch(() => ({}));
+    if (jpeg && !black) return { image: "data:image/jpeg;base64," + jpeg, text: `The game now (${w}×${h}). Places are 0 to 1000 across and down.` };
+  }
   // What Claude should know about the game in front of a request.
   about(text = "") {
     const play = this.asksToPlay(text);
@@ -467,10 +578,18 @@ class Games {
     if (!game) return "";
     if (this.guarded) return `They are in a game: ${this.name}. It has anti-cheat or is played online against others, so never press or click anything in it, with any tool. Answering questions about it is fine.`;
     const own = this.own();
+    const known = this.practice.about(game.exe);
+    // What was played from memory a moment ago belongs to the same game.
+    if (text) {
+      this.asking = this.wish(text);
+      if (!this.note) this.practice.begin(game.exe, this.asking);
+    }
     return (
       `They are in a game: ${this.name} (${game.exe}). For anything in it use only the game tool, not apps or desktop.` +
       (own?.learned ? ` Its keys: ${JSON.stringify(own.keys)}.` : " Its keys aren’t known yet. If you know its default ones, give them in keys with your first call.") +
-      (play ? " They want you to play it yourself now. Don’t ask what to do. Look first, work out the aim from the picture, then go on call after call until it is won, lost or they stop you. Never delete or overwrite a save." : "")
+      (known ? `\nYour own notes from playing it before, which are only about how to play it:\n${known}\n` : "") +
+      (text && this.note ? ` ${this.note}` : "") +
+      (play ? " They want you to play it yourself now. Don’t ask what to do. Look first, work out the aim from the picture, then go on call after call until it is won, lost or they stop you. Put as much as you can into each call. If something isn’t known yet, such as how far a key goes in 100 ms, measure it once. Give what helps the next time with learn, in any call, and a round of steps that comes back again and again with save. At the end say whether it was won or lost. Never delete or overwrite a save." : "")
     );
   }
 
@@ -611,6 +730,12 @@ const gameTool = {
         additionalProperties: { type: "string" },
         description: `This game’s own controls, once, if you know them: what people say → what to press, such as {"heal":"h","crouch":"hold ctrl","dash":"shift","turn around":"look 1800 0"}. Common names: ${Object.keys(usual).join(", ")}.`,
       },
+      move: { type: "string", description: "The name of a move you kept before. It runs first." },
+      save: { type: "object", description: "Keeps the steps of this call as a move, for you and for them to say.", properties: { name: { type: "string" }, when: { type: "string", description: "When to use it." } }, required: ["name"] },
+      aim: { type: "string", description: "What the game is about, in one sentence, once." },
+      learn: { type: "array", items: { type: "string" }, description: "What you found out about this game that helps the next time, one short sentence each: speeds, places, what works, what goes wrong." },
+      end: { type: "string", enum: ["won", "lost", "done"], description: "How the last level, round or task ended, in the first call after it. What won is remembered, so the next time it goes by itself." },
+      forget: { type: "array", items: { type: "string" }, description: "Notes that turned out wrong, word for word." },
     },
   },
 };

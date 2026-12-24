@@ -144,7 +144,8 @@ static class Play
             case "about": return About(Window(r));
             case "do": return Do(r);
             case "watch": return React(r);
-            case "see": return See(r);
+            case "see": try { return See(r); } finally { Drop(); }
+            case "print": try { return Glance(r); } finally { Drop(); }
             case "stop": End(); return null;
         }
         throw new Problem("Unknown request");
@@ -510,6 +511,50 @@ static class Play
         }
         finally { ReleaseDC(IntPtr.Zero, screen); }
     }
+    // Each request has a thread of its own, which has to leave nothing behind.
+    static void Drop()
+    {
+        if (canvas != IntPtr.Zero) DeleteDC(canvas);
+        if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
+        canvas = bitmap = bits = IntPtr.Zero;
+        cw = ch = 0;
+    }
+    // What a picture looks like in 24 by 14 cells, 4 bits a colour. Enough to tell
+    // whether the game is where it was before, and nobody could read it.
+    static string Print(byte[] px, int w, int h)
+    {
+        const int across = 24, down = 14;
+        var half = new byte[across * down * 3];
+        for (var cy = 0; cy < down; cy++)
+            for (var cx = 0; cx < across; cx++)
+            {
+                int l = cx * w / across, t = cy * h / down, right = Math.Max(l + 1, (cx + 1) * w / across), b = Math.Max(t + 1, (cy + 1) * h / down);
+                int sx = Math.Max(1, (right - l) / 12), sy = Math.Max(1, (b - t) / 12);
+                long red = 0, green = 0, blue = 0, n = 0;
+                for (var y = t; y < b && y < h; y += sy)
+                    for (var x = l; x < right && x < w; x += sx)
+                    {
+                        var i = (y * w + x) * 4;
+                        blue += px[i]; green += px[i + 1]; red += px[i + 2]; n++;
+                    }
+                var at = (cy * across + cx) * 3;
+                if (n == 0) continue;
+                half[at] = (byte)(red / n >> 4); half[at + 1] = (byte)(green / n >> 4); half[at + 2] = (byte)(blue / n >> 4);
+            }
+        var whole = new byte[half.Length / 2];
+        for (var i = 0; i < whole.Length; i++) whole[i] = (byte)(half[2 * i] << 4 | half[2 * i + 1]);
+        return Convert.ToBase64String(whole);
+    }
+    static Dictionary<string, object> Glance(Dictionary<string, object> r)
+    {
+        var window = Window(r);
+        Allow(window, false, false);
+        if (!Ours(window)) throw new Problem("The game isn’t in front.");
+        var box = Client(window);
+        int w = box.R - box.L, h = box.B - box.T;
+        if (w < 48 || h < 28) throw new Problem("The game’s window is too small to see.");
+        return Map("print", Print(Grab(box.L, box.T, w, h), w, h));
+    }
     static Dictionary<string, object> See(Dictionary<string, object> r)
     {
         var window = Window(r);
@@ -539,7 +584,7 @@ static class Play
                 var how = new EncoderParameters(1);
                 how.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 72L);
                 small.Save(to, codec, how);
-                return Map("jpeg", Convert.ToBase64String(to.ToArray()), "w", w, "h", h, "black", light == 0, "fired", Fired());
+                return Map("jpeg", Convert.ToBase64String(to.ToArray()), "w", w, "h", h, "black", light == 0, "fired", Fired(), "print", w < 48 || h < 28 ? null : Print(px, w, h));
             }
         }
         finally { pin.Free(); }
@@ -573,6 +618,7 @@ static class Play
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER head, uint use, out IntPtr bits, IntPtr section, uint offset);
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr one);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr one);
     [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, uint how);
     [DllImport("gdi32.dll")] static extern bool GdiFlush();

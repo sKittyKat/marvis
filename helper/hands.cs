@@ -142,7 +142,7 @@ static class Hands
             case "at": return At(N(r, "x", 0), N(r, "y", 0));
             case "item": return Describe(Get(r));
             case "press": { var item = May(Get(r)); return Beside(item.Window, () => Press(item, S(r, "how"))); }
-            case "locate": return Locate(Live(W(r)), S(r, "name") ?? "", S(r, "role"), N(r, "ms", 2500));
+            case "locate": return (S(r, "known") != null ? Known(Live(W(r)), S(r, "name") ?? "", S(r, "role")) : null) ?? Locate(Live(W(r)), S(r, "name") ?? "", S(r, "role"), N(r, "ms", 2500));
             case "drag": return Drag(May(Get(r)), r);
             case "choose": { var item = May(Get(r)); return Beside(item.Window, () => Choose(item, S(r, "text") ?? "")); }
             case "type": { var item = May(Get(r)); return Beside(item.Window, () => Type(item, S(r, "text") ?? "", B(r, "add"), B(r, "soft"))); }
@@ -958,6 +958,22 @@ static class Hands
         }
         return Map("text", text.Length > most ? text.Substring(0, most) + "…" : text);
     }
+    // One that was read before and is still there needs no search. Only if it's
+    // surely the one: the same name and kind, and no second one like it.
+    static Dictionary<string, object> Known(IntPtr window, string name, string role)
+    {
+        var wanted = Plain(name).ToLowerInvariant();
+        List<Item> same;
+        lock (gate) same = byKey.Values.Where(i => i.Window == window && (role == null || i.Role == role) && Plain(i.Name).ToLowerInvariant() == wanted).ToList();
+        if (same.Count == 0 || same.Count > 12) return null;
+        var seen = !IsIconic(window) && MonitorFromWindow(window, 0) != IntPtr.Zero;
+        var live = same.Where(i =>
+        {
+            try { return NameOf(i.El) == i.Name && i.El.Current.BoundingRectangle.Width > 0 && !(seen && i.El.Current.IsOffscreen); }
+            catch { return false; }
+        }).ToList();
+        return live.Count == 1 ? Map("ref", live[0].Id) : null;
+    }
     static Dictionary<string, object> Locate(IntPtr window, string name, string role, int ms)
     {
         var wantedName = Plain(name).ToLowerInvariant();
@@ -971,6 +987,8 @@ static class Hands
             {
                 var hits = all.Where(i => i.Name != "" && test(Plain(i.Name).ToLowerInvariant())).ToList();
                 if (hits.Count > 1 && hits.Any(i => !walk.Weak.Contains(i.Id))) hits = hits.Where(i => !walk.Weak.Contains(i.Id)).ToList();
+                // An open menu is listed in its window as well. The one on top is meant.
+                if (hits.Count > 1 && hits.Count(i => i.Host != IntPtr.Zero && i.Role == "menu item") == 1 && hits.All(i => i.Role == "menu item")) hits = hits.Where(i => i.Host != IntPtr.Zero).ToList();
                 if (hits.Count == 1) return Map("ref", hits[0].Id);
                 if (hits.Count > 1)
                     throw new Problem("Several controls are called “" + name + "”: " + string.Join(", ", hits.Take(12).Select(i => i.Id + " " + i.Role + " “" + i.Name + "”")) + ". Use one of these numbers.");
@@ -1111,6 +1129,15 @@ static class Hands
         var found = Map("window", item.Window.ToInt64(), "role", item.Role, "name", item.Name, "secret", item.Secret,
             "exe", info["exe"], "app", info["app"], "title", info["title"], "enabled", e.Current.IsEnabled,
             "blocked", !IsWindowEnabled(item.Host != IntPtr.Zero && IsWindow(item.Host) ? item.Host : item.Window));
+        // A switch pressed twice is back where it was.
+        try
+        {
+            object state;
+            if (e.TryGetCurrentPattern(TogglePattern.Pattern, out state)) found["on"] = ((TogglePattern)state).Current.ToggleState == ToggleState.On;
+            else if (e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out state) && ((ExpandCollapsePattern)state).Current.ExpandCollapseState != ExpandCollapseState.LeafNode)
+                found["on"] = ((ExpandCollapsePattern)state).Current.ExpandCollapseState == ExpandCollapseState.Expanded;
+        }
+        catch { }
         if (box.IsEmpty || double.IsInfinity(box.Width) || box.Width < 1 || box.Height < 1) return found;
         found["box"] = new[] { (int)box.X, (int)box.Y, (int)box.Width, (int)box.Height };
         var middle = new POINT { X = (int)(box.X + box.Width / 2), Y = (int)(box.Y + box.Height / 2) };

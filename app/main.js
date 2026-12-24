@@ -78,6 +78,7 @@ const { inPerson, meanwhile, still, forEar, begun } = require("./manner");
 const { aboutWeather, hosts } = require("./weather");
 const { asksToBeIgnored, mayAskThat, callsBack, isCall } = require("./ignore");
 const { Brain } = require("./brain");
+const { Habits } = require("./habits");
 const { Plans } = require("./plans");
 const { oclock } = require("./when");
 const { Subscription, Server } = require("./codex");
@@ -474,6 +475,8 @@ function rememberRequest(text) {
 }
 // What Marvis keeps of the person and of their requests, on this computer only.
 let brain;
+// How things are done in each app, as it worked before.
+let habits;
 // The current conversation started then. One from before something was forgotten
 // still has it, so the next request starts a new one.
 let liveSince = 0;
@@ -1277,6 +1280,8 @@ handle("memory", (act, one, text) => {
   const known = () => ({
     facts: brain.facts.map(({ id, text, at }) => ({ id, text, at })).reverse(),
     requests: brain.days.length,
+    skills: habits.count(),
+    games: games?.practice.known() || [],
   });
   if (act === "keep" && typeof text === "string") brain.keep(text, Number.isInteger(one) ? { id: one } : {});
   else if (act === "forget" && Number.isInteger(one)) brain.drop(one);
@@ -1285,7 +1290,16 @@ handle("memory", (act, one, text) => {
       .find(typeof one === "string" ? one.slice(0, 200) : "", { count: 40 })
       .map(({ at, asked, said }) => ({ at, asked, said }))
       .reverse();
-  else if (act === "clear") brain.clear({ facts: one === "all" });
+  else if (act === "clear") {
+    brain.clear({ facts: one === "all" });
+    if (one === "all") {
+      habits.clear();
+      games?.practice.clear();
+    }
+  } else if (act === "unlearn") {
+    if (one === "games") games?.practice.clear();
+    else habits.clear();
+  }
   else if (act === "show") return void shell.openPath(brain.folder);
   else if (act !== "known") throw Error("That couldn’t be done.");
   if (act !== "known") refreshSettings();
@@ -3722,7 +3736,7 @@ function connect() {
   live = new Client(key, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
-    ...(mode === "claude" && { brain, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
+    ...(mode === "claude" && { brain, habits, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
@@ -4091,6 +4105,7 @@ function startGames() {
     file: path.join(app.getPath("userData"), "brain", "games.json"),
     risk: () => config.gameRisk === true,
     byName: () => theirCall,
+    remembers: () => brain?.on() !== false,
     call: (parts, text) => wake.call(parts, text),
     raise: (window) => hands.ask("window", { window, how: "front" }),
     tell: (words, begun) => {
@@ -5195,6 +5210,7 @@ else
     brain = new Brain(path.join(app.getPath("userData"), "brain"), {
       on: () => config.memory !== false,
     });
+    habits = new Habits(path.join(app.getPath("userData"), "brain", "work.gz"), { on: () => brain.on() });
     plans = new Plans(path.join(app.getPath("userData"), "brain", "plans.json"), {
       hands,
       windows: () => hands.ask("windows"),

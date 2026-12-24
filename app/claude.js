@@ -24,6 +24,7 @@ const { View } = require("./zoom");
 const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
 const { memoryTool } = require("./brain");
+const { Skills } = require("./skills");
 const { plansTool } = require("./plans");
 const { gameTool } = require("./games");
 const { weather, weatherTool } = require("./weather");
@@ -561,8 +562,12 @@ class ClaudePlan extends Subscription {
           this.drop();
           if (this.apps) this.apps.head = null;
           const { quick } = this;
+          // What worked is known by heart the next time.
+          if (this.asked && !quick && !(this.brain?.forgot >= this.askedAt)) this.habits?.keep({ asked: this.plain(this.asked), said: message, log: this.apps?.log, seconds: (Date.now() - this.askedAt) / 1000 });
+          if (this.apps) this.apps.log = undefined;
           if (this.asked && !(this.brain?.forgot >= this.askedAt)) remember(this.asked, message, quick);
           this.asked = this.quick = undefined;
+          this.games?.ended(message);
           callbacks.done(message, quick);
         },
         frame: (...how) => this.pictured(() => callbacks.frame(...how)),
@@ -580,9 +585,12 @@ class ClaudePlan extends Subscription {
     this.plans = callbacks.plans;
     this.searches = !!callbacks.searches;
     this.games = callbacks.games;
+    this.habits = callbacks.habits;
+    this.skills = new Skills();
     this.fetch = callbacks.fetch;
     // What this conversation knows of it already.
     const told = new Set();
+    this.crafts = new Set();
     // What a request leaves out: what came before, and what “this” points at.
     this.server.about = (text, first) => {
       const known = this.brain?.about(text, { first, told, fresh: !recent.length });
@@ -604,6 +612,8 @@ class ClaudePlan extends Subscription {
         known,
         this.plans?.about(text),
         this.games?.about(text),
+        this.direct && this.skills.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe, this.crafts),
+        this.direct && this.habits?.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe),
         routine && `“${routine.phrase}” is a routine they set up. It asks for: ${routine.do}. Do all of that now.`,
         timed &&
           (timed.kind === "watch"
@@ -668,8 +678,42 @@ class ClaudePlan extends Subscription {
   }
   // A simple request runs here at once, without Claude, who hears of it later.
   async instant(text, g) {
-    if (!this.direct || this.plays(text)) return false;
+    if (!this.direct) return false;
     const alive = () => !this.closed && g === this.generation;
+    if (this.games?.knows(this.plain(text))) {
+      this.drop();
+      this.status("Playing from memory…");
+      const { said, note } = await this.games.byHeart(this.plain(text), { signal: this.signal(), alive });
+      if (!alive()) return true;
+      if (said) {
+        this.asks(text);
+        this.quick = true;
+        this.done(said);
+        return true;
+      }
+      this.games.note = note;
+    }
+    if (this.plays(text)) return false;
+    this.habits?.corrected(this.plain(text));
+    // They may have gone to another app since it last looked.
+    if (this.habits?.count().ways) await this.apps.list(this.signal()).catch(() => {});
+    if (!alive()) return true;
+    const known = this.habits?.ready(this.plain(text), this.apps.front?.exe);
+    if (known) {
+      this.drop();
+      const from = Date.now();
+      const out = await this.apps.repeat(known, { signal: this.signal(), alive }).catch(() => null);
+      if (!alive()) return true;
+      if (out) this.habits.did(known.way, out.failed ? undefined : (Date.now() - from) / 1000);
+      if (out && !out.failed) {
+        this.asks(text);
+        this.quick = true;
+        this.done("Done.");
+        return true;
+      }
+      // Some of it may be done, so nothing else tries it before Claude does.
+      if (out) return false;
+    }
     // It runs now, so it mustn't run again together with the words that follow.
     const { part } = this;
     const plain = this.plain(text);
@@ -696,12 +740,12 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    if (this.plays(text)) return quiet >= 40;
+    if (this.plays(text) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
   async start_turn(text, signal, dropped) {
-    const seen = await this.apps.first(text, pointsAt.test(text), signal);
+    const [seen, game] = await Promise.all([this.apps.first(text, pointsAt.test(text), signal), this.plays(text) ? this.games.picture(signal) : undefined]);
     if (dropped()) return;
     const deep = project.test(this.apps.front?.exe || "") || projects.test(text);
     const { turn } = await this.server.request("turn/start", {
@@ -709,6 +753,7 @@ class ClaudePlan extends Subscription {
       effort: deep ? "medium" : "low",
       input: [
         { type: "text", text: seen },
+        ...(game ? [{ type: "text", text: game.text }, { type: "image", url: game.image }] : []),
         { type: "text", text },
       ],
     });
@@ -718,7 +763,8 @@ class ClaudePlan extends Subscription {
   // think. Whatever comes back waits until the end of the request is sure.
   guess(text) {
     if (!this.direct || !this.threadId || this.closed || this.current || this.early) return;
-    if (isOnlyWake(text) || (this.apps.simple(this.plain(text)).yes && !this.plays(text))) return;
+    const plays = this.plays(text);
+    if (isOnlyWake(text) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
     const early = (this.early = { text, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped).then((id) => {
       early.turn = id;
@@ -800,8 +846,14 @@ class ClaudePlan extends Subscription {
   }
   recall({ id, params }) {
     const { brain } = this;
-    const text =
-      !brain || (this.kept = (this.kept || 0) + 1) > 12
+    const { do: act, query } = params.arguments || {};
+    const skill = act === "skill" && this.skills.find(query);
+    if (skill) this.crafts.add(skill.id);
+    const text = skill
+      ? `## ${skill.name}\n${skill.body}`
+      : act === "skill"
+        ? `There is no skill for that. There are: ${this.skills.names.join(", ")}.`
+        : !brain || (this.kept = (this.kept || 0) + 1) > 12
         ? "That’s enough of the memory for one request."
         : brain.use(params.arguments || {}, heard).text;
     this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
@@ -931,7 +983,8 @@ class ClaudePlan extends Subscription {
     if (active.calls === undefined) return;
     if (tool === "desktop" && active.view) return void this.follow(active);
     if (++active.calls > 60) throw Error("Paused. Ask to continue.");
-    const { steps, finish } = args || {};
+    const { steps, finish, learn } = args || {};
+    if (learn) this.habits?.learn(this.apps.place?.exe || this.apps.front?.exe, learn);
     const alive = () => this.current === active;
     const text = (text) => ({ type: "inputText", text });
     const { ahead } = active;
@@ -939,6 +992,7 @@ class ClaudePlan extends Subscription {
     active.pending = true;
     let contentItems;
     const look = async (before) => {
+      if (this.apps.log) this.apps.log.vague = true;
       this.picturing = true;
       this.arm();
       this.status("Looking…");

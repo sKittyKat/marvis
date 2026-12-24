@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-25 02:59 · 53 completed · 0 in progress · 1 not started
+Updated 2026-12-25 03:35 · 55 completed · 1 in progress · 1 not started
 
 ## To do
 
@@ -83,3 +83,6 @@ Updated 2026-12-25 02:59 · 53 completed · 0 in progress · 1 not started
 | 52 | Make everything faster | Completed | 2026-12-25 01:29 |
 | 53 | Ignore me: stop reacting to the voice but keep working, also during calls | Completed | 2026-12-25 01:29 |
 | 54 | Game mode: instant voice controls and playing by itself, in any game | Completed | 2026-12-25 02:59 |
+| 55 | Learn from each game: keys, aims, lessons and routes, replayed without Claude | In Progress |  |
+| 56 | Learn from editing and other work: repeat known steps without Claude | Completed | 2026-12-25 03:35 |
+| 57 | Skills for creative work (editing, 3D, motion, design, film) that Marvis loads itself | Completed | 2026-12-25 03:29 |

@@ -52,6 +52,23 @@ Its memory is two more files on your computer, in `%APPDATA%\Marvis\brain`: `fac
 
 The files aren't encrypted. Anyone who can use your Windows account can read them.
 
+## What it learns
+
+Marvis gets quicker at what you do often, from what it has done itself. This is a small memory of its own, not a trained model, and it stays on your computer in `%APPDATA%\Marvis\brain`.
+
+- **In your apps:** the first time, Claude works out a request. Marvis keeps the steps that worked, by the names of the buttons. When you ask for the same again, also with another name or number in it (“save the customer Maya”, “save the customer Oskar”), it does it by itself. In my tests the first time took about five seconds and the next ones about 0.15.
+- **When it hands over:** if a button isn't there, or something else comes up, it stops and Claude goes on from that point. Whatever deletes, sends, buys or could cost something always goes through Claude. If it did the wrong thing, say “no, not that” right after it, and it forgets that way.
+- **In games:** it keeps keys, notes, moves with a name, and the steps of a round it has won. When a game starts from the same picture, it can play that round again without Claude. Games that are different each time still need Claude, but it starts with the notes.
+- **How small:** the memory for your apps holds up to 400 requests and takes about 25 KB, and each game takes about as much at most. No videos and no screenshots are kept.
+- **What it leaves out:** chats, mail, banks, password apps and private windows.
+- **How to delete it:** Settings, then Memory.
+
+## What it knows about creative work
+
+It has nineteen short guides, 40 KB in all: editing, Premiere Pro, DaVinci Resolve, colour, sound, short videos, film, dramaturgy, screenwriting, motion graphics, After Effects, graphic design, logos, UI and UX, Photoshop, Illustrator, InDesign, 3D and Blender, and scripts. You don't open or name them. The one or two that fit your request and the app in front go to Claude together with it, and only then. They are plain text in `app/skills`, so you can change them.
+
+They were written for Marvis after reading these open collections. Nothing is copied from them: [screenwriting-skills](https://github.com/jtydhr88/screenwriting-skills), [story-skills](https://github.com/danjdewhurst/story-skills), [animation-principles](https://github.com/dylantarre/animation-principles), [skills by Emil Kowalski](https://github.com/emilkowalski/skills), [gsap-skills](https://github.com/greensock/gsap-skills), [awesome-agent-skills](https://github.com/fralapo/awesome-agent-skills), [screen-creative-skills](https://github.com/VanGong1999/screen-creative-skills), [ECC](https://github.com/affaan-m/ECC) and [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (all MIT), [adobe-agent-skills](https://github.com/aedev-tools/adobe-agent-skills) and [impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0).
+
 ## Install
 
 You need Windows 11, [Node.js](https://nodejs.org) 22 or later and [Claude Code](https://claude.com/claude-code), signed in, if you want to use Claude. Windows 10 is untested.
@@ -84,6 +101,9 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/speech.js` | when a request is over |
 | `app/over.js` | hearing you while it speaks |
 | `app/games.js`, `helper/play.cs` | game mode and playing |
+| `app/practice.js` | what it learns in games |
+| `app/habits.js` | what it learns in your apps |
+| `app/skills.js`, `app/skills` | what it knows about creative work |
 | `helper/shield.cs` | games with anti-cheat |
 | `app/ignore.js` | when what you say isn't for Marvis |
 | `app/weather.js` | the weather |
