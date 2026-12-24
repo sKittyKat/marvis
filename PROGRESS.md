@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-25 03:35 · 55 completed · 1 in progress · 1 not started
+Updated 2026-12-25 04:29 · 56 completed · 1 in progress · 3 not started
 
 ## To do
 
@@ -86,3 +86,6 @@ Updated 2026-12-25 03:35 · 55 completed · 1 in progress · 1 not started
 | 55 | Learn from each game: keys, aims, lessons and routes, replayed without Claude | In Progress |  |
 | 56 | Learn from editing and other work: repeat known steps without Claude | Completed | 2026-12-25 03:35 |
 | 57 | Skills for creative work (editing, 3D, motion, design, film) that Marvis loads itself | Completed | 2026-12-25 03:29 |
+| 58 | Keep track of the game after a round, and end the request when somebody takes over | Completed | 2026-12-25 04:29 |
+| 59 | Optional local model for plain conversation, with switch, model choice and Claude as fallback | Not Started |  |
+| 60 | Marvis changes its own settings when asked, says what changed, and can put it back | Not Started |  |

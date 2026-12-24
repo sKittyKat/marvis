@@ -2351,7 +2351,7 @@ async function followedStep(action, { hand, atApp }) {
 function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
   speaker?.forget();
-  games?.over();
+  games?.over(live?.current?.reply);
   told = undefined;
   browser.cancel();
   // Words can interrupt before we know the whole command.
@@ -2381,7 +2381,9 @@ function stop(message = "", keep = false) {
   pictures = [];
   left = { pictures };
   if (keep && live) {
-    live.speech?.reset();
+    // Without this the AI would go on with what it was doing.
+    live.interrupt();
+    live.cut = undefined;
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;

@@ -186,7 +186,7 @@ class Practice {
         ? undefined
         : /\b(?:lost|game over|died|failed|couldn’t|couldn't|didn’t|didn't|not won|gave up|stuck|unable)\b/.test(text)
         ? "lost"
-        : /\b(?:won|win|wins|victory|solved|cleared|complete[d]?|finished|beat|beaten|done|passed|all of (?:it|them))\b/.test(text)
+        : /\b(?:won|win|wins|victory|solved|cleared|complete[d]?|finished|beat|beaten|done|passed|all of (?:it|them)|(?:got|collected|found|took|reached) (?:all|every|the (?:last|end|goal|exit|finish|top))|made it)\b/.test(text)
           ? "won"
           : undefined);
     if (!run.steps.length) return how;

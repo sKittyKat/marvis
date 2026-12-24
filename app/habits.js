@@ -26,7 +26,10 @@ function wish(text) {
 const asksFor = /^(?:what|who|where|when|why|how|which|whose|is|are|was|were|am|do|does|did|has|have|should|shall|may|any|tell|read|summari[sz]e|explain|describe|check|find|look|search|list|compare|count|show me|see|watch|think|help|suggest|recommend|give)\b/i;
 // What these mean changes from one time to the next, or needs a thought of its own.
 const moves = /\b(?:again|another|more|less|next|previous|others?|last|latest|newest|oldest|recent|today|tonight|tomorrow|yesterday|current|currently|rest|continue|same|undo|redo|random|different|better|best|nicer|nice|good|cool|creative|fix|improve|clean|rewrite|translate|reply|respond|answer|write|draft|compose|edit|choose|pick|decide|yourself|remaining|until|unless|if)\b/i;
-const steady = (said) => !asksFor.test(said) && !moves.test(said) && plain(said).split(" ").filter((word) => word.length > 1 && !/^(?:the|this|that|it|in|on|to|do|go|yes|no|ok|a|an|and|of|my|me|with|as|for)$/.test(word)).length >= 2;
+// Asked in such words it could reach somebody else, cost something or be gone,
+// whatever the buttons on the way are called.
+const weighs = /\b(?:send|resend|reply|respond|invite|publish|upload|tweet|submit|accept|agree|approve|delete|erase|uninstall|wipe|discard|buy|purchase|pay|donate|refund|subscribe|unsubscribe|check ?out)\b|(?:^|\b(?:and|then|to|also)|,)\s*(?:forward|e-?mail|text|message|dm|call|share|post|sign|format|order|transfer|book)\b/i;
+const steady = (said) => !weighs.test(said) && !asksFor.test(said) && !moves.test(said) && plain(said).split(" ").filter((word) => word.length > 1 && !/^(?:the|this|that|it|in|on|to|do|go|yes|no|ok|a|an|and|of|my|me|with|as|for)$/.test(word)).length >= 2;
 // Its own words when something went wrong, not every “didn’t” in a sentence.
 const failed = /\b(?:I|we|it|that|this|there)(?:[’']m| am| was| is| were)? ?(?:couldn[’']?t|can[’']?t|cannot|could not|didn[’']?t (?:work|find|save|open|manage|get|go|let)|won[’']?t|wouldn[’']?t|wasn[’']?t able|not able|unable|failed)\b|\b(?:sorry|unfortunately|not possible|not found|no such|nothing (?:happened|changed|there)|isn[’']?t (?:there|possible|open|working)|went wrong|gave an error|didn[’']?t work|stopped)\b|\?\s*$/i;
 

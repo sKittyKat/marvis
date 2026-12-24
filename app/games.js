@@ -295,11 +295,13 @@ class Games {
     return "Game mode is off.";
   }
   // The request is over. What Claude held down goes up again.
-  over() {
+  // `words` is what Marvis had said so far. It can have won before somebody
+  // went to another window.
+  over(words) {
     this.lent = this.note = undefined;
     if (!this.playing) return;
     this.playing = false;
-    this.practice.finish();
+    this.practice.finish(words);
     this.halt();
   }
   halt() {
@@ -444,7 +446,7 @@ class Games {
     // That level or round is over, and the next one is a route of its own.
     if (end && this.practice.run) {
       this.practice.finish("", end);
-      this.practice.begin(game.exe, this.asking);
+      this.practice.begin(game.exe, this.wanted);
     }
     if (aim || learn || forget) said.push(`${this.practice.learn(game.exe, { aim, learn, forget })} notes are kept for this game.`);
     if (this.guarded) {
@@ -581,8 +583,8 @@ class Games {
     const known = this.practice.about(game.exe);
     // What was played from memory a moment ago belongs to the same game.
     if (text) {
-      this.asking = this.wish(text);
-      if (!this.note) this.practice.begin(game.exe, this.asking);
+      this.wanted = this.wish(text);
+      if (!this.note) this.practice.begin(game.exe, this.wanted);
     }
     return (
       `They are in a game: ${this.name} (${game.exe}). For anything in it use only the game tool, not apps or desktop.` +
