@@ -216,24 +216,27 @@ function openSheet(kind, ...nodes) {
 // Replies are data. Only bold, lists and web addresses get any formatting.
 function inline(text) {
   return text
-    .split(/(\*\*[^*\n]+\*\*|https:\/\/[^\s<>"”)\]]+[^\s<>"”)\].,;:!?])/)
+    .split(/(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https:\/\/[^\s<>"”)]+\)|https:\/\/[^\s<>"”)\]]+[^\s<>"”)\].,;:!?])/)
     .filter(Boolean)
-    .map((part) =>
-      part.startsWith("**") && part.endsWith("**") && part.length > 4
+    .map((part) => {
+      // “[The name](address)”. The address shows under the mouse.
+      const [, name, address = part] = /^\[(.+)\]\((https:.+)\)$/.exec(part) || [];
+      return part.startsWith("**") && part.endsWith("**") && part.length > 4
         ? h("b", null, part.slice(2, -2))
-        : part.startsWith("https://")
+        : address.startsWith("https://")
           ? h(
               "a",
               {
                 role: "link",
                 tabindex: "0",
-                onclick: () => marvis.invoke("openLink", part).catch(fail),
+                title: address,
+                onclick: () => marvis.invoke("openLink", address).catch(fail),
                 onkeydown: (e) => e.key === "Enter" && e.currentTarget.click(),
               },
-              part,
+              name || part,
             )
-          : part,
-    );
+          : part;
+    });
 }
 function reply(text) {
   const node = h(".reply", { tabindex: "0", dir: "auto", lang: input.lang });
@@ -440,6 +443,30 @@ function hearSound({ id, sound }) {
       wave.set(loudness(sound)),
     (from - ear.currentTime) * 1000,
   );
+}
+// Two soft notes before it says something by itself.
+let rings = false;
+function chime(ring) {
+  rings = ring;
+  clearTimeout(earTimer);
+  ear ??= new AudioContext({ sampleRate: 24000 });
+  if (ear.state !== "running") ear.resume();
+  for (const [note, after] of [
+    [587.33, 0],
+    [880, 0.17],
+  ]) {
+    const from = ear.currentTime + 0.06 + after;
+    const tone = ear.createOscillator();
+    const volume = ear.createGain();
+    tone.frequency.value = note;
+    volume.gain.setValueAtTime(0, from);
+    volume.gain.linearRampToValueAtTime(ring ? 0.22 : 0.13, from + 0.012);
+    volume.gain.exponentialRampToValueAtTime(0.0005, from + 0.9);
+    tone.connect(volume).connect(ear.destination);
+    tone.start(from);
+    tone.stop(from + 0.95);
+  }
+  earTimer = setTimeout(() => !saying && ear?.suspend(), 5000);
 }
 const talks = () => !!saying?.heard && mode === "idle";
 function finish({ kind, text, notice: problem }) {
@@ -1078,6 +1105,11 @@ for (const name of ["pointermove", "pointerdown", "wheel", "keydown", "focus"])
       if (name === "pointermove" && place === mouse) return;
       if (name === "pointermove") mouse = place;
       used = performance.now();
+      // They have seen it, so it needn't ring again.
+      if (rings && /^(?:pointerdown|keydown)$/.test(name)) {
+        rings = false;
+        marvis.send("next", "heard");
+      }
     },
     { capture: true, passive: true },
   );
@@ -1188,6 +1220,9 @@ marvis.on("ui", async (name, data) => {
       break;
     case "hush":
       hush();
+      break;
+    case "chime":
+      chime(data);
       break;
     case "soft":
       soften(data);

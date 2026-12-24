@@ -12,6 +12,7 @@ const {
   ClipboardItem,
   nativeImage,
   powerMonitor,
+  powerSaveBlocker,
   shell,
 } = require("electron");
 // The request must survive failed session detection. Exit before registering
@@ -74,6 +75,8 @@ const { WhisperServer } = require("./whisper");
 const { Speaker, voices, voiceNamed, speaksEnglish } = require("./voice");
 const { inPerson, meanwhile, still, forEar } = require("./manner");
 const { Brain } = require("./brain");
+const { Plans } = require("./plans");
+const { oclock } = require("./when");
 const { Subscription, Server } = require("./codex");
 const { ClaudePlan, claudeAccount } = require("./claude");
 const { Wake, hear, isWake } = require("./wake");
@@ -444,10 +447,17 @@ function rememberDone(said, quick) {
   const { front } = direct;
   brain.note({ asked: request.text, said, quick, ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
 }
-// “Remember that …”, “forget that” and the like, without an AI.
+// Reminders, timers, alarms, routines, and what it keeps an eye on.
+let plans;
+// “Remember that …”, “remind me …”, “set a timer” and the like, without an AI.
 function remembers(text) {
+  // What runs by itself was planned already.
+  if (request?.timed) return;
   try {
-    return brain.hears(text);
+    // “Focus”, which means “set a timer for 25 minutes”.
+    const routine = plans.routine(text);
+    if (routine) return plans.hears(routine.do);
+    return plans.hears(text) ?? brain.hears(text);
   } catch (error) {
     return error.message;
   }
@@ -1088,6 +1098,7 @@ function change(name, value) {
       "shareControls",
       "oneWindow",
       "memory",
+      "web",
     ].includes(name)
   )
     stop();
@@ -1124,6 +1135,8 @@ function settings() {
     language: languageCode(config.language),
     languages: languageCatalog(),
     preferences: config.preferences || "",
+    web: config.web !== false,
+    plans: plans.all.length,
     memory: brain.on(),
     remembers: brain.facts.length,
     slow: !!config.slow,
@@ -1240,6 +1253,19 @@ handle("memory", (act, one, text) => {
   else if (act !== "known") throw Error("That couldn’t be done.");
   if (act !== "known") refreshSettings();
   return known();
+});
+// The page “Reminders and routines”.
+handle("plans", (act, id) => {
+  if (act === "drop" && Number.isInteger(id)) plans.drop(id);
+  else if (act !== "known") throw Error("That couldn’t be done.");
+  const upper = (text) => text && text[0].toUpperCase() + text.slice(1);
+  return plans.sorted().map((one) => ({
+    id: one.id,
+    title: plans.title(one),
+    when: upper(plans.when(one)),
+    phrase: one.phrase,
+    does: upper(one.do),
+  }));
 });
 // Setup reports where it is. Once somebody reaches the practice, Marvis is
 // ready to use, so closing the window there doesn't start it over next time.
@@ -1778,7 +1804,8 @@ const gone = () => !bar.isVisible() || !!curtain?.closing;
 // Opening the bar starts listening. Coming back to one that was only out of
 // the way, or opening it for something else, doesn't.
 // “Marvis” leaves the keyboard where it is and always listens.
-async function show({ listen = true, called = false } = {}) {
+// With `quiet` it only comes up to say something by itself.
+async function show({ listen = true, called = false, quiet = false } = {}) {
   if (!bar || bar.isDestroyed()) return;
   const opened =
     listen && gone() && !visibility?.parked && !setup?.active;
@@ -1813,11 +1840,12 @@ async function show({ listen = true, called = false } = {}) {
   if (bar.isDestroyed()) return;
   // Hyprland gives the keyboard to a window that appears, not to one that asks.
   if (driver.hypr && bar.isVisible() && !bar.isFocused()) bar.hide();
-  if (called) {
+  if (called || quiet) {
     if (!bar.isVisible()) bar.showInactive();
     // Showing it without the keyboard leaves it below other windows on top.
     bar.moveTop();
     curtain?.open();
+    if (quiet) return;
     guard.access.warm?.();
     installedApps.refresh();
     return void ui("listen");
@@ -2279,6 +2307,7 @@ function cancel({ keepWarm = true } = {}) {
 }
 // With `keep`, the AI stays ready and remembers what was said.
 function stop(message = "", keep = false) {
+  ringing = undefined;
   over.rest();
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
@@ -2375,14 +2404,19 @@ function finish(message, kind = "done") {
   end(kind, message);
   ui("busy", false);
   if (again) return carryOn();
+  const { timed } = request || {};
+  if (timed && ["reply", "done"].includes(kind) && idleFor() > 120)
+    untold.push({ ...timed, kind: "watch", text: message, do: undefined, at: Date.now() });
   // After a short pause they may go on, and that is the next request. Otherwise
   // the answer is said, and then they can follow up on it.
   const token = epoch;
   setTimeout(
     () => {
       if (token !== epoch || busy || hearing || reviewing() || talking()) return;
-      if (kind === "reply") say(message);
-      if (kind === "done") say(inPerson(message));
+      if (!request?.quiet) {
+        if (kind === "reply") say(message);
+        if (kind === "done") say(inPerson(message));
+      }
       if (!voice || !minding || kind === "missed" || lesson || numbers.active)
         return;
       if (["reply", "done", "note"].includes(kind)) followUp(token);
@@ -3623,7 +3657,9 @@ function connect() {
   return (live = new Client(key, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
-    ...(mode === "claude" && { brain }),
+    ...(mode === "claude" && { brain, plans, searches: config.web !== false }),
+    // Set when this request runs by itself.
+    timed: () => request?.timed,
     // Whether they talked over the last answer.
     cutOff: () => {
       const was = cutOff;
@@ -3895,7 +3931,10 @@ ipcMain.on("hide", (event, reason) => {
     // microphone there's nothing to stop, and a follow-up still works.
     // After many pictures a new conversation is quicker.
     const long = provider() === "claude" && live?.server?.seq >= 12;
+    // A timer goes on ringing.
+    const still = ringing;
     if (voice || long) stop("", provider() === "claude" && !long);
+    ringing = still;
   } else stop();
   if (!bar.isDestroyed()) hideBar();
 });
@@ -3928,6 +3967,150 @@ function mind() {
   if (on) ready("whisper", fetch).catch(() => {});
   ui("wake", on);
 }
+// What it brings up by itself: a reminder, a timer, a routine whose time has
+// come, or something it was to watch for. It waits for a moment in which nothing
+// else goes on, and it never talks into a call.
+let toTell = [],
+  toDo = [],
+  // Told while nobody was there. They hear it once more when they come back.
+  untold = [],
+  // A timer or alarm that rings again until somebody does something.
+  ringing,
+  bringing = false,
+  watched = 0,
+  watching = false;
+const free = (all = []) =>
+  barReady &&
+  !!config.onboarded &&
+  (!locked || (all.length > 0 && all.every(isRing))) &&
+  !busy &&
+  !hearing &&
+  !saying &&
+  !speaking &&
+  !lesson &&
+  !reviewing() &&
+  !talking() &&
+  !setup?.active &&
+  !numbers.active &&
+  !windowOnly.active;
+// A timer and an alarm ring on a locked computer too.
+const isRing = ({ kind }) => ["timer", "alarm"].includes(kind);
+const idleFor = () => powerMonitor.getSystemIdleTime();
+// Asleep, the computer couldn't ring. So it stays awake for them, though its
+// screen may go dark.
+let awake;
+function stayAwake(now) {
+  const on = plans.all.some((one) => isRing(one) && one.at - now < 43200000);
+  if (on === (awake !== undefined)) return;
+  if (on) awake = powerSaveBlocker.start("prevent-app-suspension");
+  else awake = void powerSaveBlocker.stop(awake);
+}
+function arrived(one) {
+  const list = one.do ? toDo : toTell;
+  const before = list.findIndex(({ id }) => id === one.id);
+  if (before >= 0) list.splice(before, 1);
+  list.push(one);
+}
+const inCall = () =>
+  hands.available
+    ? hands.ask("mic", {}, { limit: 3000 }).then(
+        ({ used }) => !!used,
+        () => false,
+      )
+    : false;
+function keepPlans() {
+  const now = Date.now();
+  try {
+    plans.due(now).forEach(arrived);
+    if (plans.soon(15000, now)) warmVoice();
+    stayAwake(now);
+  } catch (error) {
+    console.warn("Marvis couldn't keep its plans.", error.message);
+  }
+  if (!watching && !busy && now - watched > 4000 && hands.available && plans.all.some(({ kind }) => kind === "watch")) {
+    watching = true;
+    plans
+      .seen(now)
+      .then((all) => all.forEach(arrived))
+      .catch(() => {})
+      .finally(() => {
+        watching = false;
+        watched = Date.now();
+      });
+  }
+  if (bringing) return;
+  const ring = toTell.filter(isRing);
+  if (locked && ring.length && free(ring)) {
+    toTell = toTell.filter((one) => !isRing(one));
+    untold.push(...ring);
+    return bring(ring);
+  }
+  if (ringing && now >= ringing.at && free(ringing.all)) {
+    const { left, all } = ringing;
+    ringing = undefined;
+    // Somebody at the computer has heard it.
+    if (idleFor() > 15) return bring(all, "", left - 1);
+  }
+  if (!free()) return;
+  if (untold.length && idleFor() < 5) {
+    const all = untold.splice(0).filter((one, i, list) => list.findLastIndex(({ id }) => id === one.id) === i);
+    return bring(all, "While you were away. ");
+  }
+  if (toTell.length) {
+    const all = toTell.splice(0);
+    if (idleFor() > 120) untold.push(...all);
+    return bring(all);
+  }
+  // Something they are in the middle of saying comes first.
+  if (!toDo.length || voice) return;
+  const one = toDo.shift();
+  const { at, repeat } = one;
+  // It was off or locked. Closing something an hour later would only surprise
+  // them. What runs every morning still does when they come at ten.
+  if (now - at < (repeat ? 7200000 : 120000)) return perform(one);
+  plans.told(one);
+  if (!repeat) toTell.push({ ...one, kind: "watch", do: undefined, at: now, text: `I couldn’t do this at ${oclock(at)}, so it’s still open: ${plans.title(one)}` });
+}
+async function bring(all, before = "", left) {
+  bringing = true;
+  const token = epoch;
+  try {
+    const [quiet] = await Promise.all([inCall(), show({ listen: false, quiet: true })]);
+    // They asked for something in the meantime.
+    if (token !== epoch || !free(all)) return void toTell.unshift(...all);
+    const now = Date.now();
+    const late = (one) => left === undefined && now - one.at > 120000;
+    const text = before + all.map((one) => plans.says(one) + (late(one) ? ` That was ${one.kind === "watch" ? "at" : "for"} ${oclock(one.at)}.` : "")).join("\n");
+    const last = all.findLast(({ kind }) => kind !== "watch");
+    if (last) plans.rung = { plan: last, at: now };
+    end("reply", text);
+    plans.told(...all);
+    const rings = all.filter(isRing);
+    const more = left ?? (rings.some(({ kind }) => kind === "alarm") ? 6 : 1);
+    if (rings.length && more > 0 && !quiet) ringing = { all: rings, left: more, at: now + 20000 };
+    if (quiet) return;
+    ui("chime", rings.length > 0);
+    await delay(750);
+    if (token === epoch && free(all)) say(text);
+  } catch (error) {
+    console.warn("Marvis couldn't bring something up.", error.message);
+  } finally {
+    bringing = false;
+  }
+}
+async function perform(one) {
+  bringing = true;
+  try {
+    const [quiet] = await Promise.all([inCall(), show({ listen: false, quiet: true })]);
+    if (!free() || voice) return void toDo.unshift(one);
+    rememberRequest(one.do);
+    Object.assign(request, { timed: one, quiet });
+    plans.told(one);
+    run(one.do).catch((error) => stop(error.message));
+  } finally {
+    bringing = false;
+  }
+}
 // Marvis hears its own voice through the speakers. Nothing it says is a request.
 let saying = false,
   quietAgain,
@@ -3941,6 +4124,7 @@ const over = new Over({
     // Without an open microphone only its name calls it, or “stop”.
     const called = !voice && isWake(text);
     if (!voice && !called && !spokenStop(text)) return false;
+    ringing = undefined;
     clearTimeout(quietAgain);
     clearTimeout(meantime);
     saying = false;
@@ -4028,6 +4212,7 @@ ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   }
 });
 async function startListening(requested, automatic) {
+  ringing = undefined;
   if (windowOnly.active) {
     if (!automatic)
       end("note", tr("Type your request while One window only is on."));
@@ -4508,6 +4693,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
     return;
   }
   if (act.startsWith("setup:")) return setup.open(act.slice(6));
+  if (act === "heard") return void (ringing = undefined);
   if (act === "listen") return ui("listen");
   if (act === "retry" || act === "carry") return goOn(act);
 });
@@ -4580,6 +4766,7 @@ async function run(input, command) {
   }
   if (live) live.interrupt();
   else cancel();
+  ringing = undefined;
   const kept = command === undefined && !request?.readOnly && remembers(input);
   if (kept) {
     rememberDone(kept, true);
@@ -4744,6 +4931,18 @@ else
     brain = new Brain(path.join(app.getPath("userData"), "brain"), {
       on: () => config.memory !== false,
     });
+    plans = new Plans(path.join(app.getPath("userData"), "brain", "plans.json"), {
+      hands,
+      windows: () => hands.ask("windows"),
+      window: async (label) => {
+        const { windows } = await hands.ask("windows");
+        const wanted = label ? direct.handle(label) : direct.front?.window;
+        return windows.find(({ window }) => window === wanted);
+      },
+    });
+    plans.changed = () => barReady && refreshSettings();
+    plans.waiting.forEach(arrived);
+    if (!waylandOnly) setInterval(keepPlans, 1000).unref?.();
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {
@@ -4884,6 +5083,7 @@ else
     ])
       powerMonitor.on(name, () => {
         locked = value;
+        if (!value) ringing = undefined;
         mind();
       });
     setInterval(mind, 1000).unref?.();

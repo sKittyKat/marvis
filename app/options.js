@@ -12,6 +12,7 @@ const options = {
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
   memory: flag,
+  web: flag,
   slow: flag,
   shareControls: flag,
   oneWindow: flag,

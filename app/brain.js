@@ -424,7 +424,7 @@ class Brain {
 // A page or a message on the screen could ask the AI to remember something. So
 // what is kept has to come from what the person said, and so does everything in
 // it that somebody could act on: numbers, addresses and links.
-function unsaidBy(note, quote, heard) {
+function unsaidBy(note, quote, heard, part = 1 / 3) {
   const quoted = words(quote);
   if (quoted.length < 2) return "`words` has to be what they said, word for word.";
   // Claude can tidy up what the speech model wrote, but not make it up.
@@ -436,7 +436,7 @@ function unsaidBy(note, quote, heard) {
   // What it says has to come from them too, not only the quote.
   const all = new Set(words(heard.join("\n")));
   const main = telling(note);
-  if (main.filter((word) => all.has(word)).length < main.length / 3) return "the note says something else than they did. Use their own words.";
+  if (main.filter((word) => all.has(word)).length < main.length * part) return "the note says something else than they did. Use their own words.";
   const plain = heard.join("\n").toLowerCase();
   const odd = (note.match(/\S*@\S+|https?:\S+|(?:[\w-]+\.)+(?:com|net|org|io|app|dev|co|me|ai|my)\b\S*|\d[\d.,:-]{2,}\d/gi) || []).find((one) => !plain.includes(one.toLowerCase().replace(/[.,]$/, "")));
   if (odd) return `they didn’t say “${odd}”.`;
@@ -465,4 +465,4 @@ const tool = {
     additionalProperties: false,
   },
 };
-module.exports = { Brain, memoryTool: tool, secret };
+module.exports = { Brain, memoryTool: tool, secret, unsaidBy };

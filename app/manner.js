@@ -69,6 +69,8 @@ const still = () => pick("still", ["Still on it.", "Bear with me.", "Still worki
 const enough = 700;
 function forEar(text) {
   let words = String(text ?? "")
+    // Where it comes from is there to read.
+    .replace(/\n\s*(?:\*\*)?sources?:[\s\S]*$/i, "")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, " ")

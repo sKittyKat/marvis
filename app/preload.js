@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld("marvis", {
         "openLink",
         "openSetup",
         "memory",
+        "plans",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

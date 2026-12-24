@@ -170,6 +170,13 @@ function editFact(one) {
   go("fact");
 }
 
+// Reminders, timers and routines, read when their page opens.
+let plans = [],
+  plan;
+const planned = async (...how) => {
+  plans = await marvis.invoke("plans", ...how);
+};
+
 let checkResults = [],
   checking = false,
   checkError = false,
@@ -229,6 +236,17 @@ const pages = {
           go("memory");
         }),
         { "data-page": "memory" },
+      ),
+      opens(
+        tr("Reminders and routines"),
+        prefs.plans
+          ? tr("{count} set", { count: prefs.plans })
+          : tr("Say “remind me at 3 to…”"),
+        quietly(async () => {
+          await planned("known");
+          go("plans");
+        }),
+        { "data-page": "plans" },
       ),
       section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
       section(
@@ -702,6 +720,13 @@ const pages = {
           prefs.oneWindow,
           attempt((on) => set("oneWindow", on)),
         ),
+      prefs.provider === "claude" &&
+        toggles(
+          tr("Look things up online"),
+          tr("Weather, news and facts, without opening your browser"),
+          prefs.web,
+          attempt((on) => set("web", on)),
+        ),
       toggles(
         tr("Slower mouse"),
         tr("So you can follow along"),
@@ -785,6 +810,43 @@ const pages = {
           "You can also say “remember that…”, “forget that” or “what do you know about me?”. What fits a request goes to {service} with it. Passwords, codes and card numbers are never kept.",
           { service: tr(serviceName(prefs.provider)) },
         ),
+      ),
+    ];
+  },
+  plans() {
+    const one = (p) =>
+      opens(p.title, p.phrase ? p.does : p.when, () => {
+        plan = p;
+        go("plan");
+      }, { dir: "auto" });
+    const spoken = plans.filter((p) => p.phrase);
+    const timed = plans.filter((p) => !p.phrase);
+    return [
+      timed.length > 0 && h(".lab", null, tr("Coming up")),
+      ...timed.map(one),
+      spoken.length > 0 && h(".lab", null, tr("When you say it")),
+      ...spoken.map(one),
+      tip(
+        tr(
+          "Say “remind me at 3 to call Maya”, “set a timer for ten minutes”, “tell me when the render is done”, “when I say start work, open Figma and Spotify” or “every morning at 9, tell me the news”. Marvis has to be running for it. With a timer or alarm set, the computer doesn’t go to sleep by itself for up to 12 hours before.",
+        ),
+      ),
+    ];
+  },
+  plan() {
+    return [
+      row(plan.title, plan.when, ""),
+      plan.phrase && tip(plan.does),
+      two(
+        btn(
+          "sec",
+          tr("Delete"),
+          quietly(async () => {
+            await planned("drop", plan.id);
+            go("plans");
+          }),
+        ),
+        btn("pri", tr("Keep it"), () => go("plans")),
       ),
     ];
   },
@@ -948,6 +1010,8 @@ const titles = {
   fact: ["What Marvis knows", "memory"],
   diary: ["What you asked before", "memory"],
   forget: ["Forget everything", "memory"],
+  plans: ["Reminders and routines", "main"],
+  plan: ["Reminder or routine", "plans"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],
   checks: ["Computer check", "access"],

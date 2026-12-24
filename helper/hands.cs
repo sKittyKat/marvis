@@ -150,6 +150,8 @@ static class Hands
             case "scroll": return Scroll(r);
             case "blank": return Map("blank", Blank(Live(W(r))), "cores", Cores(Pid(W(r))));
             case "busy": return Map("busy", Busy(Live(W(r)), N(r, "ms", 250)));
+            case "work": return Map("seconds", Worked(Pid(W(r))));
+            case "mic": return Map("used", MicrophoneUsed());
             case "running": return Running(Convert.ToInt64(r["since"]));
             case "after": return After(Live(W(r)), N(r, "ms", 1400));
             case "window": return Arrange(Live(W(r)), S(r, "how"));
@@ -303,6 +305,84 @@ static class Hands
             DeleteObject(map);
             DeleteDC(dc);
         }
+    }
+    // Processor time so far, in seconds, of a program and everything it started.
+    // A render often runs in programs of its own.
+    static double Worked(uint root)
+    {
+        var all = new Dictionary<int, long[]>();
+        foreach (var one in Process.GetProcesses())
+            using (one)
+            {
+                var p = OpenProcess(0x1000, false, (uint)one.Id);
+                if (p == IntPtr.Zero) continue;
+                try
+                {
+                    long began, ended, kernel, user;
+                    var about = new IntPtr[6];
+                    int got;
+                    if (!GetProcessTimes(p, out began, out ended, out kernel, out user)) continue;
+                    var parent = NtQueryInformationProcess(p, 0, about, IntPtr.Size * 6, out got) == 0 ? about[5].ToInt64() : 0;
+                    all[one.Id] = new[] { parent, began, kernel + user };
+                }
+                finally { CloseHandle(p); }
+            }
+        double seconds = 0;
+        var next = new Queue<int>();
+        var seen = new HashSet<int>();
+        next.Enqueue((int)root);
+        while (next.Count > 0)
+        {
+            var id = next.Dequeue();
+            long[] own;
+            if (!seen.Add(id) || !all.TryGetValue(id, out own)) continue;
+            seconds += own[2] / 1e7;
+            // A number can belong to a program that ended before this one began.
+            foreach (var one in all) if (one.Value[0] == id && one.Value[1] >= own[1]) next.Enqueue(one.Key);
+        }
+        return Math.Round(seconds, 2);
+    }
+    // Whether another app uses the microphone, as in a call. Windows keeps that
+    // for its own sign in the taskbar.
+    static bool MicrophoneUsed()
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+        using (var apps = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path))
+        {
+            if (apps == null) return false;
+            foreach (var name in apps.GetSubKeyNames())
+            {
+                if (name == "NonPackaged") continue;
+                using (var app = apps.OpenSubKey(name)) if (InUse(app)) return true;
+            }
+            using (var others = apps.OpenSubKey("NonPackaged"))
+            {
+                if (others == null) return false;
+                var mine = "";
+                try { using (var one = Process.GetProcessById((int)self)) mine = one.ProcessName; } catch (Exception) { }
+                foreach (var name in others.GetSubKeyNames())
+                    using (var app = others.OpenSubKey(name))
+                    {
+                        if (!InUse(app)) continue;
+                        var exe = name.Substring(name.LastIndexOf('#') + 1);
+                        if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe = exe.Substring(0, exe.Length - 4);
+                        if (exe.Equals(mine, StringComparison.OrdinalIgnoreCase)) continue;
+                        // An app that crashed never says that it stopped.
+                        var open = Process.GetProcessesByName(exe);
+                        foreach (var one in open) one.Dispose();
+                        if (open.Length > 0) return true;
+                    }
+            }
+        }
+        return false;
+    }
+    static bool InUse(Microsoft.Win32.RegistryKey app)
+    {
+        if (app == null) return false;
+        var began = app.GetValue("LastUsedTimeStart");
+        var ended = app.GetValue("LastUsedTimeStop");
+        if (!(began is long) || !(ended is long) || (long)ended != 0 || (long)began == 0) return false;
+        return DateTime.UtcNow - DateTime.FromFileTimeUtc((long)began) < TimeSpan.FromHours(12);
     }
     // Programs that started since then. They can take a while to show a window.
     static Dictionary<string, object> Running(long since)

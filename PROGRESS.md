@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-24 09:26 · 47 completed · 0 in progress · 1 not started
+Updated 2026-12-25 00:38 · 50 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -77,3 +77,6 @@ Updated 2026-12-24 09:26 · 47 completed · 0 in progress · 1 not started
 | 46 | Wait longer before a request counts as finished | Completed | 2026-12-24 08:23 |
 | 47 | Give Marvis a memory of its own, saved on this computer | Completed | 2026-12-24 09:26 |
 | 48 | Let people talk over Marvis while it speaks: it goes quiet and listens | Completed | 2026-12-24 09:26 |
+| 49 | Reminders, timers and tell me when | Completed | 2026-12-25 00:38 |
+| 50 | Routines set up by voice | Completed | 2026-12-25 00:38 |
+| 51 | Look things up online | Completed | 2026-12-25 00:38 |
