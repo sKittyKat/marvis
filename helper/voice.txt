@@ -1,0 +1,18 @@
+The voice of Marvis
+
+pocket-tts.exe, model.safetensors and tokenizer.json are Pocket TTS by Kyutai,
+https://github.com/kyutai-labs/pocket-tts. The program is under the MIT License
+(LICENSE, beside this file). The model is under CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/, and unchanged.
+
+The voices were prepared by Kyutai from these recordings,
+https://huggingface.co/kyutai/tts-voices:
+
+Peter            Peter Yearsley, from Voice-Zero and LibriVox (CC0)
+George           speaker p315 of the VCTK corpus, University of Edinburgh (CC BY 4.0)
+Charles          speaker p254 of the VCTK corpus (CC BY 4.0)
+Eve              speaker p361 of the VCTK corpus (CC BY 4.0)
+Anna             speaker p228 of the VCTK corpus (CC BY 4.0)
+Alba             Alba MacKenna (CC BY 4.0)
+
+They are not to be used to pass as a real person or to deceive anybody.

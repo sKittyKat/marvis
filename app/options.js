@@ -1,5 +1,6 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const { voiceNamed } = require("./voice");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -9,6 +10,7 @@ const options = {
   autoListen: flag,
   wakePhrase: flag,
   localVoice: flag,
+  speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
   slow: flag,
   shareControls: flag,
   oneWindow: flag,

@@ -95,6 +95,10 @@
   height: 26px;
   width: 104px;
 }
+/* While Marvis talks, beside the field. */
+.talks #wave {
+  width: 44px;
+}
 /* The wave gives its room to the words little by little. */
 .listening #wave {
   flex: 1 0 56px;

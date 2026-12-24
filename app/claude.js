@@ -16,8 +16,10 @@ const { quickInstructions: instructions } = require("./realtime");
 const { takeProviderEnvironment } = require("./providers");
 const { claudeModels } = require("./ai");
 const { ready } = require("./local-services");
-const { isOnlyWake } = require("./wake");
-const { spokenStop } = require("./languages");
+const { afterWake, isOnlyWake } = require("./wake");
+const { spokenStop, takenBack } = require("./languages");
+const { writes } = require("./speech");
+const { character } = require("./manner");
 const { View } = require("./zoom");
 const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
@@ -29,11 +31,13 @@ const toolName = (tool) => "mcp__marvis__" + tool.name;
 const manner =
   " Make one desktop call at a time and wait for its result. Spoken requests arrive as text." +
   " They come from natural speech, often from someone whose first language isn't English. Go by how the words sound and by what is on the screen, act on the likeliest meaning, and don't remark on odd wording. “This”, “here” and “it” are what the mouse is on, what is selected, or what the last request was about." +
-  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more. You have a character of your own: calm, warm and quick, with a dry sense of humor, like a trusted right hand who has seen it all. Talk like a person, have opinions when asked, and tease lightly when the moment allows. Never let a joke make an answer longer, less clear or less honest, and drop the humor when something went wrong, is risky, or the person is frustrated." +
+  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more." +
+  character +
   " People wait for you, so be quick: put every step you’re sure of in one call. When somebody only wants something opened, closed, switched, played, scrolled or typed, and what to use is clear on the screen, give that call a finish.";
 const besideManner =
   " Make one call at a time and wait for its result. “This”, “here” and “it” are what the mouse is on, what is selected, or what the last request was about. Never remark on odd wording or on how you work." +
-  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more. You have a character of your own: calm, warm and quick, with a dry sense of humor, like a trusted right hand who has seen it all. Talk like a person, have opinions when asked, and tease lightly when the moment allows. Never let a joke make an answer longer, less clear or less honest, and drop the humor when something went wrong, is risky, or the person is frustrated." +
+  " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more." +
+  character +
   " People wait for you, so be quick: put every step you’re sure of in one call. When the steps surely complete the whole request, such as opening, switching, playing, scrolling or typing something, give that call a finish.";
 const finish = {
   type: "string",
@@ -564,7 +568,15 @@ class ClaudePlan extends Subscription {
       for (const one of recent) one.told = true;
       if (!this.direct) this.asked = text;
       const at = !this.direct && pointsAt.test(text) && callbacks.mouse?.();
+      const now = new Date().toLocaleString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
       return [
+        `It is ${now}.`,
         before &&
           (first ? "Earlier requests and answers" : "Done since your last answer, without you") +
             ", only to understand this one:\n" +
@@ -587,6 +599,10 @@ class ClaudePlan extends Subscription {
       if (isOnlyWake(text ?? "")) {
         if (pending) pending.brief = true;
         return "";
+      }
+      if (text && takenBack(text) && !writes.test(afterWake(text))) {
+        this.cut = undefined;
+        return (this.part = "Stop");
       }
       // “Star this message” … “and open the sent folder” is one request.
       const { cut } = this;
@@ -629,7 +645,7 @@ class ClaudePlan extends Subscription {
   whole(text, quiet) {
     if (!this.direct) return false;
     const simple = this.apps.simple(text);
-    return simple.whole || (simple.yes && !simple.open && quiet >= 25);
+    return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
   async start_turn(text, signal, dropped) {
     const seen = await this.apps.first(text, pointsAt.test(text), signal);

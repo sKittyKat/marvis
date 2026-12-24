@@ -66,13 +66,16 @@ function noTranscript(client, pending) {
   client.done(client.tr?.(message) ?? message);
 }
 // How long somebody can think in the middle of a sentence, in 20 ms blocks.
-// Give a speaker most of a second to pick up the sentence, plus a little room
+// Give a speaker more than a second to pick up the sentence, plus a little room
 // for the beginning of the next word to register.
-const thinkingBlocks = 45;
+const thinkingBlocks = 75;
 const onsetBlocks = 4;
 const previewBlocks = 60;
-// A sentence that is clearly over ends the request after this pause.
-const spokenBlocks = 20;
+// A sentence that sounds finished ends the request after this pause. People also
+// breathe between two sentences, so it isn't over at once.
+const spokenBlocks = 50;
+// A whole built-in command, such as “close Chrome”, needs less of one.
+const commandBlocks = 30;
 // After a word that leads on to more, the speaker gets the full pause. So does
 // somebody who says what to write.
 const leadsOn =
@@ -282,11 +285,14 @@ class Speech {
     if (!pending.settled || pending.stale) return;
     const { text, error, last } = pending;
     if (text) {
+      const whole = this.complete(text, this.quiet);
       if (
-        this.complete(text, this.quiet) ||
+        (whole && this.quiet >= commandBlocks) ||
         (this.recognize && this.quiet >= spokenBlocks && finished(text))
       )
         this.end();
+      // It runs without an AI, so there is nothing to get ready.
+      else if (whole) return;
       // Twice for one request at most. Somebody may be thinking aloud.
       else if (!pending.guessed && !this.held && this.guesses < 2 && likely(text)) {
         pending.guessed = true;
@@ -421,4 +427,4 @@ class Speech {
     }
   }
 }
-module.exports = { finished, Room, Speech, wave, isLoud, noTranscript };
+module.exports = { finished, writes, Room, Speech, wave, isLoud, noTranscript };

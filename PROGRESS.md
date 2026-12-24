@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-24 07:03 · 42 completed · 0 in progress · 1 not started
+Updated 2026-12-24 08:23 · 45 completed · 0 in progress · 2 not started
 
 ## To do
 
@@ -72,3 +72,7 @@ Updated 2026-12-24 07:03 · 42 completed · 0 in progress · 1 not started
 | 41 | Replace what is left of the old name: folders, helpers, uninstaller, links, code | Completed | 2026-12-24 06:39 |
 | 42 | Update the installed app to 1.0.1 and push | Completed | 2026-12-24 06:45 |
 | 43 | Speak answers, answer sooner, a character, one request per call: fix what tests find, install, push | Completed | 2026-12-24 07:03 |
+| 44 | Give Marvis a natural human voice on this computer, and a fuller personality | Completed | 2026-12-24 08:23 |
+| 45 | Listen on after an answer, so a follow-up needs no name | Completed | 2026-12-24 08:23 |
+| 46 | Wait longer before a request counts as finished | Completed | 2026-12-24 08:23 |
+| 47 | Give Marvis a memory of its own, saved on this computer | Not Started |  |

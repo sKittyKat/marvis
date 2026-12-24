@@ -19,15 +19,17 @@ const looks = 3;
 // What somebody says while the bar opens. After this, nobody took it.
 const held = 300;
 
-// “Marvis” at the start, also the way the small speech model can spell it.
+// “Marvis” at the start, also the way the small speech model can spell it. “Hey”
+// in front of it often becomes “hay”, “pay”, “tay” or “stay”.
 const greeting =
-  /^(?:(?:hey|hei|hi|hello|ok|okay|please|yo|um|uh|so)[\s,.!]+){0,2}/;
-// “Larvus” and “Morvis” are no words, so nobody means anything else with them.
+  /^(?:(?:hey|hei|[hpt]ay|stay|hi|hello|ok|okay|please|yo|um|uh|so)[\s,.!]+){0,2}/;
+// “Larvus”, “Morvis” and “Horvus” are no words, so nobody means anything else
+// with them. Without its soft start the name comes out as “Orvis”.
 const word =
-  /^(?:mar[vfb][iyeu]s+|(?:l[ae]r|mor)v[iyu]s+)(?![\p{L}\p{N}'’])/u;
+  /^(?:mar[vfb][iyeu]s+|(?:l[ae]r|mor|h?or)v[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
 // Once the bar listens, a near miss in front of a request is the name as well.
 const nearly =
-  /^(?:[ml][aeo]r[vfb][iyeu]n?s+a?|ma[vb][iy]s+)(?![\p{L}\p{N}'’])/u;
+  /^(?:[ml][aeo]r[vfb][iyeu]n?s+a?|ma[vb][iy]s+|h?orv[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
 function rest(text, word) {
   const said = String(text).replace(/^[^\p{L}\p{N}]+/u, "");
   const from = greeting.exec(said.toLowerCase())[0].length;
@@ -42,12 +44,13 @@ const isOnlyWake = (text) => rest(text, nearly) === "";
 // A request without the name in front of it.
 const afterWake = (text) => rest(text, nearly) || text;
 
-// “Marvis” can also come out as “Mavis”, “Mubis” or “Jarvis”. Something that
-// close is worth a second, better look with the name as a hint. The hint is never
-// used on its own, because the model repeats it for plain noise. Somebody who
-// really says Jarvis or Mavis still gets that written down.
+// “Marvis” can also come out as “Mavis”, “Mubis” or “Jarvis”, or as “Arvis” when
+// the soft start of it is taken for noise. Something that close is worth a
+// second, better look with the name as a hint. The hint is never used on
+// its own, because the model repeats it for plain noise. Somebody who really
+// says Jarvis or Mavis still gets that written down.
 const close = (text) =>
-  /^(?:[mln][aeou]r{0,2}[vfbw]|[bcdghjp]arv|mar[dt][hi])/.test(
+  /^(?:[mln][aeou]r{0,2}[vfbw]|[bcdghjp]arv|mar[dt][hi]|h?[ao]r ?v[ieu]s)/.test(
     String(text)
       .toLowerCase()
       .replace(/^[^\p{L}\p{N}]+/u, "")

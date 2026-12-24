@@ -134,6 +134,7 @@ function refresh() {
   );
   panel.classList.toggle("listening", mode === "listening");
   panel.classList.toggle("heard", mode === "listening" && !!said);
+  panel.classList.toggle("talks", talks());
   input.hidden = !idle;
   const hasReply = !$("sheet").hidden && $("sheet").dataset.kind === "reply";
   input.placeholder = lesson
@@ -149,7 +150,7 @@ function refresh() {
   $("words").hidden = idle || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
-  $("wave").hidden = mode !== "listening";
+  $("wave").hidden = mode !== "listening" && !talks();
   $("gear").hidden = !idle || !!prefs?.wayland;
   const open = !$("settings").hidden;
   $("gear").replaceChildren(draw(open ? "close" : "gear"));
@@ -171,7 +172,7 @@ function refresh() {
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
   $("go").title = tr(typed ? "Send" : "Start listening");
   $("go").setAttribute("aria-label", $("go").title);
-  if (mode === "listening") wave.start();
+  if (mode === "listening" || talks()) wave.start();
   else wave.stop();
   fit();
 }
@@ -192,7 +193,7 @@ function answerUpdate(action = "dismiss") {
   updateRequest = undefined;
 }
 function closeSheet() {
-  hush();
+  if (!saying?.brief) hush();
   answerUpdate();
   fadeAway($("sheet"));
   $("sheet").hidden = true;
@@ -335,33 +336,95 @@ function fail(e) {
 }
 // Answers are also said out loud, with a voice of this computer. The main process
 // hears nothing meanwhile, or an answer could call Marvis or ask for something.
-let saying;
+// What Marvis says: in its own voice, which arrives as sound, or in one of the
+// voices of this computer.
+let saying, ear, earTimer;
 function hush() {
   if (!saying) return;
-  clearTimeout(saying);
+  const { id, timer, sources, volume } = saying;
   saying = undefined;
-  window.speechSynthesis.cancel();
-  marvis.send("saying", false);
+  clearTimeout(timer);
+  window.speechSynthesis?.cancel();
+  if (sources.size) {
+    // Fades, because a voice that is cut off clicks.
+    volume.gain.setTargetAtTime(0, ear.currentTime, 0.015);
+    for (const source of sources) source.stop(ear.currentTime + 0.08);
+  }
+  clearTimeout(earTimer);
+  earTimer = setTimeout(() => ear?.suspend(), 5000);
+  marvis.send("saying", false, id);
+  refresh();
 }
-function speak(text) {
-  hush();
-  if (!window.speechSynthesis || prefs?.voice === false) return;
-  const words = String(text ?? "")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/[*`#]/g, "")
-    .replace(/_/g, " ")
-    .trim();
-  if (!words) return;
+function speak({ id, words, own, brief }) {
+  // “On it” is said to the end, and the answer goes on from there.
+  const before = saying?.brief ? saying : undefined;
+  if (before) clearTimeout(before.timer);
+  else hush();
+  const mine = (saying = {
+    id,
+    brief,
+    own,
+    sources: before?.sources ?? new Set(),
+    volume: before?.volume,
+    at: before?.at ?? 0,
+    // A voice that never reports its end must not leave Marvis deaf.
+    timer: setTimeout(() => saying === mine && hush(), 12000 + words.length * 150),
+  });
+  marvis.send("saying", true, id);
+  if (own) return;
+  if (!window.speechSynthesis) return hush();
   const speech = new SpeechSynthesisUtterance(words);
   if (prefs?.language && prefs.language !== "auto") speech.lang = prefs.language;
   speech.rate = 1.1;
-  // A voice that never reports its end must not leave Marvis deaf.
-  const mine = (saying = setTimeout(hush, 5000 + words.length * 150));
   speech.onend = speech.onerror = () => saying === mine && hush();
-  marvis.send("saying", true);
   window.speechSynthesis.speak(speech);
 }
+// The next piece of Marvis's own voice, right after the one before it.
+function hearSound({ id, sound }) {
+  const mine = saying;
+  if (mine?.id !== id) return;
+  if (!sound) {
+    mine.done = true;
+    if (!mine.sources.size) hush();
+    return;
+  }
+  clearTimeout(earTimer);
+  ear ??= new AudioContext({ sampleRate: 24000 });
+  if (ear.state !== "running") ear.resume();
+  if (!mine.volume) {
+    mine.volume = ear.createGain();
+    mine.volume.connect(ear.destination);
+  }
+  const buffer = ear.createBuffer(1, sound.length, 24000);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < sound.length; i++) samples[i] = sound[i] / 32768;
+  const source = ear.createBufferSource();
+  source.buffer = buffer;
+  source.connect(mine.volume);
+  // A little ahead at first, and again after a gap, so the rest runs smoothly.
+  const from = Math.max(mine.at, ear.currentTime + (mine.at > ear.currentTime ? 0 : 0.12));
+  source.start(from);
+  mine.at = from + buffer.duration;
+  mine.sources.add(source);
+  source.onended = () => {
+    mine.sources.delete(source);
+    if (saying?.sources === mine.sources && saying.done && !mine.sources.size)
+      hush();
+  };
+  if (!mine.heard) {
+    mine.heard = true;
+    refresh();
+  }
+  // The wave follows the voice that is heard now, not the piece that came now.
+  setTimeout(
+    () =>
+      saying === mine &&
+      ["idle", "listening"].includes(mode) &&
+      wave.set(loudness(sound)),
+    (from - ear.currentTime) * 1000,
+  );
+}
+const talks = () => !!saying?.heard && mode === "idle";
 function finish({ kind, text, notice: problem }) {
   if (kind === "missed") {
     used = usedBefore;
@@ -561,7 +624,8 @@ async function startVoice(automatic, trialId) {
       audioReady = true;
       refresh();
     }
-    wave.set(loudness(data));
+    // While it speaks the wave follows its own voice, and nobody else is heard.
+    if (!saying?.heard) wave.set(loudness(data));
     marvis.send("audio", data);
   };
   context
@@ -1107,6 +1171,9 @@ marvis.on("ui", async (name, data) => {
       break;
     case "say":
       speak(data);
+      break;
+    case "sound":
+      hearSound(data);
       break;
     case "busy":
       busy = data;

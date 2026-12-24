@@ -93,6 +93,11 @@ function spokenStop(text) {
     sentence(text.normalize("NFC").toLowerCase()),
   );
 }
+// “Star this message… stop.” Said in one breath with the request, it takes the
+// request back. “Press Stop” doesn't, and neither does something to write.
+function takenBack(text) {
+  return /[.,;!?…]["”’']?\s*["“‘']?stop["”’']?[.!…]*["”’']?$/iu.test(text.trim());
+}
 // Never fuzzy-match a transcript or treat a fragment of a request as an action.
 // Keep the phrasebook limited to scroll and opening two known applications.
 const shortcuts = new Map();
@@ -161,5 +166,6 @@ module.exports = {
   whisperLanguage,
   withoutTrailingPunctuation,
   spokenStop,
+  takenBack,
   quickCommand,
 };

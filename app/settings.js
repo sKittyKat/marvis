@@ -412,6 +412,14 @@ const pages = {
         prefs.voice,
         attempt((on) => set("voice", on)),
       ),
+      prefs.voice &&
+        prefs.speakers.length > 0 &&
+        section(
+          "speaker",
+          "How Marvis sounds",
+          prefs.speakers.find((one) => one.id === prefs.speaker)?.name ??
+            "The voice of Windows",
+        ),
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice &&
         toggles(
@@ -438,6 +446,31 @@ const pages = {
           attempt((on) => set("wakePhrase", on)),
         ),
       hearing(),
+    ];
+  },
+  speaker() {
+    return [
+      choices(
+        "How Marvis sounds",
+        [
+          ...prefs.speakers.map(({ id, name, detail }) => ({
+            value: id,
+            title: name,
+            detail,
+            badge: id === "peter" && tr("Suggested"),
+          })),
+          {
+            value: "windows",
+            title: "The voice of Windows",
+            detail: "Also speaks other languages, if Windows has them",
+          },
+        ],
+        prefs.speaker,
+        attempt((id) => set("speaker", id)),
+      ),
+      tip(
+        "Choose one to hear it. The voices are made on this computer, and nothing Marvis says is sent anywhere. For anything but English, Windows speaks.",
+      ),
     ];
   },
   language() {
@@ -732,6 +765,7 @@ const titles = {
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
+  speaker: ["How Marvis sounds", "voice"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],

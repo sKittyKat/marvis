@@ -71,6 +71,8 @@ const {
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
+const { Speaker, voices, voiceNamed, speaksEnglish } = require("./voice");
+const { inPerson, meanwhile, still, forEar } = require("./manner");
 const { Subscription, Server } = require("./codex");
 const { ClaudePlan, claudeAccount } = require("./claude");
 const { Wake } = require("./wake");
@@ -275,6 +277,14 @@ function packagedWhisper() {
   whisper = server;
   usePackagedWhisper(server);
 }
+// Marvis's own voice. Without it, one of Windows speaks.
+let speaker = null;
+function packagedSpeaker() {
+  const own = new Speaker(packagedPrograms("voice"), {
+    name: voiceNamed(config.speaker),
+  });
+  if (own.available()) speaker = own;
+}
 let config = {},
   configPath,
   shortcut,
@@ -288,6 +298,80 @@ const status = (text) => {
   doingNow = text;
   ui("status", text);
 };
+// What Marvis says out loud. Its own voice arrives piece by piece, so it starts
+// to speak before the whole sentence is ready.
+let saidLast = 0,
+  speaking = null;
+const ownVoice = () =>
+  !!speaker?.works &&
+  config.voice !== false &&
+  voiceNamed(config.speaker) !== "windows";
+const warmVoice = () => ownVoice() && speaker.ready().catch(() => {});
+async function say(text, brief = false) {
+  if (config.voice === false) return;
+  let { words, cut } = forEar(text);
+  if (!words) return;
+  const own = ownVoice() && speaksEnglish(words, config.language);
+  if (cut && speaksEnglish(words, config.language))
+    words += " The rest is on your screen.";
+  const id = ++saidLast;
+  // “On it” is said to the end, and the answer comes after it.
+  if (speaking?.brief) await speaking.over;
+  else speaking?.stopped.abort();
+  if (id !== saidLast) return;
+  if (!own) return ui("say", { id, words, brief });
+  const stopped = new AbortController();
+  const mine = (speaking = { id, brief, stopped });
+  mine.over = (async () => {
+    let some = false;
+    ui("say", { id, words, brief, own });
+    try {
+      for await (const sound of speaker.say(words, stopped.signal)) {
+        some = true;
+        ui("sound", { id, sound });
+      }
+      ui("sound", { id });
+    } catch (error) {
+      if (stopped.signal.aborted) return;
+      console.warn("Marvis's own voice didn't speak.", error.message);
+      // What was said so far isn't said again.
+      if (some) ui("sound", { id });
+      else ui("say", { id, words, brief });
+    } finally {
+      if (speaking === mine) speaking = null;
+    }
+  })();
+  return mine.over;
+}
+// A request that takes longer gets a word meanwhile, as people do.
+let meantime;
+function acknowledge(request) {
+  clearTimeout(meantime);
+  if (config.voice === false || !speaksEnglish(request, config.language)) return;
+  const token = epoch;
+  const later = ([[ms, words], ...more]) =>
+    (meantime = setTimeout(() => {
+      if (token !== epoch || !busy || !voice) return;
+      if (!saying && !talking() && !reviewing()) say(words(), true);
+      if (more.length) later(more);
+    }, ms));
+  later([
+    [1300, () => meanwhile(request)],
+    [16000, still],
+  ]);
+}
+// After an answer the microphone stays open, so what follows needs no “Marvis”
+// in front of it. After a while without anything it waits for its name again.
+let following;
+function followUp(token, quiet = 0) {
+  clearTimeout(following);
+  following = setTimeout(() => {
+    if (token !== epoch || !voice || busy) return;
+    quiet = saying || hearing || talking() || reviewing() ? 0 : quiet + 500;
+    if (quiet < 9000) followUp(token, quiet);
+    else stop("", true);
+  }, 500);
+}
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 // Somebody is still speaking, or their last words are still being read.
 const talking = () =>
@@ -966,6 +1050,11 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
+  // Choosing a voice is hearing it.
+  if (name === "speaker") {
+    speaker?.use(value);
+    say("Hi, I’m Marvis. This is how I’d sound all day, so choose wisely.");
+  }
   // These shape a session, so the next request starts a new one.
   if (
     [
@@ -1039,6 +1128,14 @@ function settings() {
     }),
     wakePhrase: config.wakePhrase !== false,
     packagedVoice: !!whisper,
+    speaker: voiceNamed(config.speaker),
+    speakers: speaker
+      ? Object.entries(voices).map(([id, { name, detail }]) => ({
+          id,
+          name,
+          detail,
+        }))
+      : [],
     onboarded: !!config.onboarded,
     setupStep: config.setupStep || "",
     platform: process.platform,
@@ -2186,6 +2283,7 @@ const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
 function finish(message, kind = "done") {
   clearThinkingBar();
+  clearTimeout(meantime);
   let again = false;
   if (guard.unverified || guard.unverifiedClick) {
     kind = "notice";
@@ -2233,15 +2331,17 @@ function finish(message, kind = "done") {
   ui("busy", false);
   if (again) return carryOn();
   // After a short pause they may go on, and that is the next request. Otherwise
-  // the answer is said, and the microphone goes back to waiting for “Marvis”:
-  // one request for each call. The AI still remembers what was said.
+  // the answer is said, and then they can follow up on it.
   const token = epoch;
   setTimeout(
     () => {
       if (token !== epoch || busy || hearing || reviewing() || talking()) return;
-      if (kind === "reply" || kind === "done") ui("say", message);
-      if (voice && minding && kind !== "missed" && !lesson && !numbers.active)
-        stop("", true);
+      if (kind === "reply") say(message);
+      if (kind === "done") say(inPerson(message));
+      if (!voice || !minding || kind === "missed" || lesson || numbers.active)
+        return;
+      if (["reply", "done", "note"].includes(kind)) followUp(token);
+      else stop("", true);
     },
     (voice && live?.speech?.pausing) || 0,
   );
@@ -3527,6 +3627,7 @@ function connect() {
       }
       rememberRequest(text);
       acted = false;
+      acknowledge(text);
       if (!isWorkflow(text)) return undefined;
       return inPlace(() => runWorkflow(text, true));
     },
@@ -3767,8 +3868,9 @@ function mind() {
 // Marvis hears its own voice through the speakers. Nothing it says is a request.
 let saying = false,
   quietAgain;
-ipcMain.on("saying", (event, on) => {
+ipcMain.on("saying", (event, on, id) => {
   if (!fromBar(event)) return;
+  if (!on && speaking?.id === id) speaking.stopped.abort();
   clearTimeout(quietAgain);
   if (on) {
     saying = true;
@@ -3901,6 +4003,7 @@ async function startListening(requested, automatic) {
   }
   voice = true;
   ui("busy", false);
+  warmVoice();
   presence?.setToolTip(listeningTip());
   watchEscape();
   return { capture: !compositor, rate: client.rate || 24000 };
@@ -4374,6 +4477,7 @@ async function run(input, command) {
   const token = epoch;
   busy = true;
   ui("busy", true);
+  warmVoice();
   try {
     // Only grant a release window to Enter already held at submission.
     // A button submit or a later keypress must use the normal input guard.
@@ -4509,6 +4613,7 @@ function cleanup() {
   auth?.close();
   auth = null;
   whisper?.close();
+  speaker?.close();
   onDevice?.close();
   setup?.close();
 }
@@ -4551,6 +4656,7 @@ else
       }
     }
     packagedWhisper();
+    packagedSpeaker();
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };

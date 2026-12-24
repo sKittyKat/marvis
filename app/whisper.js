@@ -51,6 +51,7 @@ class PackagedServer {
   ) {
     Object.assign(this, { dir, platform, arch, spawn, request, timeout });
     this.programs = list;
+    this.secret = true;
   }
   // The folder it runs in.
   folder() {
@@ -82,11 +83,13 @@ class PackagedServer {
   async open(program) {
     const port = await freePort();
     if (this.closed) throw Error("Marvis is closing.");
-    // Web pages can send requests to a local port, so the path is a secret.
-    const path = "/" + randomBytes(16).toString("hex");
+    // Web pages can send requests to a local port, so the path is a secret, if
+    // the program can have one.
+    const path = this.secret ? "/" + randomBytes(16).toString("hex") : "";
     const url = "http://127.0.0.1:" + port + path;
     const child = this.spawn(join(this.dir, program), this.args(port, path), {
       cwd: this.folder(),
+      ...(this.env && { env: this.env }),
       windowsHide: true,
       // The server exits when this pipe closes, even if Marvis crashes.
       stdio: ["pipe", "ignore", "ignore"],
@@ -143,12 +146,15 @@ class PackagedServer {
     for (;;) {
       const res = await this.request(url + "/health", options).catch(() => {});
       signal.throwIfAborted();
-      if (res?.ok && (await res.json().catch(() => {}))?.status === "ok") break;
+      if (res?.ok && this.healthy(await res.json().catch(() => {}))) break;
       await delay(50, undefined, { signal }).catch(() =>
         signal.throwIfAborted(),
       );
     }
     await this.warm(url, options);
+  }
+  healthy(health) {
+    return health?.status === "ok";
   }
   close() {
     this.closed = true;

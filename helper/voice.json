@@ -1,0 +1,20 @@
+{
+  "program": {
+    "file": "pocket-tts.exe",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-pc-windows-msvc.zip",
+    "folder": "pocket-tts-3.3.0-x86_64-pc-windows-msvc",
+    "size": 7914990,
+    "sha256": "98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c"
+  },
+  "from": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/languages/english/",
+  "files": {
+    "model.safetensors": ["model.safetensors", 219029196, "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d"],
+    "tokenizer.json": ["tokenizer.json", 245020, "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687"],
+    "peter_yearsley.safetensors": ["embeddings/peter_yearsley.safetensors", 3639088, "f0eb3f23bb8e2ce5203a27ee4369ebeba07eda564cecebd84ccbdb4d9507cbca"],
+    "george.safetensors": ["embeddings/george.safetensors", 5900088, "566330f66e20f95efd4fbea1e399e26dd84cf8e3ab1606e0114604e473dbc9fd"],
+    "charles.safetensors": ["embeddings/charles.safetensors", 6195000, "007c66f069aa3a564139974e5d4e1e1902ae95d91e76963bee64f4309a75cf8f"],
+    "eve.safetensors": ["embeddings/eve.safetensors", 6145848, "4444e6c2671a068ce385bba95fa6dd079e6432e51979ad1bfccd48d618363412"],
+    "alba.safetensors": ["embeddings/alba.safetensors", 6244152, "5850f417028fb2bf6de31e5e395e56ee7a21ac0e52ef31aebd4a6a2847d72e9c"],
+    "anna.safetensors": ["embeddings/anna.safetensors", 7620408, "626a19a37e3cbf5cac1e6893748c3f0dd2081b26b1ce787ae0deb42cb1ddb7f6"]
+  }
+}

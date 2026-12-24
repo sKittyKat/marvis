@@ -162,6 +162,35 @@ function keep(from, to) {
 const versionOf = (asar) =>
   JSON.parse(contents(asar, asar.list.files["package.json"])).version;
 const untouched = (asar) => !asar.list.files.app.files["claude.js"];
+// Marvis's voice is too large for this repository, so its files come from the
+// people who made them, once. Each has to be exactly the file that was tested.
+async function voice() {
+  const list = JSON.parse(fs.readFileSync(path.join(here, "helper/voice.json"), "utf8"));
+  const shelf = path.join(here, "backup", "voice");
+  fs.mkdirSync(shelf, { recursive: true });
+  const get = async (url, size, digest, to) => {
+    if (fs.existsSync(to) && sha(fs.readFileSync(to)) === digest) return;
+    console.log(`Downloading ${path.basename(to)}, ${(size / 1e6).toFixed(1)} MB, from ${new URL(url).host}`);
+    const res = await fetch(url);
+    if (!res.ok) throw Error(`${url} answered ${res.status}`);
+    const data = Buffer.from(await res.arrayBuffer());
+    if (sha(data) !== digest) throw Error(`${path.basename(to)} isn’t the file it should be`);
+    put(data, to);
+  };
+  const { program } = list;
+  const zip = path.join(shelf, "program.zip");
+  await get(program.url, program.size, program.sha256, zip);
+  for (const [file, [from, size, digest]] of Object.entries(list.files))
+    await get(list.from + from, size, digest, path.join(shelf, file));
+  const to = file("resources/voice");
+  fs.rmSync(to, { recursive: true, force: true });
+  fs.mkdirSync(to);
+  // -m, because the dates in it aren't ones that Windows can store.
+  run(path.join(process.env.SystemRoot, "System32/tar.exe"), ["-xmf", zip, "-C", to, "--strip-components=1"]);
+  for (const one of Object.keys(list.files)) fs.copyFileSync(path.join(shelf, one), path.join(to, one));
+  fs.copyFileSync(path.join(here, "helper/voice.yaml"), path.join(to, "voice.yaml"));
+  fs.copyFileSync(path.join(here, "helper/voice.txt"), path.join(to, "NOTICE.txt"));
+}
 // The programs and the settings go to folders with the other name, or neither.
 function move(from, to) {
   const pairs = [
@@ -211,7 +240,8 @@ else if (undo) {
   put(fs.readFileSync(kept.code), file("resources/app.asar"));
   for (const one of [name + ".exe", name + "_wer.dll", helper(name), "resources/remove.ps1", "resources/logo.ico"])
     fs.rmSync(file(one), { force: true });
-  fs.rmSync(file("resources/hands"), { recursive: true, force: true });
+  for (const one of ["resources/hands", "resources/voice"])
+    fs.rmSync(file(one), { recursive: true, force: true });
   if (!trial) windows(from, name, first, base, file(first + ".exe"), "-back");
   console.log(`${first} is back as it was.`);
 } else {
@@ -272,6 +302,10 @@ else if (undo) {
   for (const one of [first + ".exe", ...Object.values(others)])
     fs.rmSync(file(one), { force: true });
   fs.copyFileSync(path.join(here, "LICENSE"), file(others.licence));
+  await voice().catch((error) => {
+    fs.rmSync(file("resources/voice"), { recursive: true, force: true });
+    console.log(`Without its own voice for now: ${error.message.split("\n")[0]}. A voice of Windows speaks instead. Run this again to try once more.`);
+  });
   if (!trial) windows(from, first, name, me.version, file("resources/logo.ico"));
   console.log(`${name} ${me.version} is in ${folder}`);
 }
