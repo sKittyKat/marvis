@@ -141,13 +141,13 @@ static class Hands
             case "text": return Text(r);
             case "at": return At(N(r, "x", 0), N(r, "y", 0));
             case "item": return Describe(Get(r));
-            case "press": { var item = Get(r); return Beside(item.Window, () => Press(item, S(r, "how"))); }
+            case "press": { var item = May(Get(r)); return Beside(item.Window, () => Press(item, S(r, "how"))); }
             case "locate": return Locate(Live(W(r)), S(r, "name") ?? "", S(r, "role"), N(r, "ms", 2500));
-            case "drag": return Drag(Get(r), r);
-            case "choose": { var item = Get(r); return Beside(item.Window, () => Choose(item, S(r, "text") ?? "")); }
-            case "type": { var item = Get(r); return Beside(item.Window, () => Type(item, S(r, "text") ?? "", B(r, "add"), B(r, "soft"))); }
-            case "keys": return Keys(Live(W(r)), r);
-            case "scroll": return Scroll(r);
+            case "drag": return Drag(May(Get(r)), r);
+            case "choose": { var item = May(Get(r)); return Beside(item.Window, () => Choose(item, S(r, "text") ?? "")); }
+            case "type": { var item = May(Get(r)); return Beside(item.Window, () => Type(item, S(r, "text") ?? "", B(r, "add"), B(r, "soft"))); }
+            case "keys": return Keys(May(Live(W(r))), r);
+            case "scroll": May(S(r, "ref") != null ? Get(r).Window : W(r)); return Scroll(r);
             case "blank": return Map("blank", Blank(Live(W(r))), "cores", Cores(Pid(W(r))));
             case "busy": return Map("busy", Busy(Live(W(r)), N(r, "ms", 250)));
             case "work": return Map("seconds", Worked(Pid(W(r))));
@@ -1060,6 +1060,14 @@ static class Hands
 
     // ---- Acting
 
+    // A game with anti-cheat gets nothing from here.
+    static IntPtr May(IntPtr h)
+    {
+        var path = Shield.PathOf(h);
+        if (path != "" && Shield.Of(path) != null) throw new Problem("This game has anti-cheat or is played online against others, so Marvis doesn’t press anything in it. Don’t try another way. Tell them.");
+        return h;
+    }
+    static Item May(Item item) { May(item.Window); return item; }
     static Item Get(Dictionary<string, object> r)
     {
         Item item;

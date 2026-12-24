@@ -39,7 +39,9 @@ class Hands {
       } catch {
         return;
       }
-      this.waiting.get(answer?.id)?.(answer);
+      // Something that happened, rather than an answer.
+      if (answer?.event) this.event?.(answer);
+      else this.waiting.get(answer?.id)?.(answer);
     });
     return (this.child = child);
   }

@@ -506,6 +506,15 @@ const pages = {
           prefs.callName,
           attempt((on) => set("callName", on)),
         ),
+      prefs.voice &&
+        prefs.packagedVoice &&
+        prefs.platform === "win32" &&
+        toggles(
+          "Spoken keys in games with anti-cheat",
+          "One key for each thing you say, in game mode. The game can see that a program pressed it, so your account could be banned. Marvis never plays these games by itself.",
+          prefs.gameRisk,
+          attempt((on) => set("gameRisk", on)),
+        ),
       hearing(),
     ];
   },

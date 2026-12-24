@@ -191,4 +191,4 @@ class Wake {
     return saved && size === bytes ? saved : [];
   }
 }
-module.exports = { Wake, hear, isWake, isOnlyWake, afterWake };
+module.exports = { Wake, hear, transcribe, isWake, isOnlyWake, afterWake };

@@ -14,6 +14,7 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Remembers.** Tell it “remember that my sister is Maya”, or “when I say the usual, I mean open Spotify”. It also picks up lasting things you mention, and keeps a diary of what you asked and what came of it, so “do that again” or “the file from yesterday” makes sense. See [What it remembers](#what-it-remembers).
 - **Reminds you and speaks up by itself.** “Remind me at 3 to call Maya”, “set a timer for ten minutes”, “wake me up at 7”, “tell me when the render is done”. When the time comes it opens with a soft sound and says it. See [What it does by itself](#what-it-does-by-itself).
 - **Learns routines by voice.** “When I say start work, open Figma, Chrome and Spotify.” From then on “Marvis, start work” does it all. Or by the clock: “every weekday at 9, open my mail”.
+- **Plays games with you.** Say “Marvis, game mode” in a game. From then on “jump”, “reload”, “go forward” or “press E” become key presses about a seventh of a second after you've said them, without its name. Or let it play by itself: “Marvis, play”. More below.
 - **Looks things up.** The weather in about four seconds. News, prices or how something works through Claude's own web search, without opening your browser, with its sources on screen as links.
 - **Lets you think.** A request is over after a second of quiet, or a second and a half when the sentence sounds unfinished. Simple requests need 0.6 seconds. Say “stop” to take one back.
 - **Works in the apps themselves.** It reads each window's real text, buttons and fields and presses them directly, also behind other windows, so your mouse stays yours. Illustrator, Photoshop, InDesign and After Effects go through their own scripting; Office, files and Windows through PowerShell. An app that shows nothing gets a picture and an ordinary click.
@@ -31,6 +32,15 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Your say.** Only you can set these up. A web page or a document can't. Say “what reminders do I have?” or “delete the start work routine”, or open Settings, then Reminders and routines. They are kept in `%APPDATA%\Marvis\brain\plans.json`.
 
 Looking things up can be turned off in Settings, under More. When it searches, the search words go to a web search through Claude. For the weather, the name of the place goes to [Open-Meteo](https://open-meteo.com). It's told to never search for anything private from your screen, files or memory unless you ask for that.
+
+## Playing games
+
+- **Your words are the keys.** In game mode it knows the usual ones: moving, jumping, shooting, aiming, reloading, crouching, the map, the bag, numbers and single keys. “Go forward” holds the key until you say “stop”. “Jump and shoot” and “jump three times” work too. All of this happens on your computer, without AI.
+- **Each game has its own.** The first time, Claude fills in the default keys of that game. Say “when I say heal, press H” to set your own. In a call, start with “Marvis”.
+- **It can play by itself.** Say it any way you like, with or without game mode: “Marvis, play”, “you play”, “take over”, “chop these trees for me”. It goes on until it's done or you stop it. Claude looks at the picture of the game, plans, and presses real keys. One look takes a second or two, so it leaves quick reactions to small rules that run on your computer within a few hundredths of a second. This suits calm and turn-based games. In a fast shooter it won't keep up with you. While it plays, pictures of the game window go to Claude.
+- **You're always first.** Say “stop”, press any key, or go to another window, and it lets go of everything.
+- **Games with anti-cheat are different.** In online games that are protected or played against others, such as Counter-Strike 2, Valorant or Fortnite, Marvis never plays by itself and looks at nothing. Spoken keys are off there too. You can allow them under Settings, Voice: one ordinary key press for each thing you say. Nothing is hidden from the game, so your account could be banned for it. That risk is yours.
+- **How it knows them.** By a list of names and by the anti-cheat files in the game's folder. That can't find every game, so check the rules of a game you play online.
 
 ## What it remembers
 
@@ -73,6 +83,8 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/wake.js` | hears “Marvis” |
 | `app/speech.js` | when a request is over |
 | `app/over.js` | hearing you while it speaks |
+| `app/games.js`, `helper/play.cs` | game mode and playing |
+| `helper/shield.cs` | games with anti-cheat |
 | `app/ignore.js` | when what you say isn't for Marvis |
 | `app/weather.js` | the weather |
 | `app/brain.js` | what it remembers |

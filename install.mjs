@@ -119,7 +119,7 @@ function pack(asar) {
 const run = (file, args) =>
   execFileSync(file, args, { encoding: "utf8", windowsHide: true });
 // The small programs in helper/ are built with the compiler of Windows.
-function compile(source, to, refs = []) {
+function compile(source, to, refs = [], ...more) {
   const net = path.join(
     process.env.SystemRoot,
     "Microsoft.NET/Framework64/v4.0.30319",
@@ -128,7 +128,7 @@ function compile(source, to, refs = []) {
     ...["/nologo", "/codepage:65001", "/optimize+", "/target:exe"],
     ...["/platform:x64", "/out:" + to, "/lib:" + path.join(net, "WPF")],
     ...refs.map((ref) => `/r:${ref}.dll`),
-    path.join(here, "helper", source),
+    ...[source, ...more].map((one) => path.join(here, "helper", one)),
   ]);
 }
 const powershell = (...args) =>
@@ -284,7 +284,9 @@ else if (undo) {
     compile("hands.cs", path.join(work, "hands.exe"), [
       ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"],
       ...["System.Web.Extensions", "System.Data"],
-    ]);
+    ], "shield.cs");
+    made["resources/hands/marvis-play.exe"] = "play.exe";
+    compile("play.cs", path.join(work, "play.exe"), ["System.Web.Extensions", "System.Drawing"], "shield.cs");
     made["resources/app.asar"] = "app.asar";
     fs.writeFileSync(path.join(work, "app.asar"), pack(read(kept.code)));
     if (!trial && folder !== programs.own) move("first", "own");

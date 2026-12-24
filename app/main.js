@@ -87,6 +87,7 @@ const { Over } = require("./over");
 const { Curtain, steady } = require("./motion");
 const { installedApps } = require("./apps");
 const { Hands } = require("./hands");
+const { Games } = require("./games");
 const { Direct } = require("./direct");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -1201,6 +1202,7 @@ function settings() {
     wakePhrase: config.wakePhrase !== false,
     packagedVoice: !!whisper,
     callName: config.callName !== false,
+    gameRisk: config.gameRisk === true,
     speaker: voiceNamed(config.speaker),
     speakers: speaker
       ? Object.entries(voices).map(([id, { name, detail }]) => ({
@@ -2335,6 +2337,7 @@ async function followedStep(action, { hand, atApp }) {
 function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
   speaker?.forget();
+  games?.over();
   told = undefined;
   browser.cancel();
   // Words can interrupt before we know the whole command.
@@ -2380,7 +2383,7 @@ function stop(message = "", keep = false) {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip("Marvis");
+  presence?.setToolTip(games?.on ? listeningTip() : "Marvis");
   globalShortcut.unregister("Escape");
   ui("reset", keep);
   if (blocked) {
@@ -2390,6 +2393,7 @@ function stop(message = "", keep = false) {
 }
 function listeningTip() {
   if (ignoring) return tr("Marvis · Ignoring what you say");
+  if (games?.on) return tr("Marvis · Game mode");
   return liveModels[provider()] || provider() === "minicpm"
     ? tr("Marvis · Sharing screen and microphone")
     : tr("Marvis · Listening");
@@ -2399,6 +2403,7 @@ const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
 function finish(message, kind = "done") {
   clearThinkingBar();
+  games?.over();
   clearTimeout(meantime);
   let again = false;
   if (guard.unverified || guard.unverifiedClick) {
@@ -2437,7 +2442,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Marvis");
+  presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis");
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -2473,7 +2478,7 @@ function finish(message, kind = "done") {
     if (!voice || !minding || kind === "missed" || lesson || numbers.active)
       return void (ignoring && voice && stop("", true));
     // In a call, what follows is hardly for Marvis.
-    if (["reply", "done", "note"].includes(kind) && !ignoring && !theirCall) followUp(token);
+    if (["reply", "done", "note"].includes(kind) && !ignoring && !theirCall && !games?.listening && !request?.game) followUp(token);
     else stop("", true);
   }, pause);
   if (!voice) {
@@ -2933,6 +2938,13 @@ async function runBatch(steps, localOnly, resolveStep, checkCapture) {
     const hiding = hideThinkingBar();
     if (hiding) await hiding;
     if (token !== epoch || reviewing()) throw Error("Cancelled");
+    // A game with anti-cheat gets nothing from here.
+    if (games && steps.some((s) => !["label", "line", "box", "wait"].includes(s.action))) {
+      const guarded = (await games.look())?.guarded;
+      if (guarded && guarded !== "unknown")
+        throw Error("This game has anti-cheat or is played online against others, so Marvis doesn’t press anything in it. Don’t try another way. Tell them.");
+      if (token !== epoch || reviewing()) throw Error("Cancelled");
+    }
     const progress = { index: 0, result: "" };
     try {
       return await execute(
@@ -3711,6 +3723,7 @@ function connect() {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
     ...(mode === "claude" && { brain, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
+    ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
     // Whether they talked over the last answer.
@@ -3777,6 +3790,12 @@ function connect() {
         request = null;
         acted = true;
         return ignore(aside, true);
+      }
+      // “Marvis” … “jump”: said with the bar open, but meant for the game.
+      if (games?.heard(afterWake(text))) {
+        request = { text, quiet: true, game: true };
+        acted = true;
+        return tr("Done");
       }
       rememberRequest(text);
       acted = false;
@@ -4026,7 +4045,7 @@ function heed() {
   ignoring = undefined;
   wake.reset();
   ui("ignoring", false);
-  presence?.setToolTip(voice ? listeningTip() : "Marvis");
+  presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis");
   return kept || "";
 }
 // Words while it works. “Ignore me” isn't a new request, so the work goes on.
@@ -4062,6 +4081,58 @@ function callBack() {
   greeting = { words, at: Date.now() };
   show({ called: true }).catch(() => (greeting = undefined));
 }
+// Game mode: words go to the game in front as key presses, and Claude can play
+// it too. In a call they need “Marvis” in front, as everything does there.
+let games;
+function startGames() {
+  if (!windows) return;
+  games = new Games({
+    engine: new Hands({ file: path.join(process.resourcesPath, "hands", "marvis-play.exe") }),
+    file: path.join(app.getPath("userData"), "brain", "games.json"),
+    risk: () => config.gameRisk === true,
+    byName: () => theirCall,
+    call: (parts, text) => wake.call(parts, text),
+    raise: (window) => hands.ask("window", { window, how: "front" }),
+    tell: (words, begun) => {
+      tellGame(words);
+      if (begun && games.on) learnGame();
+    },
+    changed: () => presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis"),
+    // Escape is Marvis's own stop key while it works. In a game it's the menu.
+    escaping: () => {
+      if (!globalShortcut.isRegistered("Escape")) return;
+      const token = epoch;
+      globalShortcut.unregister("Escape");
+      return () => token === epoch && (busy || voice) && !games.playing && watchEscape();
+    },
+    stopped: (how) => {
+      if (how === "said") return void ((busy || saying) && stop("", true));
+      if (!games.playing || !busy) return;
+      stop(how === "taken" ? "Paused · You took control" : "", true);
+    },
+  });
+  games.start();
+}
+function tellGame(words) {
+  if (config.voice !== false && !theirCall) return void say(tr(words), true);
+  show({ listen: false, quiet: true })
+    .then(() => !busy && end("reply", tr(words)))
+    .catch(() => {});
+}
+// Claude knows the usual keys of most games. It's asked once for each.
+function learnGame() {
+  if (provider() !== "claude" || games.guarded || games.own()?.learned) return;
+  const { name } = games;
+  // It may not know this one. Then once is enough until the next start.
+  if (games.asked.has(name)) return;
+  games.asked.add(name);
+  toDo.push({
+    id: randomUUID(),
+    at: Date.now(),
+    kind: "timed",
+    do: `Game mode was just turned on for the game “${name}”. If you know its default controls on a PC, call the game tool once with keys and look set to false, and nothing else. Then say in under ten words that you know its keys. If you don’t know this game, say that you use the usual keys.`,
+  });
+}
 // Whether another app has the microphone for a call. Nobody in a call wants
 // every word of it to be a request, so then only what starts with its name is.
 let theirCall = false,
@@ -4071,7 +4142,7 @@ let theirCall = false,
   asking = false;
 const byNameOnly = () => {
   if (letIn && busy && !talking() && Date.now() - letIn > 4000) letIn = 0;
-  return theirCall && !letIn;
+  return (theirCall || !!games?.listening) && !letIn;
 };
 function watchCall() {
   if (asking || !(voice || ignoring) || process.platform !== "win32" || !hands.available) return;
@@ -4100,7 +4171,7 @@ setInterval(watchCall, 2500);
 let minding = false,
   locked = false;
 const wake = new Wake({
-  skip: heardAside,
+  skip: (text) => heardAside(text) || (!!games && isWake(text) && !isOnlyWake(text) && games.heard(afterWake(text))),
   woke: () => {
     if (voice && byNameOnly()) {
       letIn = Date.now();
@@ -4285,6 +4356,8 @@ const over = new Over({
   read: hear,
   soft: (on) => ui("soft", on),
   over: (parts, text) => {
+    // The game goes on while Marvis speaks.
+    if (games?.listening && (isWake(text) || !theirCall) && games.heard(afterWake(text))) return false;
     // Without an open microphone only its name calls it, or “stop”. So it is
     // in a call, where the others may be talking to them.
     const named = (!voice || theirCall) && isWake(text);
@@ -4338,6 +4411,7 @@ ipcMain.on("wake", (event, bytes, played) => {
     if (!voice && !reviewing() && !lesson) over.audio(bytes, played);
     return;
   }
+  if (games?.listening && !wake.saved && !voice && !reviewing() && !lesson) return games.audio(bytes);
   if (!wake.saved && (voice || busy || reviewing() || lesson)) return;
   wake.audio(bytes);
 });
@@ -4354,7 +4428,7 @@ ipcMain.on("audio", (_, bytes, played) => {
   // While a question is open, nothing said reaches the AI. A “yes” to somebody
   // else in a call is no answer to it.
   if (reviewing()) return void (theirCall || answer?.audio(bytes));
-  if (byNameOnly()) wake.audio(bytes);
+  if (byNameOnly()) (games?.listening && !wake.saved ? games : wake).audio(bytes);
   else {
     // What was said while the bar opened comes first.
     for (const missed of wake.take(bytes.byteLength)) live?.audio(missed);
@@ -5095,6 +5169,7 @@ function cleanup() {
   clearTimeout(escapeTimer);
   clearTimeout(clearMarks);
   updates.close();
+  games?.close();
   driver.close?.();
   closeLabelWorker();
   live?.close();
@@ -5129,6 +5204,7 @@ else
         return windows.find(({ window }) => window === wanted);
       },
     });
+    startGames();
     plans.changed = () => barReady && refreshSettings();
     plans.waiting.forEach(arrived);
     if (!waylandOnly) setInterval(keepPlans, 1000).unref?.();

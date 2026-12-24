@@ -10,6 +10,7 @@ const options = {
   autoListen: flag,
   wakePhrase: flag,
   callName: flag,
+  gameRisk: flag,
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
   memory: flag,

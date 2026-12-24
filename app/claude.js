@@ -25,6 +25,7 @@ const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
 const { memoryTool } = require("./brain");
 const { plansTool } = require("./plans");
+const { gameTool } = require("./games");
 const { weather, weatherTool } = require("./weather");
 
 const signIn =
@@ -578,6 +579,7 @@ class ClaudePlan extends Subscription {
     this.brain = callbacks.brain;
     this.plans = callbacks.plans;
     this.searches = !!callbacks.searches;
+    this.games = callbacks.games;
     this.fetch = callbacks.fetch;
     // What this conversation knows of it already.
     const told = new Set();
@@ -601,6 +603,7 @@ class ClaudePlan extends Subscription {
         `It is ${now}, time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
         known,
         this.plans?.about(text),
+        this.games?.about(text),
         routine && `“${routine.phrase}” is a routine they set up. It asks for: ${routine.do}. Do all of that now.`,
         timed &&
           (timed.kind === "watch"
@@ -651,7 +654,7 @@ class ClaudePlan extends Subscription {
   asks(text) {
     this.asked = text;
     this.askedAt = Date.now();
-    this.kept = this.planned = this.looked = 0;
+    this.kept = this.planned = this.looked = this.moves = 0;
     heard.push(text);
     if (heard.length > 30) heard.shift();
   }
@@ -659,9 +662,13 @@ class ClaudePlan extends Subscription {
   get direct() {
     return !!this.apps?.available;
   }
+  // “Play” means the music, unless there is a game in front.
+  plays(text) {
+    return !!this.games?.asksToPlay(this.plain(text));
+  }
   // A simple request runs here at once, without Claude, who hears of it later.
   async instant(text, g) {
-    if (!this.direct) return false;
+    if (!this.direct || this.plays(text)) return false;
     const alive = () => !this.closed && g === this.generation;
     // It runs now, so it mustn't run again together with the words that follow.
     const { part } = this;
@@ -689,6 +696,7 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
+    if (this.plays(text)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
@@ -710,7 +718,7 @@ class ClaudePlan extends Subscription {
   // think. Whatever comes back waits until the end of the request is sure.
   guess(text) {
     if (!this.direct || !this.threadId || this.closed || this.current || this.early) return;
-    if (isOnlyWake(text) || this.apps.simple(this.plain(text)).yes) return;
+    if (isOnlyWake(text) || (this.apps.simple(this.plain(text)).yes && !this.plays(text))) return;
     const early = (this.early = { text, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped).then((id) => {
       early.turn = id;
@@ -726,7 +734,7 @@ class ClaudePlan extends Subscription {
   // could start something.
   begin(text) {
     if (!this.direct) return true;
-    if (this.closed || this.current || this.early) return false;
+    if (this.closed || this.current || this.early || this.plays(text)) return false;
     const g = this.generation;
     return this.apps.begin(this.plain(text), { signal: this.signal(), alive: () => !this.closed && g === this.generation });
   }
@@ -746,6 +754,7 @@ class ClaudePlan extends Subscription {
     if (message.method === "item/tool/call" && message.params.tool === memoryTool.name) return this.recall(message);
     if (message.method === "item/tool/call" && message.params.tool === plansTool.name) return this.plan(message);
     if (message.method === "item/tool/call" && message.params.tool === weatherTool.name) return this.forecast(message);
+    if (message.method === "item/tool/call" && message.params.tool === gameTool.name) return this.game(message);
     if (message.method === "item/web/search") return void (this.current?.id === turnId && this.status("Looking it up…"));
     // A step that is whole can start while Claude writes the next.
     if (message.method === "item/tool/step") {
@@ -775,6 +784,19 @@ class ClaudePlan extends Subscription {
         ? "That isn’t available."
         : await weather(params.arguments, { request: this.fetch, signal: active?.signal }).catch(() => "The weather service didn’t answer. Search the web for it instead.");
     this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
+  }
+  // Plays the game in front. It goes on until Claude is done, or they stop it.
+  async game({ id, params }) {
+    const active = this.current;
+    const late = !active || active.id !== params.turnId;
+    if (!late) this.status("Playing…");
+    this.playing?.();
+    const { text, image } = late || !this.games
+      ? { text: "Cancelled." }
+      : (this.moves = (this.moves || 0) + 1) > 200
+        ? { text: "That was a long time for one request. End now, say how it stands, and ask whether to go on." }
+        : await this.games.play(params.arguments || {}, active.signal).catch((error) => ({ text: error.message }));
+    this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }, ...(image ? [{ type: "inputImage", imageUrl: image }] : [])] } });
   }
   recall({ id, params }) {
     const { brain } = this;
@@ -1002,6 +1024,7 @@ class ClaudePlan extends Subscription {
         ...(this.brain?.on() ? [memoryTool] : []),
         ...(this.plans ? [plansTool] : []),
         ...(this.searches ? [weatherTool] : []),
+        ...(this.games ? [gameTool] : []),
       ],
       searches: this.searches,
       system:

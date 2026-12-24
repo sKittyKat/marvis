@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-25 01:29 · 52 completed · 0 in progress · 1 not started
+Updated 2026-12-25 02:59 · 53 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -82,3 +82,4 @@ Updated 2026-12-25 01:29 · 52 completed · 0 in progress · 1 not started
 | 51 | Look things up online | Completed | 2026-12-25 00:38 |
 | 52 | Make everything faster | Completed | 2026-12-25 01:29 |
 | 53 | Ignore me: stop reacting to the voice but keep working, also during calls | Completed | 2026-12-25 01:29 |
+| 54 | Game mode: instant voice controls and playing by itself, in any game | Completed | 2026-12-25 02:59 |
