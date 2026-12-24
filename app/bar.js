@@ -334,11 +334,26 @@ function fail(e) {
     right: { label: tr("OK"), act: "dismiss" },
   });
 }
-// Answers are also said out loud, with a voice of this computer. The main process
-// hears nothing meanwhile, or an answer could call Marvis or ask for something.
+// Answers are also said out loud, with a voice of this computer. Meanwhile the
+// main process only listens for somebody who talks over it, or an answer could
+// call Marvis or ask for something.
 // What Marvis says: in its own voice, which arrives as sound, or in one of the
 // voices of this computer.
-let saying, ear, earTimer;
+let saying, ear, earTimer, meter;
+// What Marvis plays right now, so that its voice in the microphone isn't taken
+// for somebody else's. A voice of Windows doesn't tell.
+const heardNow = new Float32Array(1024);
+function played() {
+  if (!saying) return 0;
+  if (!saying.own) return;
+  if (!saying.volume) return 0;
+  meter.getFloatTimeDomainData(heardNow);
+  return { sound: heardNow, rate: ear.sampleRate };
+}
+// Somebody may be talking. It goes on, but quietly, until that is sure.
+function soften(on) {
+  saying?.volume?.gain.setTargetAtTime(on ? 0.2 : 1, ear.currentTime, 0.04);
+}
 function hush() {
   if (!saying) return;
   const { id, timer, sources, volume } = saying;
@@ -394,6 +409,8 @@ function hearSound({ id, sound }) {
   if (!mine.volume) {
     mine.volume = ear.createGain();
     mine.volume.connect(ear.destination);
+    mine.volume.connect((meter = ear.createAnalyser()));
+    meter.fftSize = 1024;
   }
   const buffer = ear.createBuffer(1, sound.length, 24000);
   const samples = buffer.getChannelData(0);
@@ -546,7 +563,7 @@ async function startDoze() {
     node.port.onmessage = ({ data }) => {
       if (doze !== mine) return;
       mine.at = performance.now();
-      marvis.send("wake", data);
+      marvis.send("wake", data, played());
     };
     mine.context
       .createMediaStreamSource(mic)
@@ -624,9 +641,9 @@ async function startVoice(automatic, trialId) {
       audioReady = true;
       refresh();
     }
-    // While it speaks the wave follows its own voice, and nobody else is heard.
+    // While it speaks the wave follows its own voice.
     if (!saying?.heard) wave.set(loudness(data));
-    marvis.send("audio", data);
+    marvis.send("audio", data, played());
   };
   context
     .createMediaStreamSource(stream)
@@ -1168,6 +1185,12 @@ marvis.on("ui", async (name, data) => {
       break;
     case "end":
       finish(data);
+      break;
+    case "hush":
+      hush();
+      break;
+    case "soft":
+      soften(data);
       break;
     case "say":
       speak(data);

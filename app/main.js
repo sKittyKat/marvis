@@ -73,9 +73,11 @@ const {
 const { WhisperServer } = require("./whisper");
 const { Speaker, voices, voiceNamed, speaksEnglish } = require("./voice");
 const { inPerson, meanwhile, still, forEar } = require("./manner");
+const { Brain } = require("./brain");
 const { Subscription, Server } = require("./codex");
 const { ClaudePlan, claudeAccount } = require("./claude");
-const { Wake } = require("./wake");
+const { Wake, hear, isWake } = require("./wake");
+const { Over } = require("./over");
 const { Curtain, steady } = require("./motion");
 const { installedApps } = require("./apps");
 const { Hands } = require("./hands");
@@ -319,6 +321,7 @@ async function say(text, brief = false) {
   if (speaking?.brief) await speaking.over;
   else speaking?.stopped.abort();
   if (id !== saidLast) return;
+  over.says(words);
   if (!own) return ui("say", { id, words, brief });
   const stopped = new AbortController();
   const mine = (speaking = { id, brief, stopped });
@@ -427,8 +430,27 @@ function rememberRequest(text) {
   carried = 0;
   request = {
     text,
+    at: Date.now(),
     number: numberCommand(text, numbers.active, config.language),
   };
+}
+// What Marvis keeps of the person and of their requests, on this computer only.
+let brain;
+// The current conversation started then. One from before something was forgotten
+// still has it, so the next request starts a new one.
+let liveSince = 0;
+function rememberDone(said, quick) {
+  if (!request?.text || request.readOnly || setup?.trial || lesson || brain.forgot >= request.at) return;
+  const { front } = direct;
+  brain.note({ asked: request.text, said, quick, ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
+}
+// “Remember that …”, “forget that” and the like, without an AI.
+function remembers(text) {
+  try {
+    return brain.hears(text);
+  } catch (error) {
+    return error.message;
+  }
 }
 const paused = (message) => ({
   title: tr("Paused"),
@@ -1065,6 +1087,7 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "memory",
     ].includes(name)
   )
     stop();
@@ -1101,6 +1124,8 @@ function settings() {
     language: languageCode(config.language),
     languages: languageCatalog(),
     preferences: config.preferences || "",
+    memory: brain.on(),
+    remembers: brain.facts.length,
     slow: !!config.slow,
     reviewMode: reviewMode(),
     // It needs no picture until an app shows nothing else.
@@ -1197,6 +1222,25 @@ handle("openLink", (address) => {
   return shell.openExternal(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
+// The page “Memory”: what it knows, and the diary.
+handle("memory", (act, one, text) => {
+  const known = () => ({
+    facts: brain.facts.map(({ id, text, at }) => ({ id, text, at })).reverse(),
+    requests: brain.days.length,
+  });
+  if (act === "keep" && typeof text === "string") brain.keep(text, Number.isInteger(one) ? { id: one } : {});
+  else if (act === "forget" && Number.isInteger(one)) brain.drop(one);
+  else if (act === "diary")
+    return brain
+      .find(typeof one === "string" ? one.slice(0, 200) : "", { count: 40 })
+      .map(({ at, asked, said }) => ({ at, asked, said }))
+      .reverse();
+  else if (act === "clear") brain.clear({ facts: one === "all" });
+  else if (act === "show") return void shell.openPath(brain.folder);
+  else if (act !== "known") throw Error("That couldn’t be done.");
+  if (act !== "known") refreshSettings();
+  return known();
+});
 // Setup reports where it is. Once somebody reaches the practice, Marvis is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
@@ -2235,6 +2279,7 @@ function cancel({ keepWarm = true } = {}) {
 }
 // With `keep`, the AI stays ready and remembers what was said.
 function stop(message = "", keep = false) {
+  over.rest();
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -3495,7 +3540,10 @@ function connect() {
       ),
     );
   clearTimeout(idleTimer);
-  if (live) return live;
+  if (live && !(brain.forgot > liveSince)) return live;
+  live?.close();
+  live = null;
+  liveSince = Date.now();
   const mode = provider();
   const key = apiKey();
   if (slots[mode] && mode !== "custom" && !key)
@@ -3575,6 +3623,13 @@ function connect() {
   return (live = new Client(key, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
+    ...(mode === "claude" && { brain }),
+    // Whether they talked over the last answer.
+    cutOff: () => {
+      const was = cutOff;
+      cutOff = false;
+      return was;
+    },
     signal: () => guard.signal,
     // Nothing the person does ends a request that works beside them.
     beside: () => {
@@ -3597,6 +3652,8 @@ function connect() {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      // Claude gets what fits each request instead.
+      mode !== "claude" && brain.about("", { first: true }),
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -3627,6 +3684,11 @@ function connect() {
       }
       rememberRequest(text);
       acted = false;
+      const kept = remembers(text);
+      if (kept) {
+        acted = true;
+        return kept;
+      }
       acknowledge(text);
       if (!isWorkflow(text)) return undefined;
       return inPlace(() => runWorkflow(text, true));
@@ -3692,11 +3754,12 @@ function connect() {
       if (token !== epoch) throw Error("Cancelled");
       return act(steps);
     },
-    done: (message) => {
+    done: (message, quick) => {
       if (message.startsWith("Paused · ")) return stop(message);
       // It ended without a word although a step is still missing.
       if (guard.unfinished && /^done[.!]?$/i.test(message))
         return stop("Paused · The target changed. Ask again.");
+      rememberDone(message, quick);
       // After doing something, a few words are enough. An answer stays open.
       const end = () =>
         finish(
@@ -3867,25 +3930,70 @@ function mind() {
 }
 // Marvis hears its own voice through the speakers. Nothing it says is a request.
 let saying = false,
-  quietAgain;
+  quietAgain,
+  nodded,
+  cutOff = false;
+// But they can talk over it. Then it stops, and hears them from their first word.
+const over = new Over({
+  read: hear,
+  soft: (on) => ui("soft", on),
+  over: (parts, text) => {
+    // Without an open microphone only its name calls it, or “stop”.
+    const called = !voice && isWake(text);
+    if (!voice && !called && !spokenStop(text)) return false;
+    clearTimeout(quietAgain);
+    clearTimeout(meantime);
+    saying = false;
+    cutOff = true;
+    speaking?.stopped.abort();
+    ui("hush");
+    if (called) wake.call(parts, text);
+    else if (voice) for (const part of parts) live?.audio(part);
+  },
+  // An “okay” or a single word in between is no request. After the last word it can be one, and
+  // “yes” often comes before a question is quite over.
+  nod: (parts) => {
+    if (!voice) return;
+    if (saying) nodded = { parts, at: Date.now() };
+    else for (const part of parts) live?.audio(part);
+  },
+});
 ipcMain.on("saying", (event, on, id) => {
   if (!fromBar(event)) return;
   if (!on && speaking?.id === id) speaking.stopped.abort();
   clearTimeout(quietAgain);
   if (on) {
+    if (!saying) over.reset();
     saying = true;
+    nodded = null;
     wake.rest();
     // The room still has the last word in it for a moment.
-  } else quietAgain = setTimeout(() => (saying = false), 300);
+  } else
+    quietAgain = setTimeout(() => {
+      saying = false;
+      const early = nodded && Date.now() - nodded.at < 1800 && nodded;
+      nodded = null;
+      if (early && voice && /\?\W*$/.test(over.said.at(-1)))
+        for (const part of early.parts) live?.audio(part);
+    }, 300);
 });
-ipcMain.on("wake", (event, bytes) => {
-  if (!fromBar(event) || !minding || saying) return;
+ipcMain.on("wake", (event, bytes, played) => {
+  if (!fromBar(event) || !minding) return;
+  if (saying || over.active) {
+    if (!voice && !reviewing() && !lesson) over.audio(bytes, played);
+    return;
+  }
   if (!wake.saved && (voice || busy || reviewing() || lesson)) return;
   wake.audio(bytes);
 });
-ipcMain.on("audio", (_, bytes) => {
+ipcMain.on("audio", (_, bytes, played) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice || saying) return;
+  if (!voice) return;
+  if (saying || over.active) {
+    if (reviewing()) over.rest();
+    else if (whisper) over.audio(bytes, played);
+    return;
+  }
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else {
@@ -4472,6 +4580,11 @@ async function run(input, command) {
   }
   if (live) live.interrupt();
   else cancel();
+  const kept = command === undefined && !request?.readOnly && remembers(input);
+  if (kept) {
+    rememberDone(kept, true);
+    return finish(kept, kept.length <= 48 ? "done" : "reply");
+  }
   watchEscape();
   clearTimeout(idleTimer);
   const token = epoch;
@@ -4628,6 +4741,9 @@ else
     if (!waylandOnly) login.repair();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    brain = new Brain(path.join(app.getPath("userData"), "brain"), {
+      on: () => config.memory !== false,
+    });
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

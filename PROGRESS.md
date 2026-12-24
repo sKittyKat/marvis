@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-24 08:23 · 45 completed · 0 in progress · 2 not started
+Updated 2026-12-24 09:26 · 47 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -75,4 +75,5 @@ Updated 2026-12-24 08:23 · 45 completed · 0 in progress · 2 not started
 | 44 | Give Marvis a natural human voice on this computer, and a fuller personality | Completed | 2026-12-24 08:23 |
 | 45 | Listen on after an answer, so a follow-up needs no name | Completed | 2026-12-24 08:23 |
 | 46 | Wait longer before a request counts as finished | Completed | 2026-12-24 08:23 |
-| 47 | Give Marvis a memory of its own, saved on this computer | Not Started |  |
+| 47 | Give Marvis a memory of its own, saved on this computer | Completed | 2026-12-24 09:26 |
+| 48 | Let people talk over Marvis while it speaks: it goes quiet and listens | Completed | 2026-12-24 09:26 |

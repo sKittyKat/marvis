@@ -23,6 +23,7 @@ const { character } = require("./manner");
 const { View } = require("./zoom");
 const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
+const { memoryTool } = require("./brain");
 
 const signIn =
   "Sign in with Claude first. Open a terminal, run “claude auth login”, then try again.";
@@ -54,14 +55,16 @@ const withFinish = (tool) => ({
 // The last requests, so “do that again” still means something to a new
 // conversation. They stay in memory, for half an hour.
 const recent = [];
+// Their own words since Marvis started. What it remembers has to come from them.
+const heard = [];
 function remember(asked, said, alone) {
   recent.push({ asked, said, alone, at: Date.now() });
   if (recent.length > 5) recent.shift();
 }
 // Only those Marvis did by itself, once the others are in the conversation.
-const lately = (all) =>
+const lately = (all, forgot = 0) =>
   recent
-    .filter((one) => Date.now() - one.at < 1800000 && (all || (one.alone && !one.told)))
+    .filter((one) => one.at > forgot && Date.now() - one.at < 1800000 && (all || (one.alone && !one.told)))
     .map(
       ({ asked, said }) =>
         "- " + asked.slice(0, 300) + (said ? " → " + said.slice(0, 300) : ""),
@@ -547,9 +550,10 @@ class ClaudePlan extends Subscription {
         done: (message) => {
           this.drop();
           if (this.apps) this.apps.head = null;
-          if (this.asked) remember(this.asked, message);
-          this.asked = undefined;
-          callbacks.done(message);
+          const { quick } = this;
+          if (this.asked && !(this.brain?.forgot >= this.askedAt)) remember(this.asked, message, quick);
+          this.asked = this.quick = undefined;
+          callbacks.done(message, quick);
         },
         frame: (...how) => this.pictured(() => callbacks.frame(...how)),
         // Claude doesn't take sound, so speech is always turned into text here.
@@ -562,11 +566,15 @@ class ClaudePlan extends Subscription {
       },
       Transport,
     );
+    this.brain = callbacks.brain;
+    // What this conversation knows of it already.
+    const told = new Set();
     // What a request leaves out: what came before, and what “this” points at.
     this.server.about = (text, first) => {
-      const before = lately(first);
+      const known = this.brain?.about(text, { first, told, fresh: !recent.length });
+      const before = lately(first, this.brain?.forgot);
       for (const one of recent) one.told = true;
-      if (!this.direct) this.asked = text;
+      if (!this.direct) this.asks(text);
       const at = !this.direct && pointsAt.test(text) && callbacks.mouse?.();
       const now = new Date().toLocaleString("en-US", {
         weekday: "long",
@@ -577,6 +585,8 @@ class ClaudePlan extends Subscription {
       });
       return [
         `It is ${now}.`,
+        known,
+        callbacks.cutOff?.() && "They started to talk while you were still saying your last answer, so they may not have heard the end of it.",
         before &&
           (first ? "Earlier requests and answers" : "Done since your last answer, without you") +
             ", only to understand this one:\n" +
@@ -617,6 +627,13 @@ class ClaudePlan extends Subscription {
   voiceReady() {
     return ready("whisper", this.request);
   }
+  asks(text) {
+    this.asked = text;
+    this.askedAt = Date.now();
+    this.kept = 0;
+    heard.push(text);
+    if (heard.length > 30) heard.shift();
+  }
   // Whether it works in the apps themselves, rather than from a picture.
   get direct() {
     return !!this.apps?.available;
@@ -627,24 +644,29 @@ class ClaudePlan extends Subscription {
     const alive = () => !this.closed && g === this.generation;
     // It runs now, so it mustn't run again together with the words that follow.
     const { part } = this;
-    if (this.apps.simple(text).yes) this.part = undefined;
-    const said = await this.apps.instant(text, { signal: this.signal(), alive }).catch(() => null);
+    const plain = this.plain(text);
+    if (this.apps.simple(plain).yes) this.part = undefined;
+    const said = await this.apps.instant(plain, { signal: this.signal(), alive }).catch(() => null);
     if (!alive()) return true;
     if (said == null) {
       this.part = part;
       return false;
     }
     this.drop();
-    this.asked = undefined;
-    remember(text, said, true);
+    this.asks(text);
+    this.quick = true;
     this.done(said);
     return true;
+  }
+  // “Open the folder”, once they said which one they mean by it.
+  plain(text) {
+    return this.brain?.means(text) ?? text;
   }
   // Whether the words are a whole simple request after this much silence, in
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    const simple = this.apps.simple(text);
+    const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
   async start_turn(text, signal, dropped) {
@@ -665,7 +687,7 @@ class ClaudePlan extends Subscription {
   // think. Whatever comes back waits until the end of the request is sure.
   guess(text) {
     if (!this.direct || !this.threadId || this.closed || this.current || this.early) return;
-    if (isOnlyWake(text) || this.apps.simple(text).yes) return;
+    if (isOnlyWake(text) || this.apps.simple(this.plain(text)).yes) return;
     const early = (this.early = { text, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped).then((id) => {
       early.turn = id;
@@ -683,7 +705,7 @@ class ClaudePlan extends Subscription {
     if (!this.direct) return true;
     if (this.closed || this.current || this.early) return false;
     const g = this.generation;
-    return this.apps.begin(text, { signal: this.signal(), alive: () => !this.closed && g === this.generation });
+    return this.apps.begin(this.plain(text), { signal: this.signal(), alive: () => !this.closed && g === this.generation });
   }
   // They went on, or it was something else.
   drop() {
@@ -697,6 +719,8 @@ class ClaudePlan extends Subscription {
     const { early } = this;
     const { turnId, turn } = message.params || {};
     if (early?.turn && (turnId || turn?.id) === early.turn) return void early.events.push(message);
+    // It can still remember something once the request itself is finished.
+    if (message.method === "item/tool/call" && message.params.tool === memoryTool.name) return this.recall(message);
     // A step that is whole can start while Claude writes the next.
     if (message.method === "item/tool/step") {
       const active = this.current;
@@ -710,6 +734,14 @@ class ClaudePlan extends Subscription {
     // out. It gets what is open now and carries on.
     if (message.method === "turn/completed" && turn?.status === "completed" && (await this.carryOn(message))) return;
     return super.receive(message);
+  }
+  recall({ id, params }) {
+    const { brain } = this;
+    const text =
+      !brain || (this.kept = (this.kept || 0) + 1) > 12
+        ? "That’s enough of the memory for one request."
+        : brain.use(params.arguments || {}, heard).text;
+    this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
   }
   async carryOn({ params }) {
     const active = this.current;
@@ -760,7 +792,7 @@ class ClaudePlan extends Subscription {
       if (!alive()) return;
     }
     const signal = this.signal();
-    this.asked = text;
+    this.asks(text);
     this.picturing = false;
     this.status("Thinking…");
     let { early } = this;
@@ -879,7 +911,9 @@ class ClaudePlan extends Subscription {
             contentItems: [
               text(
                 out.text +
-                  "\nThe request is finished, and the person has seen your closing words. Reply with only: OK",
+                  "\nThe request is finished, and the person has seen your closing words." +
+                  (this.brain?.on() ? " If they told you something that belongs in your memory, remember it now." : "") +
+                  " Then reply with only: OK",
               ),
             ],
           },
@@ -914,9 +948,10 @@ class ClaudePlan extends Subscription {
     this.selected?.(model);
     await this.server.open({
       model,
-      tools: this.direct
-        ? [withFinish(appsTool), desktopTool(this)]
-        : [withFinish(desktopTool(this))],
+      tools: [
+        ...(this.direct ? [withFinish(appsTool), desktopTool(this)] : [withFinish(desktopTool(this))]),
+        ...(this.brain?.on() ? [memoryTool] : []),
+      ],
       system:
         (this.direct ? beside + besideManner : instructions + manner) +
         (this.preferences ? "\nUser preferences: " + this.preferences : ""),

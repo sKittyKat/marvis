@@ -11,6 +11,7 @@ const options = {
   wakePhrase: flag,
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
+  memory: flag,
   slow: flag,
   shareControls: flag,
   oneWindow: flag,

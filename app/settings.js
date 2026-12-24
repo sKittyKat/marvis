@@ -149,6 +149,27 @@ const connect = async (connection, model) => {
 const section = (name, title, detail, props) =>
   opens(title, detail, () => go(name), { ...props, "data-page": name });
 
+// What Marvis remembers, read when its page opens. `fact` is the one being
+// changed, or a new one.
+let memory = { facts: [], requests: 0 },
+  diary = [],
+  fact;
+const remembers = async (...how) => {
+  memory = await marvis.invoke("memory", ...how);
+};
+const things = (count) =>
+  tr(count === 1 ? "1 thing" : "{count} things", { count });
+const when = (at) =>
+  new Date(at).toLocaleDateString(prefs.locale || undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+function editFact(one) {
+  fact = one;
+  go("fact");
+}
+
 let checkResults = [],
   checking = false,
   checkError = false,
@@ -195,6 +216,19 @@ const pages = {
                 service: tr(serviceName(prefs.provider)),
               })
             : tr("Turned into text on {computer}", { computer: here() }),
+      ),
+      opens(
+        tr("Memory"),
+        prefs.memory
+          ? prefs.remembers
+            ? tr("Knows {things} about you", { things: things(prefs.remembers) })
+            : tr("Kept on {computer}", { computer: here() })
+          : tr("Off"),
+        quietly(async () => {
+          await remembers("known");
+          go("memory");
+        }),
+        { "data-page": "memory" },
       ),
       section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
       section(
@@ -713,6 +747,149 @@ const pages = {
       tip(tr("These happen right away, without your AI.")),
     ];
   },
+  memory() {
+    return [
+      toggles(
+        tr("Remember me"),
+        tr("Saved in Marvis’s own files on {computer}", { computer: here() }),
+        prefs.memory,
+        attempt((on) => set("memory", on)),
+      ),
+      ...memory.facts.map((one) =>
+        opens(one.text, when(one.at), () => editFact(one), {
+          dir: "auto",
+          disabled: !prefs.memory,
+        }),
+      ),
+      prefs.memory &&
+        two(btn("sec", tr("Add something"), () => editFact({ text: "" }))),
+      memory.requests > 0 &&
+        opens(
+          tr("What you asked before"),
+          tr(memory.requests === 1 ? "1 request" : "{count} requests", {
+            count: memory.requests,
+          }),
+          quietly(async () => {
+            diary = await marvis.invoke("memory", "diary", "");
+            go("diary");
+          }),
+          { "data-page": "diary" },
+        ),
+      opens(tr("Show the files"), "", () =>
+        marvis.invoke("memory", "show").catch(fail),
+      ),
+      (memory.facts.length > 0 || memory.requests > 0) &&
+        section("forget", tr("Forget everything"), ""),
+      tip(
+        tr(
+          "You can also say “remember that…”, “forget that” or “what do you know about me?”. What fits a request goes to {service} with it. Passwords, codes and card numbers are never kept.",
+          { service: tr(serviceName(prefs.provider)) },
+        ),
+      ),
+    ];
+  },
+  fact() {
+    const area = h("textarea.area", {
+      "aria-label": tr("What to remember"),
+      placeholder: tr("For example: my client Harbor always wants PDF files."),
+      maxlength: 300,
+      dir: "auto",
+    });
+    area.value = fact.text;
+    return [
+      area,
+      two(
+        fact.id &&
+          btn(
+            "sec",
+            tr("Forget it"),
+            quietly(async () => {
+              await remembers("forget", fact.id);
+              go("memory");
+            }),
+          ),
+        btn(
+          "pri",
+          tr("Save"),
+          quietly(async () => {
+            if (area.value.trim() !== fact.text)
+              await remembers("keep", fact.id, area.value);
+            go("memory");
+          }),
+        ),
+      ),
+    ];
+  },
+  diary() {
+    const list = h("div");
+    const show = (all) =>
+      list.replaceChildren(
+        ...(all.length
+          ? all.map(({ at, asked, said }) =>
+              h(
+                ".ln.past",
+                { dir: "auto" },
+                words(asked, [when(at), said].filter(Boolean).join(" · ")),
+              ),
+            )
+          : [tip(tr("Nothing found."))]),
+      );
+    show(diary);
+    const find = h("input.find", {
+      type: "search",
+      "aria-label": tr("Search"),
+      placeholder: tr("Search"),
+      maxlength: 200,
+      spellcheck: "false",
+    });
+    let latest = 0;
+    find.oninput = quietly(async () => {
+      const mine = ++latest;
+      const found = await marvis.invoke("memory", "diary", find.value.trim());
+      if (mine === latest) show(found);
+    });
+    return [
+      find,
+      list,
+      two(
+        btn(
+          "sec",
+          tr("Clear these"),
+          quietly(async () => {
+            await remembers("clear", "diary");
+            go("memory");
+          }),
+        ),
+      ),
+    ];
+  },
+  forget() {
+    return [
+      tip(
+        tr(
+          "This deletes {things} and {requests} for good. Marvis can’t bring them back.",
+          {
+            things: things(memory.facts.length),
+            requests: tr(
+              memory.requests === 1 ? "1 request" : "{count} requests",
+              { count: memory.requests },
+            ),
+          },
+        ),
+      ),
+      two(
+        btn("sec", tr("Keep them"), () => go("memory")),
+        btn(
+          "pri",
+          tr("Forget everything"),
+          quietly(async () => {
+            await remembers("clear", "all");
+            go("memory");
+          }),
+        ),
+      ),
+    ];
+  },
   instructions() {
     const area = h("textarea.area", {
       "aria-label": tr("Instructions"),
@@ -767,6 +944,10 @@ const titles = {
   voice: ["Voice", "main"],
   speaker: ["How Marvis sounds", "voice"],
   language: ["Language", "voice"],
+  memory: ["Memory", "main"],
+  fact: ["What Marvis knows", "memory"],
+  diary: ["What you asked before", "memory"],
+  forget: ["Forget everything", "memory"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],
   checks: ["Computer check", "access"],
@@ -973,7 +1154,7 @@ function applyPrefs(next) {
   if (
     !page ||
     recording ||
-    ["instructions", "models", "language"].includes(page)
+    ["instructions", "models", "language", "fact", "diary"].includes(page)
   )
     return;
   const top = $("settings").scrollTop;
@@ -998,7 +1179,8 @@ function leaveSettings() {
   )
     return;
   const area = $("settings").querySelector("textarea");
-  if (area && area.value !== prefs.preferences) return;
+  const saved = page === "fact" ? fact.text : prefs.preferences;
+  if (area && area.value !== saved) return;
   if (page === "access" && accessRows().some((r) => r.off)) return;
   closeSettings();
 }

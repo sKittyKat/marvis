@@ -171,6 +171,12 @@ class Wake {
         this.tired = this.now() + 60000;
       });
   }
+  // Somebody called while Marvis was speaking.
+  call(parts, text) {
+    this.reset();
+    this.saved = [...parts];
+    this.woke(text);
+  }
   // The request has the microphone now. It also gets what came before that.
   take(size) {
     const { saved } = this;
@@ -179,4 +185,4 @@ class Wake {
     return saved && size === bytes ? saved : [];
   }
 }
-module.exports = { Wake, isWake, isOnlyWake, afterWake };
+module.exports = { Wake, hear, isWake, isOnlyWake, afterWake };
