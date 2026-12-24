@@ -11,6 +11,7 @@ const {
   clipboard,
   ClipboardItem,
   nativeImage,
+  net,
   powerMonitor,
   powerSaveBlocker,
   shell,
@@ -73,13 +74,15 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Speaker, voices, voiceNamed, speaksEnglish } = require("./voice");
-const { inPerson, meanwhile, still, forEar } = require("./manner");
+const { inPerson, meanwhile, still, forEar, begun } = require("./manner");
+const { aboutWeather, hosts } = require("./weather");
+const { asksToBeIgnored, mayAskThat, callsBack, isCall } = require("./ignore");
 const { Brain } = require("./brain");
 const { Plans } = require("./plans");
 const { oclock } = require("./when");
 const { Subscription, Server } = require("./codex");
 const { ClaudePlan, claudeAccount } = require("./claude");
-const { Wake, hear, isWake } = require("./wake");
+const { Wake, hear, isWake, isOnlyWake, afterWake } = require("./wake");
 const { Over } = require("./over");
 const { Curtain, steady } = require("./motion");
 const { installedApps } = require("./apps");
@@ -312,19 +315,48 @@ const ownVoice = () =>
   config.voice !== false &&
   voiceNamed(config.speaker) !== "windows";
 const warmVoice = () => ownVoice() && speaker.ready().catch(() => {});
-async function say(text, brief = false) {
-  if (config.voice === false) return;
-  let { words, cut } = forEar(text);
+function aloud(text) {
+  const { words, cut } = forEar(text);
+  const english = speaksEnglish(words, config.language);
+  return { words: cut && english ? words + " The rest is on your screen." : words, own: ownVoice() && english };
+}
+// The first sentences of an answer are said while the rest is still being written.
+let told;
+function tell(text) {
+  const { reply, from = 0 } = live?.current ?? {};
+  if (reply !== text || config.voice === false || !ownVoice()) return;
+  if (told?.token !== epoch) told = undefined;
+  if (told?.busy || told?.hushed || (speaking && !speaking.brief)) return;
+  if (ignoring || request?.quiet || lesson || hearing || reviewing() || talking() || live.speech?.pausing) return;
+  const words = begun(text.slice(from));
+  const before = told?.from === from ? told.words : "";
+  if (!words.startsWith(before)) return;
+  const next = words.slice(before.length).trim();
+  // Two words and a pause sound worse than a moment of silence.
+  if (next.length < 24 || !speaksEnglish(next, config.language)) return;
+  clearTimeout(meantime);
+  const mine = (told = { token: epoch, from, words, ids: told?.ids ?? new Set() });
+  mine.busy = say(next, true, { part: mine }).finally(() => (mine.busy = undefined));
+}
+// `after` is what was said of this answer already, and `part` that this is some of it.
+async function say(text, brief = false, { after, part } = {}) {
+  if (config.voice === false || after?.hushed) return;
+  let { words, own } = part ? { words: text, own: true } : aloud(text);
   if (!words) return;
-  const own = ownVoice() && speaksEnglish(words, config.language);
-  if (cut && speaksEnglish(words, config.language))
-    words += " The rest is on your screen.";
+  if (after) {
+    if (words.startsWith(after.words)) words = words.slice(after.words.length).trim();
+    const token = epoch;
+    await after.busy;
+    if (!words || after.hushed || token !== epoch) return;
+  }
   const id = ++saidLast;
+  part?.ids.add(id);
   // “On it” is said to the end, and the answer comes after it.
   if (speaking?.brief) await speaking.over;
   else speaking?.stopped.abort();
   if (id !== saidLast) return;
-  over.says(words);
+  if (after || part?.ids.size > 1) over.adds(words);
+  else over.says(words);
   if (!own) return ui("say", { id, words, brief });
   const stopped = new AbortController();
   const mine = (speaking = { id, brief, stopped });
@@ -430,6 +462,8 @@ function carryOn() {
   }, 500 * carried);
 }
 function rememberRequest(text) {
+  if (config.web !== false && provider() === "claude" && aboutWeather(text))
+    for (const url of hosts) session.defaultSession.preconnect({ url, numSockets: 1 });
   carried = 0;
   request = {
     text,
@@ -1166,6 +1200,7 @@ function settings() {
     }),
     wakePhrase: config.wakePhrase !== false,
     packagedVoice: !!whisper,
+    callName: config.callName !== false,
     speaker: voiceNamed(config.speaker),
     speakers: speaker
       ? Object.entries(voices).map(([id, { name, detail }]) => ({
@@ -1741,11 +1776,13 @@ function presenceState() {
   };
   if (waylandOnly) return state;
   if (config.onboarded) state.skips = reviewMode() === "never";
+  if (whisper && config.onboarded && config.voice !== false) state.ignoring = !!ignoring;
   const off = (text, label, id) =>
     Object.assign(state, { kind: "warn", text: tr(text), fix: { id, label } });
   const { mic, input, screen } = permissionState();
   if (reviewing())
     Object.assign(state, { kind: "warn", text: tr("Waiting for you") });
+  else if (ignoring && !busy) Object.assign(state, { kind: "busy", text: tr("Ignoring what you say") });
   else if (busy)
     Object.assign(state, { kind: "busy", text: doingNow || tr("Working") });
   else if (voice) Object.assign(state, { kind: "busy", text: tr("Listening") });
@@ -1770,6 +1807,8 @@ function choose(id) {
   if (id === "mic") return openMicrophone();
   if (id === "show") return open();
   if (id === "skips") return skipQuestions(reviewMode() !== "never");
+  if (id === "ignore") return void ignore();
+  if (id === "heed") return void heed();
   // Settings has boxes to type in, such as for a key. While Marvis listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
@@ -2295,6 +2334,8 @@ async function followedStep(action, { hand, atApp }) {
 }
 function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
+  speaker?.forget();
+  told = undefined;
   browser.cancel();
   // Words can interrupt before we know the whole command.
   guard.reset(numbers.active, { keepWarm });
@@ -2348,6 +2389,7 @@ function stop(message = "", keep = false) {
   } else if (message) problem(message);
 }
 function listeningTip() {
+  if (ignoring) return tr("Marvis · Ignoring what you say");
   return liveModels[provider()] || provider() === "minicpm"
     ? tr("Marvis · Sharing screen and microphone")
     : tr("Marvis · Listening");
@@ -2410,20 +2452,30 @@ function finish(message, kind = "done") {
   // After a short pause they may go on, and that is the next request. Otherwise
   // the answer is said, and then they can follow up on it.
   const token = epoch;
-  setTimeout(
-    () => {
-      if (token !== epoch || busy || hearing || reviewing() || talking()) return;
-      if (!request?.quiet) {
-        if (kind === "reply") say(message);
-        if (kind === "done") say(inPerson(message));
-      }
-      if (!voice || !minding || kind === "missed" || lesson || numbers.active)
-        return;
-      if (["reply", "done", "note"].includes(kind)) followUp(token);
-      else stop("", true);
-    },
-    (voice && live?.speech?.pausing) || 0,
-  );
+  const after = told?.token === token ? told : undefined;
+  told = undefined;
+  // They hear only that they are ignored now. The rest waits for them.
+  const asked = ignoring?.fresh;
+  if (ignoring && !asked && ["reply", "done"].includes(kind) && message) ignoring.kept = message;
+  if (ignoring) ignoring.fresh = false;
+  const words =
+    request?.quiet || (ignoring && !asked) || (asked && theirCall)
+      ? ""
+      : kind === "reply" || (after && kind === "done") ? message : kind === "done" ? inPerson(message) : "";
+  const pause = (voice && live?.speech?.pausing) || 0;
+  if (pause && words && !after && config.voice !== false) {
+    const { words: sound, own } = aloud(words);
+    if (own && sound) speaker.prepare(sound);
+  }
+  setTimeout(() => {
+    if (token !== epoch || busy || hearing || reviewing() || talking()) return;
+    if (words) say(words, false, { after });
+    if (!voice || !minding || kind === "missed" || lesson || numbers.active)
+      return void (ignoring && voice && stop("", true));
+    // In a call, what follows is hardly for Marvis.
+    if (["reply", "done", "note"].includes(kind) && !ignoring && !theirCall) followUp(token);
+    else stop("", true);
+  }, pause);
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -2818,6 +2870,7 @@ function progress(text) {
   if (text === "Listening…") return ui("listening");
   if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
   ui("answering", text);
+  tell(text);
 }
 let executing;
 // A foreground capture can hide Stop for the entire model round trip. Give
@@ -3654,10 +3707,10 @@ function connect() {
     }, 600);
   }
   if (mode === "claude") hands.warm();
-  return (live = new Client(key, {
+  live = new Client(key, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
-    ...(mode === "claude" && { brain, plans, searches: config.web !== false }),
+    ...(mode === "claude" && { brain, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
     // Whether they talked over the last answer.
@@ -3717,6 +3770,13 @@ function connect() {
       if (browserCommand(text)) {
         request = undefined;
         return tr("Type browser commands in the bar.");
+      }
+      letIn = 0;
+      const aside = asksToBeIgnored(text);
+      if (aside) {
+        request = null;
+        acted = true;
+        return ignore(aside, true);
       }
       rememberRequest(text);
       acted = false;
@@ -3885,7 +3945,9 @@ function connect() {
       return frame;
     },
     arm,
-  }));
+  });
+  if (live.speech) live.speech.aside = heardAtWork;
+  return live;
 }
 ipcMain.handle("settings", (event) => {
   if (ours(event)) return settings();
@@ -3938,23 +4000,125 @@ ipcMain.on("hide", (event, reason) => {
   } else stop();
   if (!bar.isDestroyed()) hideBar();
 });
+// “Marvis, ignore me.” From then on it hears only its name with “listen” or
+// “stop” after it. Whatever it was doing goes on.
+let ignoring, greeting;
+function ignore({ lasts } = {}, fresh = false) {
+  clearTimeout(ignoring?.timer);
+  ignoring = { kept: ignoring?.kept, fresh, named: 0, inCall: theirCall };
+  if (lasts) ignoring.timer = setTimeout(() => heed(), lasts);
+  clearTimeout(meantime);
+  live?.speech?.reset();
+  wake.reset();
+  over.rest();
+  if (!fresh && saying) ui("hush");
+  ui("ignoring", true);
+  presence?.setToolTip(listeningTip());
+  watchCall();
+  if (voice && !busy && !fresh) stop("", true);
+  return tr(minds() ? "Okay. Say “Marvis, listen” when you need me." : "Okay. Open me again when you need me.");
+}
+// Listens again, and gives back what there was to say meanwhile.
+function heed() {
+  if (!ignoring) return "";
+  const { kept, timer } = ignoring;
+  clearTimeout(timer);
+  ignoring = undefined;
+  wake.reset();
+  ui("ignoring", false);
+  presence?.setToolTip(voice ? listeningTip() : "Marvis");
+  return kept || "";
+}
+// Words while it works. “Ignore me” isn't a new request, so the work goes on.
+// `soon` is while they're still speaking, and then this only says whether to wait.
+function heardAtWork(text, soon) {
+  if (ignoring) return true;
+  const asks = asksToBeIgnored(text);
+  if (soon) return !!asks || mayAskThat(text);
+  if (!asks) return false;
+  ignore(asks);
+  if (!theirCall)
+    say(tr(minds() ? "Okay, I’ll carry on. Say “Marvis, listen” when you need me." : "Okay, I’ll carry on."), true);
+  return true;
+}
+// What the microphone hears meanwhile. Says whether that was dealt with here.
+function heardAside(text) {
+  if (!ignoring) return false;
+  const now = Date.now();
+  const named = isWake(text);
+  // “Marvis” … “listen” is one call, with a breath in it.
+  if (!named && now - ignoring.named > 4000) return true;
+  ignoring.named = isOnlyWake(text) ? now : 0;
+  const words = named ? afterWake(text) : text;
+  if (spokenStop(words)) {
+    if (busy) stop("", true);
+  } else if (callsBack(words)) callBack();
+  return true;
+}
+function callBack() {
+  const kept = heed();
+  const words = kept ? tr("I’m listening.") + " " + kept : tr("I’m listening.");
+  if (busy) return void say(tr("I’m listening."), true);
+  greeting = { words, at: Date.now() };
+  show({ called: true }).catch(() => (greeting = undefined));
+}
+// Whether another app has the microphone for a call. Nobody in a call wants
+// every word of it to be a request, so then only what starts with its name is.
+let theirCall = false,
+  // They opened the bar or said its name, so what follows is for Marvis.
+  letIn = 0,
+  callEnded = 0,
+  asking = false;
+const byNameOnly = () => {
+  if (letIn && busy && !talking() && Date.now() - letIn > 4000) letIn = 0;
+  return theirCall && !letIn;
+};
+function watchCall() {
+  if (asking || !(voice || ignoring) || process.platform !== "win32" || !hands.available) return;
+  asking = true;
+  hands
+    .ask("mic", {}, { limit: 3000 })
+    .then(({ by }) => {
+      const now = isCall(by);
+      theirCall = now && config.callName !== false;
+      if (!ignoring) return;
+      if (now) {
+        ignoring.inCall = true;
+        callEnded = 0;
+      } else if (ignoring.inCall) {
+        // The call they were in is over, so nobody has to remember to say it.
+        callEnded ||= Date.now();
+        if (Date.now() - callEnded > 20000) heed();
+      }
+    })
+    .catch(() => {})
+    .finally(() => (asking = false));
+}
+setInterval(watchCall, 2500);
 // While the bar waits, the page keeps the microphone and “Marvis” opens it.
 // The words are looked for on this computer only. Nothing is kept.
 let minding = false,
   locked = false;
 const wake = new Wake({
+  skip: heardAside,
   woke: () => {
+    if (voice && byNameOnly()) {
+      letIn = Date.now();
+      for (const part of wake.take(640)) live?.audio(part);
+      return;
+    }
     if (!minding || voice || busy || reviewing() || lesson) return wake.reset();
     show({ called: true }).catch(() => wake.reset());
   },
 });
+const minds = () => config.wakePhrase !== false;
 function mind() {
   const on =
     !!whisper &&
     !waylandOnly &&
     !!config.onboarded &&
     config.voice !== false &&
-    config.wakePhrase !== false &&
+    minds() &&
     !locked &&
     !setup?.active &&
     !windowOnly.active &&
@@ -4121,9 +4285,10 @@ const over = new Over({
   read: hear,
   soft: (on) => ui("soft", on),
   over: (parts, text) => {
-    // Without an open microphone only its name calls it, or “stop”.
-    const called = !voice && isWake(text);
-    if (!voice && !called && !spokenStop(text)) return false;
+    // Without an open microphone only its name calls it, or “stop”. So it is
+    // in a call, where the others may be talking to them.
+    const named = (!voice || theirCall) && isWake(text);
+    if ((!voice || theirCall) && !named && !spokenStop(text)) return false;
     ringing = undefined;
     clearTimeout(quietAgain);
     clearTimeout(meantime);
@@ -4131,19 +4296,24 @@ const over = new Over({
     cutOff = true;
     speaking?.stopped.abort();
     ui("hush");
-    if (called) wake.call(parts, text);
-    else if (voice) for (const part of parts) live?.audio(part);
+    if (told) told.hushed = true;
+    if (voice) {
+      letIn = Date.now();
+      for (const part of parts) live?.audio(part);
+    } else if (named) wake.call(parts, text);
   },
   // An “okay” or a single word in between is no request. After the last word it can be one, and
   // “yes” often comes before a question is quite over.
   nod: (parts) => {
-    if (!voice) return;
+    if (!voice || theirCall) return;
     if (saying) nodded = { parts, at: Date.now() };
     else for (const part of parts) live?.audio(part);
   },
 });
-ipcMain.on("saying", (event, on, id) => {
+ipcMain.on("saying", (event, on, id, early) => {
   if (!fromBar(event)) return;
+  // Somebody closed the answer. The rest of it isn't wanted either.
+  if (!on && early && told?.ids.has(id)) told.hushed = true;
   if (!on && speaking?.id === id) speaking.stopped.abort();
   clearTimeout(quietAgain);
   if (on) {
@@ -4163,6 +4333,7 @@ ipcMain.on("saying", (event, on, id) => {
 });
 ipcMain.on("wake", (event, bytes, played) => {
   if (!fromBar(event) || !minding) return;
+  if (ignoring) return void (saying || wake.audio(bytes));
   if (saying || over.active) {
     if (!voice && !reviewing() && !lesson) over.audio(bytes, played);
     return;
@@ -4173,13 +4344,17 @@ ipcMain.on("wake", (event, bytes, played) => {
 ipcMain.on("audio", (_, bytes, played) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
+  // Its own “Say Marvis, listen” isn't somebody who says it.
+  if (ignoring) return void (saying || wake.audio(bytes));
   if (saying || over.active) {
     if (reviewing()) over.rest();
     else if (whisper) over.audio(bytes, played);
     return;
   }
-  // While a question is open, nothing said reaches the AI.
-  if (reviewing()) answer?.audio(bytes);
+  // While a question is open, nothing said reaches the AI. A “yes” to somebody
+  // else in a call is no answer to it.
+  if (reviewing()) return void (theirCall || answer?.audio(bytes));
+  if (byNameOnly()) wake.audio(bytes);
   else {
     // What was said while the bar opened comes first.
     for (const missed of wake.take(bytes.byteLength)) live?.audio(missed);
@@ -4213,6 +4388,8 @@ ipcMain.handle("voice", async (event, automatic = false, trialId) => {
 });
 async function startListening(requested, automatic) {
   ringing = undefined;
+  // Whoever opens it wants to be heard.
+  heed();
   if (windowOnly.active) {
     if (!automatic)
       end("note", tr("Type your request while One window only is on."));
@@ -4299,6 +4476,12 @@ async function startListening(requested, automatic) {
   warmVoice();
   presence?.setToolTip(listeningTip());
   watchEscape();
+  letIn = Date.now();
+  watchCall();
+  const hello = greeting;
+  greeting = undefined;
+  if (hello && Date.now() - hello.at < 5000)
+    setTimeout(() => requested === epoch && !busy && !talking() && say(hello.words), 150);
   return { capture: !compositor, rate: client.rate || 24000 };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
@@ -4653,6 +4836,12 @@ ipcMain.on("command", (event, input, editor) => {
       return end("note", tr(unsupported));
     }
     return runBrowser(command);
+  }
+  // Typed while it works, this leaves the work alone.
+  const aside = whisper && asksToBeIgnored(input);
+  if (aside) {
+    const words = ignore(aside);
+    return void (busy || end("done", words));
   }
   rememberRequest(input);
   return run(input, request.number);

@@ -151,7 +151,7 @@ static class Hands
             case "blank": return Map("blank", Blank(Live(W(r))), "cores", Cores(Pid(W(r))));
             case "busy": return Map("busy", Busy(Live(W(r)), N(r, "ms", 250)));
             case "work": return Map("seconds", Worked(Pid(W(r))));
-            case "mic": return Map("used", MicrophoneUsed());
+            case "mic": { var by = MicrophoneUsers(); return Map("used", by.Count > 0, "by", by); }
             case "running": return Running(Convert.ToInt64(r["since"]));
             case "after": return After(Live(W(r)), N(r, "ms", 1400));
             case "window": return Arrange(Live(W(r)), S(r, "how"));
@@ -344,20 +344,21 @@ static class Hands
     }
     // Whether another app uses the microphone, as in a call. Windows keeps that
     // for its own sign in the taskbar.
-    static bool MicrophoneUsed()
+    static List<object> MicrophoneUsers()
     {
+        var by = new List<object>();
         const string path = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
         using (var apps = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path))
         {
-            if (apps == null) return false;
+            if (apps == null) return by;
             foreach (var name in apps.GetSubKeyNames())
             {
                 if (name == "NonPackaged") continue;
-                using (var app = apps.OpenSubKey(name)) if (InUse(app)) return true;
+                using (var app = apps.OpenSubKey(name)) if (InUse(app)) by.Add(name);
             }
             using (var others = apps.OpenSubKey("NonPackaged"))
             {
-                if (others == null) return false;
+                if (others == null) return by;
                 var mine = "";
                 try { using (var one = Process.GetProcessById((int)self)) mine = one.ProcessName; } catch (Exception) { }
                 foreach (var name in others.GetSubKeyNames())
@@ -370,11 +371,11 @@ static class Hands
                         // An app that crashed never says that it stopped.
                         var open = Process.GetProcessesByName(exe);
                         foreach (var one in open) one.Dispose();
-                        if (open.Length > 0) return true;
+                        if (open.Length > 0) by.Add(exe);
                     }
             }
         }
-        return false;
+        return by;
     }
     static bool InUse(Microsoft.Win32.RegistryKey app)
     {

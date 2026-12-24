@@ -497,6 +497,15 @@ const pages = {
           prefs.wakePhrase,
           attempt((on) => set("wakePhrase", on)),
         ),
+      prefs.voice &&
+        prefs.packagedVoice &&
+        prefs.platform === "win32" &&
+        toggles(
+          "In a call, only react to my name",
+          "In Discord, Teams and others. Or say “Marvis, ignore me” at any time.",
+          prefs.callName,
+          attempt((on) => set("callName", on)),
+        ),
       hearing(),
     ];
   },

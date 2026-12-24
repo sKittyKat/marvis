@@ -90,9 +90,56 @@ class Speaker extends PackagedServer {
     }
     return url;
   }
+  // Makes the sound of these words already, while it's still too early to say
+  // them. If something else is said instead, nobody ever hears it.
+  prepare(words) {
+    if (this.early?.words === words) return;
+    this.forget();
+    const stopped = new AbortController();
+    const early = (this.early = { words, stopped, sounds: [], at: Date.now() });
+    const on = () => early.next?.();
+    (async () => {
+      try {
+        for await (const sound of this.fresh(words, stopped.signal)) {
+          early.sounds.push(sound);
+          on();
+        }
+      } catch (error) {
+        early.error = error;
+      }
+      early.done = true;
+      on();
+    })();
+  }
+  forget() {
+    this.early?.stopped.abort();
+    this.early = null;
+  }
   // The sound of the words, piece by piece: 16 bits, one channel, 24000 a second.
-  // One stumble at the start shouldn't change the voice, so it tries again.
   async *say(words, stopped) {
+    const { early } = this;
+    if (early?.words !== words || early.error) {
+      this.forget();
+      return yield* this.fresh(words, stopped);
+    }
+    this.early = null;
+    const stop = () => early.stopped.abort();
+    stopped.addEventListener("abort", stop, { once: true });
+    if (stopped.aborted) stop();
+    try {
+      for (let i = 0; ; ) {
+        if (i < early.sounds.length) yield early.sounds[i++];
+        else if (early.error) throw early.error;
+        else if (early.done) return;
+        else await new Promise((resolve) => (early.next = resolve));
+      }
+    } finally {
+      stopped.removeEventListener("abort", stop);
+      stop();
+    }
+  }
+  // One stumble at the start shouldn't change the voice, so it tries again.
+  async *fresh(words, stopped) {
     for (let again = false; ; again = true) {
       let some = false;
       try {

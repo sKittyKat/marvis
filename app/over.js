@@ -152,6 +152,10 @@ class Over {
   says(words) {
     this.said = [...this.said.slice(-1), words];
   }
+  // The next sentences of the same answer.
+  adds(words) {
+    this.said = [...this.said.slice(0, -1), (this.said.at(-1) ?? "") + " " + words];
+  }
   reset() {
     // The last blocks of its own voice, which was silent before, and of the
     // microphone.

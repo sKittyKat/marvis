@@ -40,7 +40,12 @@ function rest(text, word) {
 }
 const isWake = (text) => rest(text, word) !== null;
 // The word and nothing after it. With the bar open that asks for nothing.
-const isOnlyWake = (text) => rest(text, nearly) === "";
+// For a bit of noise after it, the speech model can write it many times over.
+function isOnlyWake(text) {
+  let more = rest(text, nearly);
+  while (more) more = rest(more, nearly);
+  return more === "";
+}
 // A request without the name in front of it.
 const afterWake = (text) => rest(text, nearly) || text;
 
@@ -50,7 +55,7 @@ const afterWake = (text) => rest(text, nearly) || text;
 // its own, because the model repeats it for plain noise. Somebody who really
 // says Jarvis or Mavis still gets that written down.
 const close = (text) =>
-  /^(?:[mln][aeou]r{0,2}[vfbw]|[bcdghjp]arv|mar[dt][hi]|h?[ao]r ?v[ieu]s)/.test(
+  /^(?:[mln][aeou]r{0,2}[vfbw]|[bcdghjp]arv|mar[dt](?:[hi]|us)|h?[ao]r ?v[ieu]s)/.test(
     String(text)
       .toLowerCase()
       .replace(/^[^\p{L}\p{N}]+/u, "")
@@ -85,8 +90,9 @@ async function transcribe(audio, signal, context, hint) {
 }
 
 class Wake {
-  constructor({ woke, read = hear, now = Date.now }) {
-    Object.assign(this, { woke, read, now });
+  // `skip` can take the words for something else, and then this isn't a call.
+  constructor({ woke, skip, read = hear, now = Date.now }) {
+    Object.assign(this, { woke, skip, read, now });
     this.tired = 0;
     this.reset();
   }
@@ -158,7 +164,7 @@ class Wake {
       .then((text) => {
         if (this.asking !== asking) return;
         this.asking = null;
-        if (!isWake(text)) return;
+        if (this.skip?.(text) || !isWake(text)) return;
         this.rest();
         // “Marvis, what’s this?” in one breath. The whole of it is the request.
         this.saved = [...(isOnlyWake(text) ? [] : clip), ...asking.later];

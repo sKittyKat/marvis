@@ -9,6 +9,7 @@ const options = {
   voice: flag,
   autoListen: flag,
   wakePhrase: flag,
+  callName: flag,
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
   memory: flag,

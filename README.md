@@ -6,13 +6,15 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 
 - **Opens when it hears its name.** “Marvis” on its own opens the bar, and “Marvis, open Spotify” does it in one breath. Only your computer listens for the word. Nothing is saved or sent.
 - **Answers out loud in a natural voice.** Pick one of six in Settings, under Voice, “How Marvis sounds”. The voices are made on your computer, so nothing it says is sent anywhere. They speak English. For other languages it uses a voice of Windows. Turning Voice off turns this off too.
-- **Has a character.** Calm, warm and a little dry. It says “On it” when something takes longer. Add your own wishes in Settings, under Instructions.
+- **Has a character.** Calm, warm and a little dry. It says “On it” when something takes longer, and starts to answer while the rest is still being written. Add your own wishes in Settings, under Instructions.
 - **Listens on after an answer.** Follow up within about nine seconds without saying its name. Then it waits for “Marvis” again.
+- **Ignores you when you ask.** Say “Marvis, ignore me” before you talk to somebody else, also in the middle of its work. It finishes what it's doing without reacting to a word, until you say “Marvis, listen” or “Marvis, I'm back”. Then it tells you what it finished. “Ignore me for ten minutes” works too, and so does the menu beside the clock. “Marvis, stop” still stops it.
+- **Knows when you're in a call.** While Discord, Teams, Zoom, WhatsApp, a browser or another call app uses the microphone, only what starts with “Marvis” counts, so your call doesn't disturb its work. You can turn that off in Settings, under Voice.
 - **Lets you talk over it.** Start to speak while it answers and it goes quiet, listens, and hears you from your first word. “Mm-hmm” or “okay” doesn't stop it. When it isn't listening for a follow-up, only “Marvis” or “stop” does. It tells your voice from its own on your computer.
 - **Remembers.** Tell it “remember that my sister is Maya”, or “when I say the usual, I mean open Spotify”. It also picks up lasting things you mention, and keeps a diary of what you asked and what came of it, so “do that again” or “the file from yesterday” makes sense. See [What it remembers](#what-it-remembers).
 - **Reminds you and speaks up by itself.** “Remind me at 3 to call Maya”, “set a timer for ten minutes”, “wake me up at 7”, “tell me when the render is done”. When the time comes it opens with a soft sound and says it. See [What it does by itself](#what-it-does-by-itself).
 - **Learns routines by voice.** “When I say start work, open Figma, Chrome and Spotify.” From then on “Marvis, start work” does it all. Or by the clock: “every weekday at 9, open my mail”.
-- **Looks things up.** Weather, news, prices or how something works, through Claude's own web search, without opening your browser. Its sources are on screen as links.
+- **Looks things up.** The weather in about four seconds. News, prices or how something works through Claude's own web search, without opening your browser, with its sources on screen as links.
 - **Lets you think.** A request is over after a second of quiet, or a second and a half when the sentence sounds unfinished. Simple requests need 0.6 seconds. Say “stop” to take one back.
 - **Works in the apps themselves.** It reads each window's real text, buttons and fields and presses them directly, also behind other windows, so your mouse stays yours. Illustrator, Photoshop, InDesign and After Effects go through their own scripting; Office, files and Windows through PowerShell. An app that shows nothing gets a picture and an ordinary click.
 - **Sorts out pop-ups and new windows by itself.** It notices them, works out if they belong to the request and carries on. It waits while an app still loads. Pop-ups about unsaved work, deleting, sign-in, payment or a licence are left for you.
@@ -28,7 +30,7 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **What it can't do.** Marvis has to be running and the computer awake. For timers and alarms it keeps the computer from falling asleep, for up to 12 hours before. Closing the lid still wins. On a locked computer timers and alarms ring, and everything else waits until you unlock it. Something you wanted done once at a time that has passed isn't done late. It tells you instead.
 - **Your say.** Only you can set these up. A web page or a document can't. Say “what reminders do I have?” or “delete the start work routine”, or open Settings, then Reminders and routines. They are kept in `%APPDATA%\Marvis\brain\plans.json`.
 
-Looking things up can be turned off in Settings, under More. When it searches, the search words go to a web search through Claude. It's told to never search for anything private from your screen, files or memory unless you ask for that.
+Looking things up can be turned off in Settings, under More. When it searches, the search words go to a web search through Claude. For the weather, the name of the place goes to [Open-Meteo](https://open-meteo.com). It's told to never search for anything private from your screen, files or memory unless you ask for that.
 
 ## What it remembers
 
@@ -71,6 +73,8 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/wake.js` | hears “Marvis” |
 | `app/speech.js` | when a request is over |
 | `app/over.js` | hearing you while it speaks |
+| `app/ignore.js` | when what you say isn't for Marvis |
+| `app/weather.js` | the weather |
 | `app/brain.js` | what it remembers |
 | `app/plans.js`, `app/when.js` | reminders, timers, routines and watching |
 | `app/voice.js`, `helper/voice.json` | Marvis's own voice |
@@ -86,5 +90,7 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 ## Licence
 
 MIT, see [LICENSE](LICENSE). It names the people whose code Marvis is made from. Marvis isn't made or endorsed by them, or by Anthropic.
+
+Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0, free for use that isn't commercial.
 
 The voices come from [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (program MIT, model CC BY 4.0). They aren't in this repository. [helper/voice.txt](helper/voice.txt) names whose recordings they are based on, with their licences.

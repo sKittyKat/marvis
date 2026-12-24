@@ -143,7 +143,12 @@ function refresh() {
       : tr("Learning · {count}/8", { count: lesson.count })
     : hasReply
       ? tr("Ask a follow-up…")
-      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Marvis…"));
+      : hint ||
+        (ignored
+          ? tr("Ignoring what you say")
+          : prefs?.oneWindow
+            ? tr("One window only")
+            : tr("Ask Marvis…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
@@ -343,6 +348,8 @@ function fail(e) {
 // What Marvis says: in its own voice, which arrives as sound, or in one of the
 // voices of this computer.
 let saying, ear, earTimer, meter;
+// They talk to somebody else, and Marvis takes no notice of it.
+let ignored = false;
 // What Marvis plays right now, so that its voice in the microphone isn't taken
 // for somebody else's. A voice of Windows doesn't tell.
 const heardNow = new Float32Array(1024);
@@ -359,7 +366,7 @@ function soften(on) {
 }
 function hush() {
   if (!saying) return;
-  const { id, timer, sources, volume } = saying;
+  const { id, timer, sources, volume, done } = saying;
   saying = undefined;
   clearTimeout(timer);
   window.speechSynthesis?.cancel();
@@ -370,7 +377,7 @@ function hush() {
   }
   clearTimeout(earTimer);
   earTimer = setTimeout(() => ear?.suspend(), 5000);
-  marvis.send("saying", false, id);
+  marvis.send("saying", false, id, !done || sources.size > 0);
   refresh();
 }
 function speak({ id, words, own, brief }) {
@@ -690,6 +697,7 @@ $("command").onsubmit = async (e) => {
   e.preventDefault();
   if (input.value.trim()) {
     clearTimeout(startErrorTimer);
+    hush();
     closeSheet();
     // Keep a rejected edit in place. Only the main process can end review.
     if (lesson?.editor) marvis.send("command", input.value, lesson.editor);
@@ -766,6 +774,7 @@ function typeInstead(e) {
 }
 closeReply.onclick = () => {
   if (closeReply.hidden || $("sheet").dataset.kind !== "reply") return;
+  hush();
   closeSheet();
   refresh();
   marvis.send("hide");
@@ -1223,6 +1232,10 @@ marvis.on("ui", async (name, data) => {
       break;
     case "chime":
       chime(data);
+      break;
+    case "ignoring":
+      ignored = data;
+      refresh();
       break;
     case "soft":
       soften(data);

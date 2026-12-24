@@ -128,14 +128,14 @@ class Speech {
     this.submit = submit;
     this.late = [];
     // When there was last a sound, and how long the pause before this clip was.
-    this.soundAt = -Infinity;
+    this.soundAt = this.endedAt = -Infinity;
     this.gap = Infinity;
     this.reset();
   }
-  // How many milliseconds somebody may still be thinking, after a request that
-  // ended with a shorter pause.
+  // How many milliseconds to wait with an answer after a request that ended with
+  // a shorter pause. Whoever goes on after that is heard over the answer.
   get pausing() {
-    return Math.max(0, thinkingBlocks * 20 - (performance.now() - this.soundAt));
+    return Math.max(0, spokenBlocks * 20 - (performance.now() - this.endedAt));
   }
   // `complete` says whether these words are a whole built-in command. It must
   // not act on them.
@@ -165,7 +165,7 @@ class Speech {
     const audio = wave(Buffer.concat(this.parts), this.rate);
     const text = await this.recognize(audio, signal);
     this.took = performance.now() - started;
-    return text?.trim();
+    return once(text?.trim());
   }
   // Whether there's time to transcribe words while they're still being said.
   get quick() {
@@ -254,6 +254,10 @@ class Speech {
   }
   heard(text) {
     if (!this.held) return;
+    // “Ignore me” is no reason to stop the work under way. While it can still
+    // become that, no new step starts, but nothing is given up either. Once they
+    // have finished, arrive() settles it.
+    if (text && this.aside?.(text, true)) return;
     this.wordless = !text;
     if (!text) return;
     this.held = false;
@@ -272,7 +276,9 @@ class Speech {
   // knows what was said. It could have been “stop”.
   arrive(clip) {
     this.late = this.late.filter((late) => late !== clip);
-    if (!clip.pending.text && !clip.pending.error) return;
+    const { text, error } = clip.pending;
+    if (!text && !error) return;
+    if (text && this.aside?.(text)) return;
     this.interject();
     this.submit(clip.audio, clip.pending);
   }
@@ -305,6 +311,7 @@ class Speech {
   end() {
     if (this.pending?.stale) this.discardTranscript();
     const { held, wordless } = this;
+    this.endedAt = this.soundAt;
     if (held && !this.pending) this.hear(true);
     // The submitted turn now owns cancellation of the local request.
     const { pending } = this;
@@ -427,7 +434,15 @@ class Speech {
     }
   }
 }
+// On a sound that breaks off, the speech model can write the same words over and
+// over until it runs out of room. They were said once.
+function once(text) {
+  const [all, words] = /^(.{3,60}?)\1{3,}/su.exec(text || "") || [];
+  if (!all || !words.startsWith(text.slice(all.length))) return text;
+  return words.replace(/[\s,;]+$/u, "").trim();
+}
 module.exports = {
+  once,
   finished,
   writes,
   power,

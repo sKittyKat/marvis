@@ -90,4 +90,17 @@ function forEar(text) {
   return { words, cut: true };
 }
 
-module.exports = { character, inPerson, meanwhile, still, forEar };
+// The whole sentences at the start of an answer that is still being written.
+// “Dr.” and “p.m.” end none. Once the sources begin, all of the answer is there.
+const enoughEarly = 500;
+function begun(text) {
+  const [open] = String(text ?? "").split("```");
+  const { words, cut } = forEar(open);
+  if (cut) return "";
+  const all = open === text && /\n\s*(?:\*\*)?sources?:/i.test(text);
+  const ends = [...words.matchAll(/[\p{L}\p{N}]{3}["”’)]*[.!?]+["”’)]*(?=\s+\S)/gu)].map((m) => m.index + m[0].length);
+  const end = all ? words.length : (ends.at(-1) ?? 0);
+  return end <= enoughEarly ? words.slice(0, end) : words.slice(0, ends.findLast((at) => at <= enoughEarly) ?? 0);
+}
+
+module.exports = { character, inPerson, meanwhile, still, forEar, begun };

@@ -20,6 +20,7 @@ function entries({
   tr,
   busy,
   listening,
+  ignoring,
   fix,
   keys,
   updates,
@@ -40,6 +41,13 @@ function entries({
       listening
         ? { id: "stop", label: tr("Stop listening") }
         : { id: "listen", label: tr("Start listening") },
+    );
+  // It can go on with its work and still leave alone what they say.
+  if (ignoring !== undefined)
+    list.push(
+      ignoring
+        ? { id: "heed", label: tr("Listen to me again") }
+        : { id: "ignore", label: tr("Ignore what I say") },
     );
   list.push({ line: true });
   if (skips !== undefined)
