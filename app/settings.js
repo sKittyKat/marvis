@@ -99,6 +99,23 @@ function aiLine() {
   const name = modelName(prefs.model);
   return tr(serviceName(prefs.provider)) + (name ? ", " + name : "");
 }
+const chatDetails = {
+  bonsai: "The sharper of the two, though not as sharp as Claude. Needs an NVIDIA card with 10 GB.",
+  gemma: "Lighter and quicker, and simpler. Needs 6 GB.",
+};
+const chatState = ({ state, model, models }) =>
+  tr(
+    {
+      ready: "{name} is ready",
+      loading: "{name} is loading. Claude answers until then.",
+      busy: "Resting while you play or work. Claude answers.",
+      full: "The graphics card has no room for it now. Claude answers.",
+      failed: "It couldn’t start. Claude answers.",
+      missing: "Get a model first. Claude answers until then.",
+    }[state] || "Resting. It loads when you talk to Marvis.",
+    { name: models.find((one) => one.id === model)?.name || "" },
+  );
+const chatLine = () => (prefs.chat.on ? chatState(prefs.chat) : tr("Claude answers"));
 function aiStatus() {
   const id = prefs.provider;
   if (id === "chatgpt" || id === "claude") return tr("Signed in");
@@ -317,6 +334,7 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
+      prefs.chat && prefs.provider === "claude" && section("chat", tr("Small talk"), chatLine()),
       list.length > 0 && h(".lab", null, tr("Model")),
       list.length > 0 &&
         choices(
@@ -370,6 +388,48 @@ const pages = {
             return connect(next.connection, next.id);
           }),
         ),
+    ];
+  },
+  chat() {
+    const { chat } = prefs;
+    const some = chat.models.some((one) => one.here);
+    const getting = chat.models.find((one) => one.getting !== undefined);
+    const ask = (...how) => attempt(() => marvis.invoke("chat", ...how).then(applyPrefs));
+    const picks = chat.models.filter((one) => one.here);
+    return [
+      toggles(
+        tr("Chat without Claude"),
+        tr("When you only talk, a model on this computer answers and uses no Claude tokens. Everything else still goes to Claude."),
+        chat.on,
+        attempt((on) => set("chatHere", on)),
+      ),
+      chat.on && row(tr("Now"), chatState(chat), "", chat.state === "ready" ? "ok" : ""),
+      picks.length > 0 && h(".lab", null, tr("Model")),
+      picks.length > 0 &&
+        choices(
+          tr("Model"),
+          [
+            picks.length > 1 && { value: "auto", title: tr("The best that fits"), detail: tr("The larger one, or the lighter one when the graphics card is busy") },
+            ...picks.map((one) => ({ value: one.id, title: one.name, detail: tr(chatDetails[one.id]) })),
+          ].filter(Boolean),
+          picks.length > 1 || chat.choice !== "auto" ? chat.choice : picks[0].id,
+          attempt((value) => set("chatModel", value)),
+        ),
+      chat.models.some((one) => !one.here) && h(".lab", null, tr(some ? "More models" : "Get a model")),
+      ...chat.models
+        .filter((one) => !one.here)
+        .map((one) =>
+          row(
+            one.name,
+            one.getting !== undefined ? tr("Downloading, {part}%", { part: Math.floor(one.getting * 100) }) : tr(chatDetails[one.id]),
+            one.getting !== undefined
+              ? btn("sec.sm", tr("Stop"), ask("cancel"))
+              : btn("sec.sm", tr("Get, {size} GB", { size: (one.size / 1e9 + (chat.program ? 0 : 0.6)).toFixed(1) }), ask("get", one.id), { disabled: !!getting }),
+          ),
+        ),
+      chat.problem && tip(tr(chat.problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Try again, and it goes on where it stopped."), "warn"),
+      opens(tr("Kept in"), chat.folder, ask("folder")),
+      tip(tr("It leaves the graphics card alone while you play or work in a heavy app, and Claude answers then.")),
     ];
   },
   models() {
@@ -1057,6 +1117,7 @@ const pages = {
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
+  chat: ["Small talk", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   speaker: ["How Marvis sounds", "voice"],

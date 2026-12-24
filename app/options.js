@@ -1,6 +1,7 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
 const { voiceNamed } = require("./voice");
+const { chatModels } = require("./chat-model");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -11,6 +12,8 @@ const options = {
   wakePhrase: flag,
   callName: flag,
   gameRisk: flag,
+  chatHere: flag,
+  chatModel: (value) => value === "auto" || chatModels.some(({ id }) => id === value),
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
   memory: flag,

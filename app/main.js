@@ -5,6 +5,7 @@ const {
   ipcMain,
   screen,
   desktopCapturer,
+  dialog,
   session,
   systemPreferences,
   safeStorage,
@@ -89,6 +90,9 @@ const { Curtain, steady } = require("./motion");
 const { installedApps } = require("./apps");
 const { Hands } = require("./hands");
 const { Games } = require("./games");
+const { ChatModel } = require("./chat-model");
+const { conversation } = require("./chat");
+const { Own } = require("./own");
 const { Direct } = require("./direct");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -1113,6 +1117,14 @@ function change(name, value) {
     refreshSettings();
     return settings();
   }
+  if (save(name, value)) stop();
+  // Choosing a voice is hearing it.
+  if (name === "speaker") say("Hi, I’m Marvis. This is how I’d sound all day, so choose wisely.");
+  refreshSettings();
+  return settings();
+}
+// Says whether the next request needs a new session for it.
+function save(name, value) {
   const next = setOption(config, name, value);
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
@@ -1120,29 +1132,39 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
-  // Choosing a voice is hearing it.
-  if (name === "speaker") {
-    speaker?.use(value);
-    say("Hi, I’m Marvis. This is how I’d sound all day, so choose wisely.");
-  }
-  // These shape a session, so the next request starts a new one.
-  if (
-    [
-      "language",
-      "preferences",
-      "speed",
-      "localVoice",
-      "voice",
-      "shareControls",
-      "oneWindow",
-      "memory",
-      "web",
-    ].includes(name)
-  )
-    stop();
-  refreshSettings();
-  return settings();
+  if (name === "chatHere" || name === "chatModel") chatModel?.apply();
+  if (name === "speaker") speaker?.use(value);
+  return [
+    "language",
+    "preferences",
+    "speed",
+    "localVoice",
+    "voice",
+    "shareControls",
+    "oneWindow",
+    "memory",
+    "web",
+  ].includes(name);
 }
+// They asked Marvis itself to change something. What it says about that comes
+// first, and a setting that needs a new session gets one afterwards.
+let renewing;
+function renew() {
+  clearTimeout(renewing);
+  renewing = setTimeout(() => (busy || hearing || saying || reviewing() ? renew() : stop()), 600);
+}
+const own = new Own({
+  read: () => settings(),
+  write: (name, value) => {
+    if (name === "startAtLogin") login.set(value);
+    else if (name === "model") {
+      write({ ...config, models: { ...config.models, claude: value } });
+      renew();
+    } else if (save(name, value)) renew();
+    refreshSettings();
+  },
+  log: (next) => (next ? write({ ...config, ownChanges: next }) : config.ownChanges || []),
+});
 function settings() {
   if (waylandOnly)
     return {
@@ -1206,6 +1228,7 @@ function settings() {
     packagedVoice: !!whisper,
     callName: config.callName !== false,
     gameRisk: config.gameRisk === true,
+    chat: chatModel?.report(),
     speaker: voiceNamed(config.speaker),
     speakers: speaker
       ? Object.entries(voices).map(([id, { name, detail }]) => ({
@@ -1382,6 +1405,20 @@ handle("connector", async () => {
       );
     });
   }
+});
+// A model on this computer for plain conversation.
+handle("chat", async (action, value) => {
+  if (!chatModel) throw Error("That isn’t available here.");
+  if (action === "get") chatModel.get(value);
+  if (action === "cancel") chatModel.cancel();
+  if (action === "folder") {
+    const { filePaths } = await dialog.showOpenDialog({ title: tr("Where to keep the models"), defaultPath: chatModel.folder, properties: ["openDirectory", "createDirectory"] });
+    if (filePaths?.[0]) {
+      write({ ...config, chatFolder: filePaths[0] });
+      chatModel.apply();
+    }
+  }
+  return settings();
 });
 handle("onDevice", async (action) => {
   if (action === "download") onDevice.download();
@@ -3740,6 +3777,8 @@ function connect() {
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
     ...(mode === "claude" && { brain, habits, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
+    ...(mode === "claude" && chatModel && { chat: chatModel }),
+    ...(mode === "claude" && { own }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
     // Whether they talked over the last answer.
@@ -4100,6 +4139,20 @@ function callBack() {
 // Game mode: words go to the game in front as key presses, and Claude can play
 // it too. In a call they need “Marvis” in front, as everything does there.
 let games;
+// Conversation that needs nothing but talking can stay on this computer.
+let chatModel;
+// Games and these apps need the graphics card for themselves.
+const heavy = /^(?:afterfx|adobe premiere|adobe media encoder|photoshop|illustrator|resolve|blender|cinema 4d|maya|3dsmax|houdini|unity|unrealeditor|robloxstudio|obs64|comfyui)/i;
+function startChat() {
+  if (!windows) return;
+  chatModel = new ChatModel({
+    settings: () => ({ on: config.chatHere === true && provider() === "claude", model: config.chatModel || "auto", folder: config.chatFolder || path.join(app.getPath("userData"), "chat") }),
+    keep: path.join(process.resourcesPath, "hands", "marvis-keep.exe"),
+    first: () => conversation("Hi.", { known: brain?.on() ? brain.known("", 2400).map(({ text }) => "- " + text).join("\n") : "", preferences: [languageInstructions(config.language), config.preferences].filter(Boolean).join("\n"), language: languageCode(config.language) }),
+    busy: () => !!games?.game || heavy.test(games?.front?.exe || direct.front?.exe || ""),
+    changed: () => barReady && refreshSettings(),
+  });
+}
 function startGames() {
   if (!windows) return;
   games = new Games({
@@ -4585,6 +4638,7 @@ function warmUp() {
   if (provider() === "claude") {
     hands.warm();
     installedApps.refresh();
+    chatModel?.wake();
     if (!windowOnly.active) direct.ready();
   }
   if (
@@ -5187,6 +5241,7 @@ function cleanup() {
   clearTimeout(clearMarks);
   updates.close();
   games?.close();
+  chatModel?.close();
   driver.close?.();
   closeLabelWorker();
   live?.close();
@@ -5223,6 +5278,7 @@ else
       },
     });
     startGames();
+    startChat();
     plans.changed = () => barReady && refreshSettings();
     plans.waiting.forEach(arrived);
     if (!waylandOnly) setInterval(keepPlans, 1000).unref?.();

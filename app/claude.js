@@ -24,8 +24,10 @@ const { View } = require("./zoom");
 const { tool: appsTool, instructions: beside } = require("./direct");
 const { handsBack } = require("./arrivals");
 const { memoryTool } = require("./brain");
+const { takes, conversation, answer } = require("./chat");
 const { Skills } = require("./skills");
 const { plansTool } = require("./plans");
+const { ownTool } = require("./own");
 const { gameTool } = require("./games");
 const { weather, weatherTool } = require("./weather");
 
@@ -66,8 +68,9 @@ const withFinish = (tool) => ({
 const recent = [];
 // Their own words since Marvis started. What it remembers has to come from them.
 const heard = [];
-function remember(asked, said, alone) {
-  recent.push({ asked, said, alone, at: Date.now() });
+let talks = 0;
+function remember(asked, said, alone, how) {
+  recent.push({ asked, said, alone, at: Date.now(), ...how });
   if (recent.length > 5) recent.shift();
 }
 // Only those Marvis did by itself, once the others are in the conversation.
@@ -565,8 +568,8 @@ class ClaudePlan extends Subscription {
           // What worked is known by heart the next time.
           if (this.asked && !quick && !(this.brain?.forgot >= this.askedAt)) this.habits?.keep({ asked: this.plain(this.asked), said: message, log: this.apps?.log, seconds: (Date.now() - this.askedAt) / 1000 });
           if (this.apps) this.apps.log = undefined;
-          if (this.asked && !(this.brain?.forgot >= this.askedAt)) remember(this.asked, message, quick);
-          this.asked = this.quick = undefined;
+          if (this.asked && !(this.brain?.forgot >= this.askedAt)) remember(this.asked, message, quick || this.here, { here: !!this.here, worked: !!this.worked_ });
+          this.asked = this.quick = this.here = this.worked_ = undefined;
           this.games?.ended(message);
           callbacks.done(message, quick);
         },
@@ -587,6 +590,12 @@ class ClaudePlan extends Subscription {
     this.games = callbacks.games;
     this.habits = callbacks.habits;
     this.skills = new Skills();
+    // Plain conversation, with a model on this computer.
+    this.chat = callbacks.chat;
+    this.timed = callbacks.timed;
+    // Marvis's own settings, changed on request.
+    this.own = callbacks.own;
+    this.chat?.wake();
     this.fetch = callbacks.fetch;
     // What this conversation knows of it already.
     const told = new Set();
@@ -680,6 +689,14 @@ class ClaudePlan extends Subscription {
   async instant(text, g) {
     if (!this.direct) return false;
     const alive = () => !this.closed && g === this.generation;
+    const own = this.timed?.() ? undefined : this.own?.instant(text);
+    if (own) {
+      this.drop();
+      this.asks(text);
+      this.quick = true;
+      this.done(own);
+      return true;
+    }
     if (this.games?.knows(this.plain(text))) {
       this.drop();
       this.status("Playing from memory…");
@@ -740,11 +757,72 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    if (this.plays(text) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
+    if (this.plays(text) || this.own?.knows(text) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
+  // Whether a model on this computer answers this. Anything else is for Claude.
+  chats(text) {
+    if (!this.direct || !this.chat?.on || this.timed?.()) return false;
+    const yes = takes(this.plain(text), { recent });
+    // Not ready is no reason to wait. Claude answers, and the next one may stay here.
+    if (yes && !this.chat.ready) this.chat.wake();
+    return yes && this.chat.ready;
+  }
+  // The answer from this computer, as if it were a turn of Claude's. Without one
+  // there is nothing to go on with, and Claude gets the request.
+  async talk(text, signal, dropped) {
+    if (!this.chats(text)) return;
+    const control = (this.thinks = new AbortController());
+    const stop = AbortSignal.any([control.signal, ...(signal ? [signal] : [])]);
+    const id = "here-" + ++talks;
+    const talking = { id, control };
+    const slow = setTimeout(() => control.abort(), this.chat.patience || 5000);
+    try {
+      const now = new Date().toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const known = this.brain?.on() ? this.brain.known(this.plain(text), 2400).map((fact) => "- " + fact.text).join("\n") : "";
+      const parts = answer(this.chat.stream(conversation(this.plain(text), { recent: recent.filter((one) => one.at > (this.brain?.forgot || 0)), known, preferences: this.preferences, language: this.language, time: now }), { signal: stop }), (note) => (talking.note = note));
+      const first = await parts.next();
+      clearTimeout(slow);
+      if (first.done || dropped() || stop.aborted) return void control.abort();
+      this.talking = talking;
+      this.say_on(talking, first.value, parts, stop, text);
+      return id;
+    } catch {
+      control.abort();
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+  async say_on(talking, first, parts, stop, text) {
+    const { id } = talking;
+    const note = () => talking.note;
+    const plan = this;
+    const tell = (method, more) => this.server.onEvent({ method, params: { get threadId() { return plan.threadId; }, ...more } });
+    // The turn is only known once it has begun.
+    const mine = () => this.current?.id === id || this.early?.turn === id;
+    for (let i = 0; i < 400 && !mine() && !stop.aborted; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+    tell("item/agentMessage/delta", { turnId: id, delta: first });
+    try {
+      for await (const part of parts) if (!stop.aborted) tell("item/agentMessage/delta", { turnId: id, delta: part });
+    } catch {
+      // What was said so far stands.
+    }
+    if (!stop.aborted && note()) this.brain?.use({ do: "remember", note: note(), words: text }, heard);
+    if (!stop.aborted) tell("turn/completed", { turn: { id, status: "completed" } });
+  }
+  abort(turnId) {
+    if (this.talking?.id === turnId) return void this.talking.control.abort();
+    return super.abort(turnId);
+  }
   async start_turn(text, signal, dropped) {
+    const here = await this.talk(text, signal, dropped);
+    if (here || dropped()) return here;
+    if (!this.threadId) {
+      this.status("Connecting to ChatGPT…");
+      await this.ready;
+      if (dropped()) return;
+    }
     const [seen, game] = await Promise.all([this.apps.first(text, pointsAt.test(text), signal), this.plays(text) ? this.games.picture(signal) : undefined]);
     if (dropped()) return;
     const deep = project.test(this.apps.front?.exe || "") || projects.test(text);
@@ -762,9 +840,9 @@ class ClaudePlan extends Subscription {
   // The sentence sounds finished, but the pause isn't over. Claude can start to
   // think. Whatever comes back waits until the end of the request is sure.
   guess(text) {
-    if (!this.direct || !this.threadId || this.closed || this.current || this.early) return;
+    if (!this.direct || this.closed || this.current || this.early || (!this.threadId && !this.chats(text))) return;
     const plays = this.plays(text);
-    if (isOnlyWake(text) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
+    if (isOnlyWake(text) || this.own?.knows(text) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
     const early = (this.early = { text, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped).then((id) => {
       early.turn = id;
@@ -790,15 +868,21 @@ class ClaudePlan extends Subscription {
     if (!early) return;
     this.early = null;
     early.dropped = true;
+    this.thinks?.abort();
     if (early.turn) this.abort(early.turn);
   }
   async receive(message) {
     const { early } = this;
     const { turnId, turn } = message.params || {};
     if (early?.turn && (turnId || turn?.id) === early.turn) return void early.events.push(message);
+    if (this.talking && (turnId || turn?.id) === this.talking.id) {
+      if (turn && this.current?.id === turn.id) this.here = true;
+      return super.receive(message);
+    }
     // It can still remember something once the request itself is finished.
     if (message.method === "item/tool/call" && message.params.tool === memoryTool.name) return this.recall(message);
     if (message.method === "item/tool/call" && message.params.tool === plansTool.name) return this.plan(message);
+    if (message.method === "item/tool/call" && message.params.tool === ownTool.name) return this.owns(message);
     if (message.method === "item/tool/call" && message.params.tool === weatherTool.name) return this.forecast(message);
     if (message.method === "item/tool/call" && message.params.tool === gameTool.name) return this.game(message);
     if (message.method === "item/web/search") return void (this.current?.id === turnId && this.status("Looking it up…"));
@@ -858,6 +942,10 @@ class ClaudePlan extends Subscription {
         : brain.use(params.arguments || {}, heard).text;
     this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
   }
+  owns({ id, params }) {
+    const text = this.timed?.() ? "Not changed. This runs by itself, and only they can ask for that." : this.own?.use(params.arguments || {}, heard) || "That isn’t available.";
+    this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
+  }
   async plan({ id, params }) {
     const { plans } = this;
     const { text } =
@@ -904,12 +992,13 @@ class ClaudePlan extends Subscription {
     const begun = current && (current.calls || current.rounds || current.ahead || current.pending);
     this.cut = this.working?.() && !begun ? this.part : undefined;
     this.drop();
+    this.thinks?.abort();
     if (this.apps) this.apps.head = null;
     super.interrupt();
   }
   async work(text, g) {
     const alive = () => !this.closed && g === this.generation;
-    if (!this.threadId) {
+    if (!this.threadId && !this.chats(text)) {
       this.status("Connecting to ChatGPT…");
       await this.ready;
       if (!alive()) return;
@@ -983,6 +1072,7 @@ class ClaudePlan extends Subscription {
     if (active.calls === undefined) return;
     if (tool === "desktop" && active.view) return void this.follow(active);
     if (++active.calls > 60) throw Error("Paused. Ask to continue.");
+    this.worked_ = true;
     const { steps, finish, learn } = args || {};
     if (learn) this.habits?.learn(this.apps.place?.exe || this.apps.front?.exe, learn);
     const alive = () => this.current === active;
@@ -1077,6 +1167,7 @@ class ClaudePlan extends Subscription {
         ...(this.direct ? [withFinish(appsTool), desktopTool(this)] : [withFinish(desktopTool(this))]),
         ...(this.brain?.on() ? [memoryTool] : []),
         ...(this.plans ? [plansTool] : []),
+        ...(this.own ? [ownTool] : []),
         ...(this.searches ? [weatherTool] : []),
         ...(this.games ? [gameTool] : []),
       ],
