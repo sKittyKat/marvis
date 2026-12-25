@@ -219,7 +219,7 @@ class Brain {
   }
 
   // One line in the diary for each request that came through.
-  note({ asked, said, app, title, quick }) {
+  note({ asked, said, app, title, quick, here }) {
     if (!this.on() || !asked) return;
     if (secret(asked) || secret(said || "")) return;
     const hidden = /\b(?:inprivate|incognito|private browsing)\b/i.test(title || "");
@@ -229,6 +229,7 @@ class Brain {
       ...(said && { said: line(said, most.line) }),
       ...(app && { app }),
       ...(quick && { quick }),
+      ...(here && { here }),
       ...(title && !hidden && !secret(title) && { title: line(title, 90) }),
     };
     this.days.push(one);
@@ -325,7 +326,7 @@ class Brain {
     }
     // After a restart, the last few of today still say what “that” was.
     if (first && fresh)
-      days = [...new Set([...days, ...this.days.filter(({ at, quick }) => !quick && this.now() - at < 43200000).slice(-5)])];
+      days = [...new Set([...days, ...this.days.filter(({ at, quick, here }) => !quick && !here && this.now() - at < 43200000).slice(-5)])];
     if (days.length)
       parts.push(
         "From your diary, earlier requests and what came of them, only to understand this one:\n" +

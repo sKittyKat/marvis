@@ -27,7 +27,8 @@ const { memoryTool } = require("./brain");
 const { takes, conversation, answer } = require("./chat");
 const { Skills } = require("./skills");
 const { plansTool } = require("./plans");
-const { ownTool } = require("./own");
+const { ownTool, ownNames } = require("./own");
+const local = require("./local-mode");
 const { gameTool } = require("./games");
 const { weather, weatherTool } = require("./weather");
 
@@ -69,14 +70,20 @@ const recent = [];
 // Their own words since Marvis started. What it remembers has to come from them.
 const heard = [];
 let talks = 0;
+let requests = 0;
+const clock = () => new Date().toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+// What the main process answered by itself, such as “remember that …”.
+const noted = (asked, said) => remember(asked, said, false, { by: "none", here: true, own: true, told: true });
 function remember(asked, said, alone, how) {
-  recent.push({ asked, said, alone, at: Date.now(), ...how });
-  if (recent.length > 5) recent.shift();
+  recent.push({ asked, said, alone, at: Date.now(), number: requests++, ...how });
+  if (recent.length > 12) recent.shift();
 }
 // Only those Marvis did by itself, once the others are in the conversation.
 const lately = (all, forgot = 0) =>
   recent
-    .filter((one) => one.at > forgot && Date.now() - one.at < 1800000 && (all || (one.alone && !one.told)))
+    .slice(-5)
+    // What stayed here in local mode isn't handed on afterwards either.
+    .filter((one) => !one.own && one.at > forgot && Date.now() - one.at < 1800000 && (all || (one.alone && !one.told)))
     .map(
       ({ asked, said }) =>
         "- " + asked.slice(0, 300) + (said ? " → " + said.slice(0, 300) : ""),
@@ -568,10 +575,13 @@ class ClaudePlan extends Subscription {
           // What worked is known by heart the next time.
           if (this.asked && !quick && !(this.brain?.forgot >= this.askedAt)) this.habits?.keep({ asked: this.plain(this.asked), said: message, log: this.apps?.log, seconds: (Date.now() - this.askedAt) / 1000 });
           if (this.apps) this.apps.log = undefined;
-          if (this.asked && !(this.brain?.forgot >= this.askedAt)) remember(this.asked, message, quick || this.here, { here: !!this.here, worked: !!this.worked_ });
-          this.asked = this.quick = this.here = this.worked_ = undefined;
+          const { stayed } = this;
+          const by = quick ? "none" : this.here ? "here" : "claude";
+          if (this.asked && !(this.brain?.forgot >= this.askedAt))
+            remember(this.asked, message, quick || this.here, { here: !!this.here, worked: !!this.worked_, by, name: by === "here" ? this.spoke : undefined, own: !!stayed, meta: !!this.meta, calls: by === "here" ? this.used : undefined, time: by === "here" ? this.when : undefined });
+          this.asked = this.quick = this.here = this.worked_ = this.stayed = this.meta = this.used = this.when = undefined;
           this.games?.ended(message);
-          callbacks.done(message, quick);
+          callbacks.done(message, quick, !!stayed);
         },
         frame: (...how) => this.pictured(() => callbacks.frame(...how)),
         // Claude doesn't take sound, so speech is always turned into text here.
@@ -673,6 +683,8 @@ class ClaudePlan extends Subscription {
   asks(text) {
     this.asked = text;
     this.askedAt = Date.now();
+    // Whatever waited for these words has got them.
+    local.settled();
     this.kept = this.planned = this.looked = this.moves = 0;
     heard.push(text);
     if (heard.length > 30) heard.shift();
@@ -689,14 +701,40 @@ class ClaudePlan extends Subscription {
   async instant(text, g) {
     if (!this.direct) return false;
     const alive = () => !this.closed && g === this.generation;
-    const own = this.timed?.() ? undefined : this.own?.instant(text);
-    if (own) {
+    const says = (words, meta) => {
       this.drop();
       this.asks(text);
       this.quick = true;
-      this.done(own);
+      this.meta = meta;
+      this.done(words);
+      return true;
+    };
+    const timed = !!this.timed?.();
+    // “Shall I ask Claude?” “Yes.”
+    const reply = timed ? undefined : local.reply(text);
+    if (reply === "no") return says("Then it stays here.");
+    if (reply === "switch" && this.chat?.local) this.own?.change("localMode", false);
+    if (reply) return false;
+    const own = timed ? undefined : this.own?.instant(text);
+    if (own) return says(own);
+    const about = !timed && this.own && local.asksModel(text);
+    if (about) return says(this.which(about), true);
+    const way = this.way(text);
+    if (way?.say === "did") return says(`That one stayed here already, with ${way.name || "the local model"}.`, true);
+    if (way?.say === "none") return says("That one needed no model at all. I did it directly.", true);
+    if (way?.say === "next") {
+      says(`Okay, your next request stays here, with ${this.chat.name || "the local model"}. Say “stay local” to keep it that way.`, true);
+      local.nextHere(way.model);
       return true;
     }
+    if (way?.who === "claude") return false;
+    // Without the words about where it runs.
+    if (way) {
+      if (way.mode && !this.chat.local) this.own?.change("localMode", true);
+      text = way.text;
+      this.stuck = undefined;
+    }
+    this.stayed = !!way;
     if (this.games?.knows(this.plain(text))) {
       this.drop();
       this.status("Playing from memory…");
@@ -729,6 +767,7 @@ class ClaudePlan extends Subscription {
         return true;
       }
       // Some of it may be done, so nothing else tries it before Claude does.
+      if (out && way) this.stuck = "That didn’t go the way it did last time, and some of it may be done already.";
       if (out) return false;
     }
     // It runs now, so it mustn't run again together with the words that follow.
@@ -739,6 +778,7 @@ class ClaudePlan extends Subscription {
     if (!alive()) return true;
     if (said == null) {
       this.part = part;
+      if (way && this.apps.already) this.stuck = "I tried that, and it didn’t work.";
       return false;
     }
     this.drop();
@@ -757,17 +797,98 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    if (this.plays(text) || this.own?.knows(text) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
+    if (this.plays(text) || local.reply(text) || local.asksModel(text) || this.own?.knows(text) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
   // Whether a model on this computer answers this. Anything else is for Claude.
   chats(text) {
-    if (!this.direct || !this.chat?.on || this.timed?.()) return false;
+    if (!this.direct || !this.chat?.talks || this.timed?.()) return false;
     const yes = takes(this.plain(text), { recent });
     // Not ready is no reason to wait. Claude answers, and the next one may stay here.
     if (yes && !this.chat.ready) this.chat.wake();
     return yes && this.chat.ready;
+  }
+  // Whether they want this one here, or on the contrary with Claude.
+  way(text) {
+    if (!this.direct || !this.chat) return;
+    return local.way(text, { local: this.chat.local, timed: !!this.timed?.(), last: recent.findLast((one) => !one.meta) });
+  }
+  which(about) {
+    const all = this.own.read();
+    return local.models({ all: { ...all, chatHere: !!all.chat?.on }, last: recent.findLast((one) => !one.meta && one.by), about });
+  }
+  // Local mode: the model here does the request, also if that takes loading it
+  // first. What it can't do it says, and asks. Nothing goes to Claude by itself.
+  stays({ text, model }, signal) {
+    const control = (this.thinks = new AbortController());
+    const stop = AbortSignal.any([control.signal, ...(signal ? [signal] : [])]);
+    const id = "here-" + ++talks;
+    const talking = (this.talking = { id, control });
+    const plays = this.plays(text);
+    const { stuck } = this;
+    this.stuck = undefined;
+    const sure = (async () => {
+      while (this.current?.id !== id && !stop.aborted) await new Promise((resolve) => setTimeout(resolve, 10));
+    })();
+    const offer = (done) => {
+      if (!stop.aborted) talking.offered = { text, done };
+    };
+    const { chat } = this;
+    const self = this;
+    this.say_on(talking, undefined, (async function* () {
+      const cant = (reason) => (offer(), `${reason} Shall I ask Claude?`);
+      if (stuck) return void (yield cant(stuck));
+      if (plays) return void (yield cant("I can’t play with the local model, because it can’t see the game."));
+      const loading = chat.need(model);
+      if (!chat.ready) {
+        await sure;
+        if (stop.aborted) return;
+        self.status(`Loading ${chat.name || "the local model"}…`);
+      }
+      if (!(await loading)) {
+        // Notes and reminders in plain words need no model at all.
+        await sure;
+        const said = stop.aborted ? undefined : self.plans?.hears(text) ?? self.brain?.hears(text);
+        if (said) self.quick = true;
+        return void (yield said ? said + "." : cant(self.unloaded()));
+      }
+      self.spoke = chat.name;
+      sure.then(() => !stop.aborted && self.status(`${chat.name.split(" ")[0]} is thinking…`));
+      const timed = !!self.timed?.();
+      const plain = self.plain(text);
+      const about = { name: chat.name, picks: !!chat.loaded?.picks, web: self.searches };
+      const now = clock();
+      const used = [];
+      sure.then(() => stop.aborted || Object.assign(self, { used, when: now }));
+      const messages = local.conversation(plain, { ...about, recent: recent.filter((one) => one.at > (self.brain?.forgot || 0)), known: self.knows_(plain), preferences: self.preferences, language: self.language, time: now });
+      const jobs = local.jobs({
+        brain: self.brain,
+        plans: self.plans,
+        apps: self.apps,
+        own: self.own,
+        forecast: self.searches && ((args) => weather(args, { request: self.fetch, signal: stop })),
+        heard,
+        request: plain,
+        signal: stop,
+        alive: () => !self.closed && self.current?.id === id,
+        timed,
+      });
+      const tools = local.toolsFor({ ...about, settings: self.own && !timed && ownNames });
+      yield* local.stay(plain, { turn: (said, offered) => chat.turn(said, { tools: offered, signal: stop, most: 700 }), messages, tools, run: (name, args) => (used.push({ name, args }), jobs[name]?.(args)), sure, offer, signal: stop });
+    })(), stop, text);
+    return id;
+  }
+  unloaded() {
+    const { chat } = this;
+    const name = chat.name || "The local model";
+    const lighter = chat.report().models.find((one) => one.id === "gemma" && one.here && chat.choices().every(({ id }) => id !== "gemma"));
+    if (chat.state === "missing") return "There’s no local model on this PC yet. You can get one in Settings, under Your AI and Local model.";
+    if (chat.state === "full") return `${name} doesn’t fit right now, because too little graphics memory is free.${lighter ? " Gemma needs less, if you’d rather say “use Gemma”." : ""}`;
+    return `${name} didn’t start.`;
+  }
+  knows_(text) {
+    return this.brain?.on() ? this.brain.known(text, 2400).map((fact) => "- " + fact.text).join("\n") : "";
   }
   // The answer from this computer, as if it were a turn of Claude's. Without one
   // there is nothing to go on with, and Claude gets the request.
@@ -779,13 +900,14 @@ class ClaudePlan extends Subscription {
     const talking = { id, control };
     const slow = setTimeout(() => control.abort(), this.chat.patience || 5000);
     try {
-      const now = new Date().toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-      const known = this.brain?.on() ? this.brain.known(this.plain(text), 2400).map((fact) => "- " + fact.text).join("\n") : "";
+      const now = clock();
+      const known = this.knows_(this.plain(text));
       const parts = answer(this.chat.stream(conversation(this.plain(text), { recent: recent.filter((one) => one.at > (this.brain?.forgot || 0)), known, preferences: this.preferences, language: this.language, time: now }), { signal: stop }), (note) => (talking.note = note));
       const first = await parts.next();
       clearTimeout(slow);
       if (first.done || dropped() || stop.aborted) return void control.abort();
       this.talking = talking;
+      this.spoke = this.chat.name;
       this.say_on(talking, first.value, parts, stop, text);
       return id;
     } catch {
@@ -802,11 +924,16 @@ class ClaudePlan extends Subscription {
     // The turn is only known once it has begun.
     const mine = () => this.current?.id === id || this.early?.turn === id;
     for (let i = 0; i < 400 && !mine() && !stop.aborted; i++) await new Promise((resolve) => setTimeout(resolve, 5));
-    tell("item/agentMessage/delta", { turnId: id, delta: first });
+    let some = first !== undefined;
+    if (some) tell("item/agentMessage/delta", { turnId: id, delta: first });
     try {
-      for await (const part of parts) if (!stop.aborted) tell("item/agentMessage/delta", { turnId: id, delta: part });
+      for await (const part of parts) if (!stop.aborted) tell("item/agentMessage/delta", { turnId: id, delta: (some = true) && part });
     } catch {
       // What was said so far stands.
+    }
+    if (!some && !stop.aborted) {
+      talking.offered = { text };
+      tell("item/agentMessage/delta", { turnId: id, delta: "The local model stopped in the middle. Shall I ask Claude?" });
     }
     if (!stop.aborted && note()) this.brain?.use({ do: "remember", note: note(), words: text }, heard);
     if (!stop.aborted) tell("turn/completed", { turn: { id, status: "completed" } });
@@ -815,12 +942,14 @@ class ClaudePlan extends Subscription {
     if (this.talking?.id === turnId) return void this.talking.control.abort();
     return super.abort(turnId);
   }
-  async start_turn(text, signal, dropped) {
-    const here = await this.talk(text, signal, dropped);
+  async start_turn(text, signal, dropped, way) {
+    if (way?.who === "here") return this.stays(way, signal);
+    // What they want of Claude goes there, also when it's only talk.
+    const here = way ? undefined : await this.talk(text, signal, dropped);
     if (here || dropped()) return here;
     if (!this.threadId) {
       this.status("Connecting to ChatGPT…");
-      await this.ready;
+      await this.linked();
       if (dropped()) return;
     }
     const [seen, game] = await Promise.all([this.apps.first(text, pointsAt.test(text), signal), this.plays(text) ? this.games.picture(signal) : undefined]);
@@ -840,11 +969,15 @@ class ClaudePlan extends Subscription {
   // The sentence sounds finished, but the pause isn't over. Claude can start to
   // think. Whatever comes back waits until the end of the request is sure.
   guess(text) {
-    if (!this.direct || this.closed || this.current || this.early || (!this.threadId && !this.chats(text))) return;
+    if (!this.direct || this.closed || this.current || this.early) return;
+    const way = this.way(text);
+    if (way?.say || (way?.who !== "here" && !this.threadId && !this.chats(text))) return;
+    const said = text;
+    if (way) ({ text } = way);
     const plays = this.plays(text);
-    if (isOnlyWake(text) || this.own?.knows(text) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
-    const early = (this.early = { text, events: [], signal: this.signal() });
-    early.id = this.start_turn(text, early.signal, () => early.dropped).then((id) => {
+    if (isOnlyWake(text) || local.asksModel(text) || this.own?.knows(text) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
+    const early = (this.early = { text: said, events: [], signal: this.signal() });
+    early.id = this.start_turn(text, early.signal, () => early.dropped, way).then((id) => {
       early.turn = id;
       if (id && early.dropped) this.abort(id);
       return id;
@@ -876,7 +1009,14 @@ class ClaudePlan extends Subscription {
     const { turnId, turn } = message.params || {};
     if (early?.turn && (turnId || turn?.id) === early.turn) return void early.events.push(message);
     if (this.talking && (turnId || turn?.id) === this.talking.id) {
-      if (turn && this.current?.id === turn.id) this.here = true;
+      if (turn && this.current?.id === turn.id) {
+        this.here = true;
+        const { offered } = this.talking;
+        await super.receive(message);
+        // Only now, as what they say next is the answer to it.
+        if (offered) local.offers(offered.text, Date.now(), { done: offered.done });
+        return;
+      }
       return super.receive(message);
     }
     // It can still remember something once the request itself is finished.
@@ -998,22 +1138,27 @@ class ClaudePlan extends Subscription {
   }
   async work(text, g) {
     const alive = () => !this.closed && g === this.generation;
-    if (!this.threadId && !this.chats(text)) {
+    const way = this.way(text);
+    const said = text;
+    if (way) ({ text } = way);
+    const here = way?.who === "here";
+    if (!this.threadId && !here && (way || !this.chats(text))) {
       this.status("Connecting to ChatGPT…");
-      await this.ready;
+      await this.linked();
       if (!alive()) return;
     }
     const signal = this.signal();
     this.asks(text);
+    this.stayed = here;
     this.picturing = false;
     this.status("Thinking…");
     let { early } = this;
-    if (early && (early.text !== text || early.signal !== signal || this.apps.already)) {
+    if (early && (early.text !== said || early.signal !== signal || this.apps.already)) {
       this.drop();
       early = null;
     }
     let id = early && (await early.id.catch(() => null));
-    if (!id || early.dropped) id = await this.start_turn(text, signal, () => !alive());
+    if (!id || early.dropped) id = await this.start_turn(text, signal, () => !alive(), way);
     if (!alive()) return void (id && this.abort(id));
     this.current = { id, reply: "", rounds: 0, calls: 0, signal };
     if (!early || early.turn !== id) return;
@@ -1156,7 +1301,20 @@ class ClaudePlan extends Subscription {
     if (steps.some(({ effect }) => effect && effect !== "none")) return;
     return words;
   }
+  // Local mode doesn't need Claude, so it isn't even started before a yes.
   async start() {
+    if (this.chat?.local) this.unlinked = true;
+    else await this.link();
+  }
+  linked() {
+    if (this.unlinked) {
+      this.unlinked = false;
+      this.ready = this.link();
+      this.ready.catch(() => {});
+    }
+    return this.ready;
+  }
+  async link() {
     if (!(await checkSignIn())) throw Error(signIn);
     if (this.closed) return;
     const model = this.model || claudeModels[0].id;
@@ -1181,4 +1339,4 @@ class ClaudePlan extends Subscription {
     this.threadId = "claude";
   }
 }
-module.exports = { ClaudePlan, ClaudeCode, ToolServer, claudeAccount };
+module.exports = { noted, ClaudePlan, ClaudeCode, ToolServer, claudeAccount };

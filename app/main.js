@@ -83,7 +83,7 @@ const { Habits } = require("./habits");
 const { Plans } = require("./plans");
 const { oclock } = require("./when");
 const { Subscription, Server } = require("./codex");
-const { ClaudePlan, claudeAccount } = require("./claude");
+const { ClaudePlan, claudeAccount, noted } = require("./claude");
 const { Wake, hear, isWake, isOnlyWake, afterWake } = require("./wake");
 const { Over } = require("./over");
 const { Curtain, steady } = require("./motion");
@@ -92,7 +92,8 @@ const { Hands } = require("./hands");
 const { Games } = require("./games");
 const { ChatModel } = require("./chat-model");
 const { conversation } = require("./chat");
-const { Own } = require("./own");
+const localMode = require("./local-mode");
+const { Own, ownNames } = require("./own");
 const { Direct } = require("./direct");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -484,17 +485,18 @@ let habits;
 // The current conversation started then. One from before something was forgotten
 // still has it, so the next request starts a new one.
 let liveSince = 0;
-function rememberDone(said, quick) {
+function rememberDone(said, quick, here) {
   if (!request?.text || request.readOnly || setup?.trial || lesson || brain.forgot >= request.at) return;
   const { front } = direct;
-  brain.note({ asked: request.text, said, quick, ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
+  brain.note({ asked: request.text, said, quick, here, ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
 }
 // Reminders, timers, alarms, routines, and what it keeps an eye on.
 let plans;
 // “Remember that …”, “remind me …”, “set a timer” and the like, without an AI.
 function remembers(text) {
-  // What runs by itself was planned already.
-  if (request?.timed) return;
+  // What runs by itself was planned already. And “use the local model” isn't
+  // part of what to remember.
+  if (request?.timed || (chatModel && localMode.once(text))) return;
   try {
     // “Focus”, which means “set a timer for 25 minutes”.
     const routine = plans.routine(text);
@@ -1132,7 +1134,9 @@ function save(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
-  if (name === "chatHere" || name === "chatModel") chatModel?.apply();
+  if (["chatHere", "chatModel", "localMode"].includes(name)) chatModel?.apply();
+  // Claude does the next one again, so it gets ready now.
+  if (name === "localMode" && !value) live?.linked?.();
   if (name === "speaker") speaker?.use(value);
   return [
     "language",
@@ -1229,6 +1233,7 @@ function settings() {
     callName: config.callName !== false,
     gameRisk: config.gameRisk === true,
     chat: chatModel?.report(),
+    localMode: config.localMode === true && connection === "claude",
     speaker: voiceNamed(config.speaker),
     speakers: speaker
       ? Object.entries(voices).map(([id, { name, detail }]) => ({
@@ -3856,6 +3861,7 @@ function connect() {
       acted = false;
       const kept = remembers(text);
       if (kept) {
+        noted(text, kept);
         acted = true;
         return kept;
       }
@@ -3924,12 +3930,12 @@ function connect() {
       if (token !== epoch) throw Error("Cancelled");
       return act(steps);
     },
-    done: (message, quick) => {
+    done: (message, quick, here) => {
       if (message.startsWith("Paused · ")) return stop(message);
       // It ended without a word although a step is still missing.
       if (guard.unfinished && /^done[.!]?$/i.test(message))
         return stop("Paused · The target changed. Ask again.");
-      rememberDone(message, quick);
+      rememberDone(message, quick, here);
       // After doing something, a few words are enough. An answer stays open.
       const end = () =>
         finish(
@@ -4146,9 +4152,25 @@ const heavy = /^(?:afterfx|adobe premiere|adobe media encoder|photoshop|illustra
 function startChat() {
   if (!windows) return;
   chatModel = new ChatModel({
-    settings: () => ({ on: config.chatHere === true && provider() === "claude", model: config.chatModel || "auto", folder: config.chatFolder || path.join(app.getPath("userData"), "chat") }),
+    settings: () => {
+      const theirs = provider() === "claude";
+      const talk = theirs && config.chatHere === true;
+      const local = theirs && config.localMode === true;
+      return { on: talk || local, talk, local, model: config.chatModel || "auto", folder: config.chatFolder || path.join(app.getPath("userData"), "chat") };
+    },
     keep: path.join(process.resourcesPath, "hands", "marvis-keep.exe"),
-    first: () => conversation("Hi.", { known: brain?.on() ? brain.known("", 2400).map(({ text }) => "- " + text).join("\n") : "", preferences: [languageInstructions(config.language), config.preferences].filter(Boolean).join("\n"), language: languageCode(config.language) }),
+    first: ({ name, picks }) => {
+      const about = {
+        known: brain?.on() ? brain.known("", 2400).map(({ text }) => "- " + text).join("\n") : "",
+        preferences: [languageInstructions(config.language), config.preferences].filter(Boolean).join("\n"),
+        language: languageCode(config.language),
+        name,
+        picks,
+        web: config.web !== false,
+      };
+      if (!chatModel.local && !chatModel.asked) return { messages: conversation("Hi.", about) };
+      return { messages: localMode.conversation("Hi.", about), tools: localMode.toolsFor({ ...about, settings: ownNames }) };
+    },
     busy: () => !!games?.game || heavy.test(games?.front?.exe || direct.front?.exe || ""),
     changed: () => barReady && refreshSettings(),
   });
@@ -5103,6 +5125,7 @@ async function run(input, command) {
   ringing = undefined;
   const kept = command === undefined && !request?.readOnly && remembers(input);
   if (kept) {
+    noted(input, kept);
     rememberDone(kept, true);
     return finish(kept, kept.length <= 48 ? "done" : "reply");
   }

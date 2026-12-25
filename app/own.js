@@ -2,6 +2,8 @@
 // typing. Only their own words count, never what a page or a message says. It
 // says what a setting was and what it is now, and can put it back.
 // Keys, sign-ins and which service gets the requests stay in Settings.
+const { mode, models } = require("./local-mode");
+
 const polite = /^(?:(?:hey|hi|ok|okay|so|well|now|please|marvis|and|then|just|can you|could you|would you|will you|i want you to|i need you to|i['’]d like you to|go ahead and|from now on)[ ,.!]+)+/i;
 const bare = (text) =>
   String(text ?? "")
@@ -15,9 +17,10 @@ const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 // `is` is how it's named when only that is asked for. `about` has to be in
 // their words before the AI may change it. `risk` is what they confirm first.
 const flags = {
+  localMode: { name: "local mode", is: "(?:local|offline)(?:[- ]only)? mode", about: /local|offline|claude|on this (?:pc|computer)|bon[sz]ai|gemma/i },
   chatHere: {
     name: "small talk on this PC",
-    is: "(?:local|offline) (?:ai|model|models|chat|llm|mode)(?: for (?:small talk|chat|chatting|conversations?))?|small ?talk(?: (?:on this (?:pc|computer)|without claude|here))?|chat(?:ting)? (?:without claude|on this (?:pc|computer)|locally)",
+    is: "(?:local|offline) chat|(?:local|offline) (?:ai|model|models|llm) for (?:small talk|chat|chatting|conversations?)|small ?talk(?: (?:on this (?:pc|computer)|without claude|here))?|chat(?:ting)? (?:without claude|on this (?:pc|computer)|locally)",
     about: /local|offline|small ?talk|chat|on this (?:pc|computer)|claude|token|bon[sz]ai|gemma/i,
   },
   voice: {
@@ -84,6 +87,11 @@ const yes = /^(?:yes|yeah|yep|yup|sure|do it|go ahead|please do|ok(?:ay)?|confir
 const no = /^(?:no|nope|nah|don't|no thanks?|never ?mind|forget it|cancel|leave it|better not)(?: (?:don't|thanks?|leave it|do that))?$/i;
 const goBack = /^(?:(?:put|change|switch|turn|set) (?:it|that|this|them|(?:the|that|your) settings?) back(?: (?:to )?(?:how|what|the way) (?:it|they) (?:was|were)(?: before)?| to before)?|(?:undo|revert|reverse|take back) (?:that|this|it|the|your)(?: last)? ?(?:setting|settings|change)|(?:undo|revert) (?:it|that)|go back to (?:how|what) it was)$/i;
 
+// The local model itself, for whatever it is used.
+const whole = /^(?:(?:turn|switch) off|stop using|disable|deactivate|don't use) (?:the |your )?(?:local|offline) (?:ai|models?|llm)$|^(?:turn|switch) (?:the |your )?(?:local|offline) (?:ai|models?|llm) off$/i;
+const wholeOn = /^(?:(?:turn|switch) on|enable|activate|start using) (?:the |your )?(?:local|offline) (?:ai|models?|llm)$|^(?:turn|switch) (?:the |your )?(?:local|offline) (?:ai|models?|llm) (?:back )?on$/i;
+const noModel = "There’s no local model on this PC yet. You can get one in Settings, under Your AI and Local model.";
+
 class Own {
   // `read` gives all settings as they are, `write` saves one of them, and
   // `log` keeps the last changes.
@@ -102,6 +110,7 @@ class Own {
   value(id) {
     const all = this.read();
     if (id === "chatHere") return !!all.chat?.on;
+    if (id === "localMode") return !!all.localMode;
     if (id === "chatModel") return all.chat?.choice;
     return all[id];
   }
@@ -120,6 +129,12 @@ class Own {
       // “Undo that” means the setting only right after it was changed.
       return last && (/setting|change\b/i.test(said) || (this.now() - last.at < 600000 && this.recent)) ? { back: true } : undefined;
     }
+    // “Use Claude” ends local mode, and “use Claude for everything” small talk here too.
+    const local = mode(text);
+    if (local === true || wholeOn.test(said)) return { id: "localMode", value: true };
+    if (local === false) return { id: "localMode", value: false };
+    if (local === "claude") return this.value("localMode") ? { id: "localMode", value: false } : { say: this.value("chatHere") ? "Claude does your requests already. Only small talk stays on this PC." : "Claude does everything already. Local mode is off." };
+    if (local === "all" || whole.test(said)) return { ends: true };
     for (const id of Object.keys(flags)) {
       const { is } = flags[id];
       const on = new RegExp(`^(?:(?:turn|switch|put) on|enable|activate|start using|use) (?:the |your |a )?(?:${is})$|^(?:turn|switch|put) (?:the |your )?(?:${is}) (?:back )?on$|^start (?:${is})$`, "i");
@@ -127,7 +142,6 @@ class Own {
       if (on.test(said)) return { id, value: true };
       if (off.test(said)) return { id, value: false };
     }
-    if (/^(?:only use claude|(?:use|let) claude (?:for|answer|do) everything|always use claude)$/i.test(said)) return { id: "chatHere", value: false };
     const model = /^(?:use|switch to|change to|go (?:back )?to|try|chat with|take) (?:the )?(?:claude )?([a-z]+)(?: (?:model|instead))*(?: for (?:small talk|chat(?:ting)?|conversations?|the local model|everything))?$|^(?:change|switch|set) (?:the |your )?(?:local |claude |ai )?model (?:to|over to) (?:the )?(?:claude )?([a-z]+)(?: model)?$/i.exec(said);
     const named = model?.[1] || model?.[2];
     if (named)
@@ -156,19 +170,34 @@ class Own {
       this.asked = undefined;
       return "Then it stays as it is.";
     }
-    return wish.back ? this.back() : this.change(wish.id, wish.value, wish.sure);
+    if (wish.say) return wish.say;
+    return wish.back ? this.back() : wish.ends ? this.ends() : this.change(wish.id, wish.value, wish.sure);
+  }
+  // Nothing goes to the local model anymore.
+  ends() {
+    const was = ["localMode", "chatHere"].filter((id) => this.value(id)).map((id) => [id, true]);
+    if (!was.length) return "Claude does everything already. The local model is off.";
+    try {
+      for (const [id] of was) this.write(id, false);
+    } catch (error) {
+      return error.message;
+    }
+    this.log([...this.log(), { was, at: this.now() }].slice(-10));
+    this.recent = true;
+    return `${upper(was.map(([id]) => flags[id].name).join(" and "))} ${was.length > 1 ? "are" : "is"} off now. Claude does everything again.`;
   }
   change(id, value, sure) {
     const item = this.item(id);
     const all = this.read();
     const before = this.value(id);
     this.asked = undefined;
-    if (id === "chatHere" || id === "chatModel") {
+    if (id === "chatHere" || id === "chatModel" || id === "localMode") {
       if (!all.chat) return "That isn’t available on this computer.";
       const one = all.chat.models.find((model) => model.id === value);
-      if (one && !one.here) return `${one.name} isn’t on this PC yet. You can get it in Settings, under Your AI and Small talk.`;
+      if (one && !one.here) return `${one.name} isn’t on this PC yet. You can get it in Settings, under Your AI and Local model.`;
+      if (id === "localMode" && value && !all.chat.models.some((model) => model.here)) return noModel;
     }
-    const both = id === "chatModel" && !all.chat.on;
+    const both = id === "chatModel" && !all.chat.on && !all.localMode;
     if (before === value && !both) return item.flag ? `${upper(item.name)} is ${this.called(item, value)} already.` : `It’s ${this.called(item, value)} already.`;
     const risk = item.risk?.(value);
     if (risk && !sure) {
@@ -184,9 +213,13 @@ class Own {
     }
     this.log([...this.log(), { was, at: this.now() }].slice(-10));
     this.recent = true;
+    if (id === "localMode")
+      return value
+        ? `Local mode is on now. ${this.read().chat.name || "The local model"} does everything on this PC until you say “use Claude”, and I ask before Claude gets anything.`
+        : `Local mode is off now, so Claude does your requests again.${this.value("chatHere") ? " Small talk still stays on this PC." : ""}`;
     if (item.flag) {
       const missing = id === "chatHere" && value && !all.chat.models.some((one) => one.here);
-      return `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.` + (missing ? " There’s no model yet, though. Get one in Settings, under Your AI and Small talk." : "");
+      return `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.` + (missing ? " There’s no model yet, though. Get one in Settings, under Your AI and Local model." : "");
     }
     const what = `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.`;
     return both ? `Small talk stays on this PC now, with ${this.called(item, value)}. Claude did it before.` : what;
@@ -220,14 +253,14 @@ class Own {
   use({ do: act, name, value } = {}, heard = []) {
     if (act === "read") {
       const all = this.read();
-      const chat = all.chat && `Small talk: ${all.chat.state}${all.chat.model ? " with " + all.chat.model : ""}. On this PC: ${all.chat.models.filter((one) => one.here).map((one) => one.name).join(", ") || "none"}.`;
+      const chat = all.chat && `Local model: ${all.chat.state}${all.chat.model ? " with " + all.chat.model : ""}. On this PC: ${all.chat.models.filter((one) => one.here).map((one) => one.name).join(", ") || "none"}.`;
       return [...Object.keys(flags), ...Object.keys(lists)]
         .map((id) => {
           const item = this.item(id);
           const more = !item.flag && id !== "language" ? ` (${item.values.map(([one]) => one).join(", ")})` : "";
           return `${id}: ${this.value(id)}${more}, ${item.name}`;
         })
-        .concat(chat || [])
+        .concat(chat || [], "Right now: " + models({ all: { ...all, chatHere: !!all.chat?.on } }))
         .join("\n");
     }
     const said = heard.slice(-2).join("\n").replace(/’/g, "'");
@@ -246,6 +279,8 @@ class Own {
     return this.asked ? "Not changed yet. Ask them exactly this, and call again once they said yes: " + answer : answer + " Tell them that, with what it was before.";
   }
 }
+// What each of them is, for a model that has to pick one.
+const ownNames = Object.fromEntries([...Object.entries(flags), ...Object.entries(lists)].map(([id, { name }]) => [id, name]));
 const ownTool = {
   name: "own_settings",
   description:
@@ -261,4 +296,4 @@ const ownTool = {
     additionalProperties: false,
   },
 };
-module.exports = { Own, ownTool };
+module.exports = { Own, ownTool, ownNames };

@@ -21,6 +21,7 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Sorts out pop-ups and new windows by itself.** It notices them, works out if they belong to the request and carries on. It waits while an app still loads. Pop-ups about unsaved work, deleting, sign-in, payment or a licence are left for you.
 - **Runs simple requests at once, without AI.** Opening, closing and arranging windows, volume and music, tabs, scrolling, searching, and pressing a button by its name.
 - **Can chat without Claude.** An optional model on your computer answers when you only talk, so that uses no Claude tokens. See [Small talk on this computer](#small-talk-on-this-computer).
+- **Can do everything on your computer.** “Use the local model for this”, or “stay local” until you say “use Claude”. What the local model can't do it says, and it asks before Claude gets anything. See [Local mode](#local-mode).
 - **Changes its own settings when you ask.** “Turn off the local model”, “use Gemma”, “change your voice”, “stop looking things up”. It says what it was and what it is now, and “put it back” undoes it. Before anything risky, such as no longer asking before it sends or buys, it checks with you. Only what you say or type yourself counts, never a text on your screen or on a web page.
 - **Uses Claude for the rest**, through [Claude Code](https://claude.com/claude-code) as it is installed and signed in on your computer. Marvis starts the program unmodified and never sees the login. It leaves out API keys set in the environment, so nothing is billed to one by accident. Other AIs can be chosen in Settings.
 - **Stays out of the way.** After 12 quiet seconds only the icon beside the clock is left. Drag the bar anywhere.
@@ -37,7 +38,7 @@ Looking things up can be turned off in Settings, under More. When it searches, t
 
 ## Small talk on this computer
 
-This is off until you turn it on: Settings, then Your AI, then Small talk. You need an NVIDIA graphics card and about 6 to 7 GB of disk space.
+This is off until you turn it on: Settings, then Your AI, then Local model. You need an NVIDIA graphics card and about 6 to 7 GB of disk space.
 
 - **Two models to choose from.** [Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF) needs a card with 10 GB, [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) one with 6 GB. “The best that fits” takes the larger one when there's room for it. You start each download yourself, and it's checked against a known SHA-256 sum.
 - **Who answers what.** Chat stays here. Anything that needs your screen, an app, a file or the web goes to Claude, and so do numbers, money, facts, health, law and big decisions. If the model isn't running, hands over, takes longer than five seconds or fails, Claude answers instead.
@@ -45,6 +46,17 @@ This is off until you turn it on: Settings, then Your AI, then Small talk. You n
 - **How sharp it is.** Good enough for a chat, and clearly behind Claude. In a blind comparison of 16 chat answers, another AI gave Claude 8.4 of 10 and Bonsai 4.3. In an earlier one with 14, Bonsai got 4.6 and Gemma 3.6.
 - **How quick it is.** On an RTX 3080 its first words come after about half a second. Loading takes about ten seconds, and Claude answers until then.
 - **Leaves the card alone while you need it.** It holds about 6.4 GB of the card's memory (Gemma about 3.3 GB). It lets go when you play or work in a heavy app, after ten quiet minutes, and when Marvis closes.
+
+## Local mode
+
+Here the same model gets the whole request, not only small talk. Nothing goes to Claude unless you say yes, and while local mode is on, Claude isn't even started.
+
+- **For one request:** “use the local model to save a note that …”, “translate this into Spanish, run it locally”, “do it on local”.
+- **Until you say otherwise:** “stay local” or “local mode on”. “Local mode off” or “use Claude” ends it. It's a switch in Settings too, under Your AI and Local model.
+- **What it does by itself:** chats, writes, translates, explains, saves and forgets notes, looks through its memory, sets reminders and timers, opens, closes and controls apps in the ways Marvis knows without AI, changes Marvis's settings, and gets the weather (that one asks a weather service on the internet).
+- **What it can't:** see your screen, work inside an app, read your files or mail, look up news, or play games. Then it says so and asks “Shall I ask Claude?” Only a yes sends that request.
+- **It tells you who answers.** “Which model are you using?” and “was that Claude?” are answered from the settings and from what really happened, never by a model guessing.
+- **It needs room.** The model loads when you ask, which takes about 3 to 10 seconds. When the card has too little free memory, it says that and asks.
 
 ## Playing games
 
@@ -122,6 +134,7 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/weather.js` | the weather |
 | `app/chat.js` | what is small talk, and how it's answered |
 | `app/chat-model.js`, `helper/keep.cs` | the model on this computer |
+| `app/local-mode.js` | what stays on this computer, and the small jobs the local model does there |
 | `app/own.js` | changing its own settings |
 | `app/brain.js` | what it remembers |
 | `app/plans.js`, `app/when.js` | reminders, timers, routines and watching |
@@ -141,6 +154,6 @@ MIT, see [LICENSE](LICENSE). It names the people whose code Marvis is made from.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0, free for use that isn't commercial.
 
-The models for small talk are [Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF) by PrismML and [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) by Google, both Apache 2.0. They run in [PrismML's build of llama.cpp](https://github.com/PrismML-Eng/llama.cpp) (MIT). None of them are in this repository. Marvis gets them when you ask it to.
+The models for small talk and local mode are [Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF) by PrismML and [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) by Google, both Apache 2.0. They run in [PrismML's build of llama.cpp](https://github.com/PrismML-Eng/llama.cpp) (MIT). None of them are in this repository. Marvis gets them when you ask it to.
 
 The voices come from [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (program MIT, model CC BY 4.0). They aren't in this repository. [helper/voice.txt](helper/voice.txt) names whose recordings they are based on, with their licences.

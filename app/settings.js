@@ -115,7 +115,7 @@ const chatState = ({ state, model, models }) =>
     }[state] || "Resting. It loads when you talk to Marvis.",
     { name: models.find((one) => one.id === model)?.name || "" },
   );
-const chatLine = () => (prefs.chat.on ? chatState(prefs.chat) : tr("Claude answers"));
+const chatLine = () => (prefs.localMode ? tr("Does everything") : prefs.chat.on ? chatState(prefs.chat) : tr("Claude answers"));
 function aiStatus() {
   const id = prefs.provider;
   if (id === "chatgpt" || id === "claude") return tr("Signed in");
@@ -334,7 +334,7 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
-      prefs.chat && prefs.provider === "claude" && section("chat", tr("Small talk"), chatLine()),
+      prefs.chat && prefs.provider === "claude" && section("chat", tr("Local model"), chatLine()),
       list.length > 0 && h(".lab", null, tr("Model")),
       list.length > 0 &&
         choices(
@@ -403,7 +403,14 @@ const pages = {
         chat.on,
         attempt((on) => set("chatHere", on)),
       ),
-      chat.on && row(tr("Now"), chatState(chat), "", chat.state === "ready" ? "ok" : ""),
+      toggles(
+        tr("Local mode"),
+        tr("The model on this computer gets every request. What it can’t do it says, and it asks before Claude gets anything. You can also say “stay local” and “use Claude”."),
+        prefs.localMode,
+        attempt((on) => set("localMode", on)),
+        { disabled: !some && !prefs.localMode },
+      ),
+      (chat.on || prefs.localMode) && row(tr("Now"), chatState(chat), "", chat.state === "ready" ? "ok" : ""),
       picks.length > 0 && h(".lab", null, tr("Model")),
       picks.length > 0 &&
         choices(
@@ -429,7 +436,7 @@ const pages = {
         ),
       chat.problem && tip(tr(chat.problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Try again, and it goes on where it stopped."), "warn"),
       opens(tr("Kept in"), chat.folder, ask("folder")),
-      tip(tr("It leaves the graphics card alone while you play or work in a heavy app, and Claude answers then.")),
+      tip(tr("For small talk it leaves the graphics card alone while you play or work in a heavy app, and Claude answers then. In local mode it loads whenever there’s room.")),
     ];
   },
   models() {
@@ -1117,7 +1124,7 @@ const pages = {
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
-  chat: ["Small talk", "ai"],
+  chat: ["Local model", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   speaker: ["How Marvis sounds", "voice"],

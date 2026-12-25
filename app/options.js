@@ -13,6 +13,7 @@ const options = {
   callName: flag,
   gameRisk: flag,
   chatHere: flag,
+  localMode: flag,
   chatModel: (value) => value === "auto" || chatModels.some(({ id }) => id === value),
   localVoice: flag,
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,

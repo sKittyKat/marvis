@@ -19,6 +19,8 @@ const models = [
     digest: "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe",
     needs: 6700,
     sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0, presence_penalty: 1.0 },
+    // The same tool twice in a row is fine.
+    careful: { temperature: 0.4, top_p: 0.8, top_k: 20, min_p: 0 },
   },
   {
     id: "gemma",
@@ -29,6 +31,10 @@ const models = [
     digest: "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
     needs: 4200,
     sampling: { temperature: 1, top_p: 0.95, top_k: 64, min_p: 0 },
+    // Left to choose, it says that it did something instead of doing it. So
+    // with tools it always has to pick one, and talking is one of them.
+    picks: true,
+    careful: { temperature: 0.2, top_p: 0.95, top_k: 64, min_p: 0 },
   },
 ];
 const program = {
@@ -87,7 +93,23 @@ class ChatModel {
     this.used = 0;
   }
   get on() {
-    return !!this.settings().on;
+    return !!this.settings().on || this.asked;
+  }
+  // Small talk stays here, or everything does.
+  get talks() {
+    const { on, talk = on } = this.settings();
+    return !!talk;
+  }
+  get local() {
+    return !!this.settings().local;
+  }
+  // Somebody asked for it in words, a moment ago.
+  get asked() {
+    return this.now() - (this.wanted?.at ?? -Infinity) < this.idle;
+  }
+  // The one that answers, or would.
+  get name() {
+    return (this.loaded || this.choices()[0])?.name;
   }
   get folder() {
     return this.settings().folder;
@@ -110,7 +132,7 @@ class ChatModel {
   }
   // The one they chose, or the strongest first.
   choices() {
-    const { model } = this.settings();
+    const model = (this.asked && this.wanted.model) || this.settings().model;
     const chosen = models.filter(({ id }) => id === model);
     return (chosen.length ? chosen : models).filter((one) => this.has(one));
   }
@@ -124,9 +146,11 @@ class ChatModel {
   }
   report() {
     return {
-      on: this.on,
+      on: this.talks,
+      local: this.local,
       state: this.on ? this.state : "off",
       model: this.loaded?.id,
+      name: this.name,
       folder: this.folder,
       program: this.program,
       choice: this.settings().model || "auto",
@@ -143,13 +167,36 @@ class ChatModel {
       .finally(() => (this.waking = undefined));
     return this.waking;
   }
+  // They asked for it by name, so it also loads beside a heavy app and right
+  // after it failed. There still has to be room for it.
+  async need(model) {
+    this.wanted = { at: this.now(), model };
+    this.failed = undefined;
+    const right = this.choices();
+    if (this.waking) await this.waking;
+    if (this.loaded && !right.includes(this.loaded)) {
+      this.rest();
+      this.freed = this.now();
+    }
+    return this.wake();
+  }
+  // The card is for something else. What they asked for in words comes first.
+  taken() {
+    return !this.local && !this.asked && this.busy();
+  }
   async load() {
     if (this.now() - (this.failed || -Infinity) < 60000) return false;
     const all = this.choices();
     if (!this.program || !all.length) return this.tell("missing"), false;
-    if (this.busy()) return this.tell("busy"), false;
-    const free = await this.memory();
-    const model = all.find(({ needs }) => free === undefined || free >= needs);
+    if (this.taken()) return this.tell("busy"), false;
+    let free, model;
+    for (let i = 0; ; i++) {
+      free = await this.memory();
+      model = all.find(({ needs }) => free === undefined || free >= needs);
+      // The one before it takes a moment to let go of the memory.
+      if (model || i >= 6 || this.now() - (this.freed || -Infinity) > 5000) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
     if (!model) return this.tell("full"), false;
     if (!this.on || this.closed) return false;
     this.tell("loading");
@@ -165,7 +212,10 @@ class ChatModel {
     if (this.server !== server) return server.close(), false;
     this.used = this.now();
     // It reads the long part of every request once, now rather than then.
-    if (this.first) for await (const _ of this.stream(this.first(), { most: 1 })) break;
+    if (this.first) {
+      const { messages, tools } = this.first(model);
+      for await (const _ of this.turn(messages, { tools, most: 1 })) break;
+    }
     if (this.server !== server) return false;
     this.tell("ready");
     this.timer = setInterval(() => this.look(), this.every);
@@ -174,8 +224,9 @@ class ChatModel {
   }
   async look() {
     if (!this.ready) return this.rest(this.on ? "resting" : "off");
-    if (this.busy()) return this.rest("busy");
     if (this.answering) return;
+    // For a single request it stays only a little while beside a game.
+    if (!this.local && this.busy() && (!this.asked || this.now() - this.used > 30000)) return this.rest("busy");
     if (this.now() - this.used > this.idle) return this.rest("resting");
     const { server } = this;
     const free = await this.memory();
@@ -193,13 +244,17 @@ class ChatModel {
   // After a change in Settings.
   apply() {
     const { model } = this.settings();
-    this.failed = undefined;
+    this.failed = this.wanted = undefined;
     if (!this.on || (model && model !== "auto" && this.loaded && this.loaded.id !== model) || (this.server && this.server.models !== this.at("models"))) this.rest();
     if (this.on) return this.wake();
     this.changed(this.report());
   }
   // Says the answer piece by piece.
-  async *stream(messages, { signal, most = 260 } = {}) {
+  async *stream(messages, how) {
+    for await (const { text } of this.turn(messages, how)) if (text) yield text;
+  }
+  // The same with tools: pieces of text, and at the end the calls it wants.
+  async *turn(messages, { signal, most = 260, tools } = {}) {
     const { server, loaded } = this;
     if (!server?.url) throw Error("The local model isn’t ready.");
     this.answering = true;
@@ -208,12 +263,29 @@ class ChatModel {
         method: "POST",
         redirect: "error",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, stream: true, max_tokens: most, cache_prompt: true, ...loaded.sampling, chat_template_kwargs: { enable_thinking: false } }),
+        body: JSON.stringify({
+          messages,
+          stream: true,
+          max_tokens: most,
+          cache_prompt: true,
+          ...((tools && loaded.careful) || loaded.sampling),
+          chat_template_kwargs: { enable_thinking: false },
+          ...(tools && { tools, tool_choice: loaded.picks ? "required" : "auto", parallel_tool_calls: true }),
+        }),
         signal,
       });
       if (!reply.ok) throw Error("The local model answered with " + reply.status + ".");
       const read = new TextDecoder();
       let rest = "";
+      const calls = [];
+      const wants = function* () {
+        for (const { name, args } of calls.splice(0).filter(Boolean))
+          try {
+            yield { call: { name, args: JSON.parse(args || "{}") } };
+          } catch {
+            // Cut off in the middle. Half a call is none.
+          }
+      };
       for await (const some of reply.body) {
         rest += read.decode(some, { stream: true });
         const lines = rest.split("\n");
@@ -221,11 +293,17 @@ class ChatModel {
         for (const line of lines) {
           if (!line.startsWith("data:")) continue;
           const data = line.slice(5).trim();
-          if (data === "[DONE]") return;
-          const piece = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (piece) yield piece;
+          if (data === "[DONE]") return void (yield* wants());
+          const { content, tool_calls: more = [] } = JSON.parse(data).choices?.[0]?.delta || {};
+          if (content) yield { text: content };
+          for (const { index = 0, function: part } of more || []) {
+            const call = (calls[index] ??= { name: "", args: "" });
+            call.name += part?.name || "";
+            call.args += part?.arguments || "";
+          }
         }
       }
+      yield* wants();
     } finally {
       this.answering = false;
       this.used = this.now();
