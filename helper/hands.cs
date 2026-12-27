@@ -155,6 +155,7 @@ static class Hands
             case "running": return Running(Convert.ToInt64(r["since"]));
             case "after": return After(Live(W(r)), N(r, "ms", 1400));
             case "window": return Arrange(Live(W(r)), S(r, "how"));
+            case "open": return Open(S(r, "target"), S(r, "with"));
             case "files": return Files(S(r, "find") ?? "", N(r, "max", 20));
             case "volume": return Volume(r);
             case "script": return Script(S(r, "app"), S(r, "code"));
@@ -1801,6 +1802,43 @@ static class Hands
         return info.Work;
     }
 
+    // ---- Opening things
+
+    // The desktop opens it, just as if it were clicked there. It then belongs to Windows and not to Marvis, so what
+    // people have added to the apps that they open themselves is in this one too.
+    static Dictionary<string, object> Open(string target, string with)
+    {
+        if (string.IsNullOrEmpty(target)) throw new Problem("There is nothing to open.");
+        Exception failed = null;
+        var thread = new Thread(() => { try { FromDesktop(target, with ?? ""); } catch (Exception e) { failed = e; } }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        // Windows can have a question first, such as about a download. That is no reason to open it twice.
+        if (thread.Join(5000) && failed != null) throw new Problem("The desktop couldn’t open that.");
+        return null;
+    }
+    static void FromDesktop(string target, string with)
+    {
+        // The desktop may only put what it opens in front if it's told so.
+        uint desktop;
+        GetWindowThreadProcessId(GetShellWindow(), out desktop);
+        AllowSetForegroundWindow(desktop);
+        object place = 0, none = null, found;
+        int window;
+        var windows = (IShellWindows)new ShellWindows();
+        if (windows.FindWindowSW(ref place, ref none, 8, out window, 1, out found) != 0 || found == null) throw new InvalidOperationException();
+        Guid browser = typeof(IShellBrowser).GUID, top = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"), any = new Guid("00020400-0000-0000-C000-000000000046");
+        object shell, items;
+        ((IServiceProvider)found).QueryService(ref top, ref browser, out shell);
+        IShellView view;
+        ((IShellBrowser)shell).QueryActiveShellView(out view);
+        view.GetItemObject(0, ref any, out items);
+        var application = items.GetType().InvokeMember("Application", BindingFlags.GetProperty, null, items, null);
+        var folder = "";
+        try { if (Path.IsPathRooted(target)) folder = Path.GetDirectoryName(target) ?? ""; } catch (ArgumentException) { }
+        application.GetType().InvokeMember("ShellExecute", BindingFlags.InvokeMethod, null, application, new object[] { target, with, folder, "", 1 });
+    }
+
     // ---- Files, by name
 
     static readonly HashSet<string> skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -2038,6 +2076,33 @@ static class Hands
     [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr p, out long began, out long ended, out long kernel, out long user);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr p, uint flags, StringBuilder path, ref int size);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out RECT value, int size);
+
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(uint pid);
+    [ComImport, Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")] class ShellWindows { }
+    [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    interface IShellWindows
+    {
+        void A(); void B(); void C(); void D(); void E(); void F(); void G(); void H();
+        [PreserveSig] int FindWindowSW([In] ref object place, [In] ref object root, int kind, out int window, int options, [MarshalAs(UnmanagedType.IDispatch)] out object found);
+    }
+    [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IServiceProvider
+    {
+        void QueryService(ref Guid service, ref Guid id, [MarshalAs(UnmanagedType.IUnknown)] out object found);
+    }
+    [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellBrowser
+    {
+        void A(); void B(); void C(); void D(); void E(); void F(); void G(); void H(); void I(); void J(); void K(); void L();
+        void QueryActiveShellView(out IShellView view);
+    }
+    [ComImport, Guid("000214E3-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellView
+    {
+        void A(); void B(); void C(); void D(); void E(); void F(); void G(); void H(); void I(); void J(); void K(); void L();
+        void GetItemObject(uint what, ref Guid id, [MarshalAs(UnmanagedType.IDispatch)] out object found);
+    }
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

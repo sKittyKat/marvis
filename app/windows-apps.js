@@ -62,6 +62,8 @@ async function openWindowsApp(
     exists = isFile,
     installed = registered,
     run = spawn,
+    // Has the desktop open it, and tells whether it did.
+    desktop,
   } = {},
 ) {
   if (!windowsApps.includes(name)) throw Error("Unsupported app");
@@ -94,13 +96,15 @@ async function openWindowsApp(
       app.label + " was not found in a standard Windows installation.",
     );
   try {
-    const child = run(file, args, {
-      detached: true,
-      stdio: "ignore",
-      shell: false,
-    });
-    await once(child, "spawn");
-    child.unref();
+    if (!(await desktop?.(app.id ? args[0] : file))) {
+      const child = run(file, args, {
+        detached: true,
+        stdio: "ignore",
+        shell: false,
+      });
+      await once(child, "spawn");
+      child.unref();
+    }
     // Store apps use Explorer to launch. It isn't the app that should get input.
     if (!app.id) return path.basename(file);
   } catch {

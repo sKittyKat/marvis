@@ -851,6 +851,24 @@ function reviewMode() {
 // Works in apps through their own controls. Its questions are the same as those
 // before a click, and Stop ends it the same way.
 const hands = new Hands();
+// Whether the desktop opened it, just as if it were clicked there.
+async function fromDesktop(target, more) {
+  if (!windows || !hands.available) return false;
+  try {
+    await hands.ask("open", { target, with: more }, { limit: 8000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function openLink(url) {
+  if (!(await fromDesktop(url))) await shell.openExternal(url);
+}
+async function openFile(file) {
+  if (await fromDesktop(file)) return;
+  const error = await shell.openPath(file);
+  if (error) throw Error(error);
+}
 const direct = new Direct({
   hands,
   asks: (step, item, kind) => guard.asks(step, item, kind),
@@ -891,11 +909,8 @@ const direct = new Direct({
       if (own && token === epoch && (busy || voice)) watchEscape();
     }
   },
-  link: (url) => shell.openExternal(url),
-  path: async (file) => {
-    const error = await shell.openPath(file);
-    if (error) throw Error(error);
-  },
+  link: openLink,
+  path: openFile,
   program: async (name) => {
     const text = name
       .toLowerCase()
@@ -904,7 +919,7 @@ const direct = new Direct({
     if (folders.includes(text)) return openProgram(text);
     installedApps.refresh();
     for (let i = 0; i < 30 && !installedApps.apps.length; i++) await delay(100);
-    if (installedApps.find(name)) return installedApps.launch(name);
+    if (installedApps.find(name)) return installedApps.launch(name, fromDesktop);
     if (windowsApps.includes(text) || programs[text]?.[1])
       return openProgram(text);
     throw Error("No app here is called “" + name + "”.");
@@ -1300,7 +1315,7 @@ handle("openLink", (address) => {
   const url = URL.parse(address);
   if (url?.protocol !== "https:" || url.username || url.password)
     throw Error("Marvis only opens secure web addresses.");
-  return shell.openExternal(url.href);
+  return openLink(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
 // The page “Memory”: what it knows, and the diary.
@@ -2819,38 +2834,39 @@ function restPointer() {
 }
 async function openProgram(name) {
   if (folders.includes(name)) {
-    const error = await shell.openPath(app.getPath(name));
-    if (error) throw Error("Could not open the " + name + " folder.");
-    return;
+    return openFile(app.getPath(name)).catch(() => {
+      throw Error("Could not open the " + name + " folder.");
+    });
   }
   if (linux) {
     await driver.launch(name);
     return;
   }
   if (process.platform === "win32" && windowsApps.includes(name))
-    return openWindowsApp(name);
+    return openWindowsApp(name, { desktop: fromDesktop });
   if (windows && !Object.hasOwn(programs, name))
-    return installedApps.launch(name);
+    return installedApps.launch(name, fromDesktop);
   const target = programs[name][mac ? 0 : 1];
   if (mac) {
     await promisify(execFile)("/usr/bin/open", ["-a", target]);
     return target + ".app";
   }
   if (target.endsWith(".exe")) {
-    await new Promise((resolve, reject) => {
-      const child = require("node:child_process").spawn(target, [], {
-        detached: true,
-        stdio: "ignore",
+    if (!(await fromDesktop(target)))
+      await new Promise((resolve, reject) => {
+        const child = require("node:child_process").spawn(target, [], {
+          detached: true,
+          stdio: "ignore",
+        });
+        child.once("error", reject);
+        child.once("spawn", () => {
+          child.unref();
+          resolve();
+        });
       });
-      child.once("error", reject);
-      child.once("spawn", () => {
-        child.unref();
-        resolve();
-      });
-    });
     // calc.exe hands off to a packaged app with a different executable.
     if (target !== "calc.exe") return target;
-  } else await shell.openExternal(target);
+  } else await openLink(target);
 }
 function programInFront(expected) {
   const app = frontApp();
@@ -4043,7 +4059,7 @@ const links = {
   voiceGuide: "https://github.com/sKittyKat/marvis#readme",
 };
 handle("getKey", (id) => {
-  if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);
+  if (Object.hasOwn(links, id)) return openLink(links[id]);
 });
 ipcMain.on("resize", (event, width, height) => {
   if (

@@ -139,13 +139,16 @@ class InstalledApps {
       .filter((name) => !never.test(name) && !/marvis|windows|webview|frame host|manager|helper|service|update/i.test(name));
     return [...new Set(said)].slice(0, 8);
   }
-  async launch(name) {
+  // `desktop` has Windows' desktop open it, and tells whether it did.
+  async launch(name, desktop) {
     const app = this.find(name);
     if (!app) throw Error("Unsupported app");
+    const target = app.id.startsWith("steam:") ? app.id : "shell:AppsFolder\\" + app.id;
+    if (await desktop?.(target)) return;
     try {
       const child = this.start(
         path.join(this.env.SystemRoot || "C:\\Windows", "explorer.exe"),
-        [app.id.startsWith("steam:") ? app.id : "shell:AppsFolder\\" + app.id],
+        [target],
         { detached: true, stdio: "ignore", shell: false },
       );
       await once(child, "spawn");
