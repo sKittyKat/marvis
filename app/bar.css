@@ -13,7 +13,7 @@
     height var(--motion-move) var(--ease-out) 20ms,
     opacity 220ms ease-out,
     transform var(--motion-move) var(--ease-out);
-  width: 240px;
+  width: 264px;
 }
 /* Before the bar opens, and while it closes. */
 #bar.away {
@@ -120,7 +120,8 @@
 }
 /* Always in the Tab order, but it takes no room until it’s needed. Then it
    takes room from the field, so the bar and the microphone stay put. */
-#gear {
+#gear,
+#mute:not(.on, .live) {
   margin-left: -9px;
   opacity: 0;
   overflow: hidden;
@@ -131,10 +132,17 @@
   width: 0;
 }
 .wide #gear,
-#gear:focus-visible {
+#gear:focus-visible,
+.wide #mute:not(.on, .live),
+#mute:not(.on, .live):focus-visible {
   margin-left: 0;
   opacity: 1;
   width: 30px;
+}
+/* The slash and the color say it, and so does the field beside it. */
+#mute.on {
+  background: var(--color-stop);
+  color: var(--color-on-light);
 }
 #carry {
   white-space: nowrap;

@@ -532,6 +532,14 @@ const pages = {
         attempt((on) => set("voice", on)),
       ),
       prefs.voice &&
+        section(
+          "microphone",
+          tr("Microphone"),
+          prefs.micMuted
+            ? tr("Muted")
+            : (prefs.microphone?.name ?? tr("Automatic")),
+        ),
+      prefs.voice &&
         prefs.speakers.length > 0 &&
         section(
           "speaker",
@@ -583,6 +591,58 @@ const pages = {
           attempt((on) => set("gameRisk", on)),
         ),
       hearing(),
+    ];
+  },
+  microphone() {
+    const { microphone: chosen, microphones, micMuted: muted } = prefs;
+    const { list, usual } = microphones;
+    const here = findMicrophone(list, chosen);
+    return [
+      toggles(
+        tr("Mute microphone"),
+        muted
+          ? "It’s closed, so Marvis can’t hear you. You can still type, and work goes on."
+          : "Closes it until you turn it on again. The bar has a button for it too.",
+        muted,
+        attempt((on) => set("micMuted", on)),
+      ),
+      !muted &&
+        h(
+          ".ln",
+          null,
+          h(
+            "div.whole",
+            null,
+            h("div", { id: "hears" }, "Say something"),
+            h("div.level", { id: "level", role: "meter", "aria-label": "How loud you are", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, h("i")),
+            h("small", null, "The bar moves while Marvis hears you. Nothing is saved or sent."),
+          ),
+        ),
+      slider(
+        tr("Volume"),
+        "Turn it up if Marvis often misses words, and down if you sound distorted.",
+        prefs.micLevel,
+        { min: 25, max: 300, step: 5, shows: (value) => value + " %", moves: levels.strength },
+        quietly((value) => set("micLevel", value)),
+      ),
+      h("p.lab", null, "Which one Marvis uses"),
+      choices(
+        "Which microphone Marvis uses",
+        [
+          { value: "", title: tr("Automatic"), detail: usual ? "The one Windows uses: " + usual : "The one Windows uses" },
+          ...list.map(({ id, name }) => ({ value: id, title: name })),
+          // It stays the one they chose, and is used again once it's back.
+          ...(chosen && !here
+            ? [{ value: chosen.id, title: chosen.name, detail: "Not connected. Until it’s back, Marvis uses the one Windows uses." }]
+            : []),
+        ],
+        chosen ? (here?.id ?? chosen.id) : "",
+        attempt((id) => {
+          const one = list.find((one) => one.id === id);
+          return set("microphone", one ? { id: one.id, name: one.name } : id ? chosen : null);
+        }),
+      ),
+      !list.length && tip("No microphone is connected.", "warn"),
     ];
   },
   speaker() {
@@ -1127,6 +1187,7 @@ const titles = {
   chat: ["Local model", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
+  microphone: ["Microphone", "voice"],
   speaker: ["How Marvis sounds", "voice"],
   language: ["Language", "voice"],
   memory: ["Memory", "main"],
@@ -1273,6 +1334,51 @@ function draw1(title, back, ...nodes) {
   );
 }
 const positions = new Map();
+// The level on the page Microphone. It listens only while that page is open.
+const levels = {
+  async follow() {
+    const wanted =
+      page === "microphone" && prefs.voice && !prefs.micMuted
+        ? [findMicrophone(prefs.microphones.list, prefs.microphone)?.id, prefs.microphones.usual].join()
+        : undefined;
+    if (this.now?.wanted === wanted) return;
+    this.end();
+    if (wanted === undefined) return;
+    const mine = (this.now = { wanted, heard: 0 });
+    try {
+      const mic = await openMicrophone();
+      if (this.now !== mine) return mic.getTracks().forEach((track) => track.stop());
+      mine.mic = mic;
+      mic.getAudioTracks()[0].onended = () => this.now === mine && this.end();
+      mine.context = new AudioContext();
+      mine.gain = amplified(mine.context, mic);
+      const meter = mine.context.createAnalyser();
+      meter.fftSize = 2048;
+      mine.gain.connect(meter);
+      const samples = new Float32Array(meter.fftSize);
+      mine.timer = setInterval(() => {
+        const node = $("level");
+        if (!node) return;
+        meter.getFloatTimeDomainData(samples);
+        const level = levelOf(samples);
+        node.firstChild.style.transform = `scaleX(${level.toFixed(3)})`;
+        node.setAttribute("aria-valuenow", String(Math.round(level * 100)));
+        if (level > 0.45) mine.heard++;
+        if (mine.heard === 4) mine.said = true;
+        if (mine.said && $("hears").textContent !== "Marvis hears you") $("hears").textContent = "Marvis hears you";
+      }, 60);
+    } catch {
+      if (this.now === mine && $("hears")) $("hears").textContent = "Marvis can’t open this microphone";
+    }
+  },
+  strength: (value) => levels.now?.gain && (levels.now.gain.gain.value = value / 100),
+  end() {
+    clearInterval(this.now?.timer);
+    this.now?.mic?.getTracks().forEach((track) => track.stop());
+    this.now?.context?.close();
+    this.now = undefined;
+  },
+};
 function go(next) {
   navigation++;
   checkError = false;
@@ -1283,6 +1389,8 @@ function go(next) {
   if (back === from) positions.set(from, settings.scrollTop);
   page = next;
   draw1(title, back, pages[next]());
+  if (next === "microphone") tellMicrophones();
+  levels.follow();
   // Fit the page with or without the command bar before scrollTop is clamped.
   // Deeper pages come from the right, and going back comes from the left.
   if (next !== from)
@@ -1326,6 +1434,7 @@ function closeSettings() {
   $("settings").replaceChildren();
   panel.classList.remove("paged");
   page = "";
+  levels.end();
   refresh();
   input.focus();
 }
@@ -1339,6 +1448,7 @@ function settingsBack() {
 function applyPrefs(next) {
   prefs = next;
   input.lang = prefs.language === "auto" ? "" : prefs.language;
+  useMicrophone();
   refresh();
   if (
     !page ||
@@ -1351,6 +1461,7 @@ function applyPrefs(next) {
   const at = list().indexOf(document.activeElement);
   const [title, back] = titles[page] || [];
   draw1(title, back, pages[page]());
+  levels.follow();
   $("settings").scrollTop = top;
   list()[at]?.focus({ preventScroll: true });
 }
@@ -1395,6 +1506,7 @@ marvis
     )
       marvis.send("warm");
     settled = true;
+    tellMicrophones();
     offer();
     await listenOnOpen();
   })

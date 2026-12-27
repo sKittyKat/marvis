@@ -9,6 +9,8 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Has a character.** Calm, warm and a little dry. It says “On it” when something takes longer, and starts to answer while the rest is still being written. Add your own wishes in Settings, under Instructions.
 - **Listens on after an answer.** Follow up within about nine seconds without saying its name. Then it waits for “Marvis” again.
 - **Ignores you when you ask.** Say “Marvis, ignore me” before you talk to somebody else, also in the middle of its work. It finishes what it's doing without reacting to a word, until you say “Marvis, listen” or “Marvis, I'm back”. Then it tells you what it finished. “Ignore me for ten minutes” works too, and so does the menu beside the clock. “Marvis, stop” still stops it.
+- **Mutes when you want.** The microphone button in the bar closes the microphone at once, and it stays closed, also after a restart, until you click it again. What Marvis is doing goes on, reminders still come, and you can type. It's in the tray menu too, or say “mute your microphone”.
+- **Uses the microphone you pick.** Settings, Voice, Microphone: choose one, set how loud it is, and see whether Marvis hears you. If yours is unplugged, Marvis uses the one Windows uses until it's back. Or say “use my headset microphone”.
 - **Knows when you're in a call.** While Discord, Teams, Zoom, WhatsApp, a browser or another call app uses the microphone, only what starts with “Marvis” counts, so your call doesn't disturb its work. You can turn that off in Settings, under Voice.
 - **Lets you talk over it.** Start to speak while it answers and it goes quiet, listens, and hears you from your first word. “Mm-hmm” or “okay” doesn't stop it. When it isn't listening for a follow-up, only “Marvis” or “stop” does. It tells your voice from its own on your computer.
 - **Remembers.** Tell it “remember that my sister is Maya”, or “when I say the usual, I mean open Spotify”. It also picks up lasting things you mention, and keeps a diary of what you asked and what came of it, so “do that again” or “the file from yesterday” makes sense. See [What it remembers](#what-it-remembers).
@@ -136,6 +138,7 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/chat-model.js`, `helper/keep.cs` | the model on this computer |
 | `app/local-mode.js` | what stays on this computer, and the small jobs the local model does there |
 | `app/own.js` | changing its own settings |
+| `app/mic.js` | the list of microphones, and how loud one is |
 | `app/brain.js` | what it remembers |
 | `app/plans.js`, `app/when.js` | reminders, timers, routines and watching |
 | `app/voice.js`, `helper/voice.json` | Marvis's own voice |

@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-25 15:48 · 60 completed · 0 in progress · 1 not started
+Updated 2026-12-27 23:12 · 62 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -90,3 +90,5 @@ Updated 2026-12-25 15:48 · 60 completed · 0 in progress · 1 not started
 | 59 | Optional local model for plain conversation, with switch, model choice and Claude as fallback | Completed | 2026-12-25 05:12 |
 | 60 | Marvis changes its own settings when asked, says what changed, and can put it back | Completed | 2026-12-25 05:12 |
 | 61 | Real local mode: once or until switched off, asks before Claude, truthful about which model | Completed | 2026-12-25 15:36 |
+| 62 | Open apps, links and files through the desktop, so they don't belong to Marvis and window add-ons reach them (1.8.1) | Completed | 2026-12-25 23:17 |
+| 63 | Mute button for the microphone, and microphone settings: which one, volume, level (1.9.0) | Completed | 2026-12-27 23:12 |

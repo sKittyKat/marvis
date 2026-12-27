@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("marvis", {
         "command",
         "next",
         "warm",
+        "microphones",
       ].includes(name)
     )
       ipc.send(name, ...args);

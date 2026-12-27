@@ -11,6 +11,8 @@ const icon = (body) => {
 const icons = {
   go: '<path d="m9.5 6 6 6-6 6"/>',
   mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  muted:
+    '<path d="M15 10.500V6a3 3 0 0 0-5.800-1.100M9 9v3a3 3 0 0 0 4.600 2.500M5 11a7 7 0 0 0 11 5.700M19 11a7 7 0 0 1-.7 3.100M12 18v3M4 4l16 16"/>',
   back: '<path d="m14.5 6-6 6 6 6"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none"/>',
   gear: '<path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
@@ -101,6 +103,21 @@ function toggles(title, detail, on, change, props) {
     }
   };
   return node;
+}
+// A value on a line. It follows the hand at once and is saved on letting go.
+function slider(title, detail, value, { min, max, step, shows, moves }, change) {
+  const now = h("span", null, shows(value));
+  const node = h("input.range", { type: "range", min, max, step, value: String(value), "aria-label": title, "aria-valuetext": shows(value) });
+  const fill = () => node.style.setProperty("--at", ((node.value - min) / (max - min)) * 100 + "%");
+  fill();
+  node.oninput = () => {
+    now.textContent = shows(+node.value);
+    node.setAttribute("aria-valuetext", now.textContent);
+    fill();
+    moves?.(+node.value);
+  };
+  node.onchange = () => change(+node.value);
+  return h(".ln.tall", null, h("div.whole", null, h("div.top", null, title, h("span.r", null, now)), node, detail && h("small", null, detail)));
 }
 // One choice at a time. Arrow keys move, as in any radio group.
 function choose(group, options, current, change) {

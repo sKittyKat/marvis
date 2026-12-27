@@ -3,11 +3,12 @@ const input = $("prompt");
 const panel = $("bar");
 const closeReply = $("close-reply");
 let practice = "";
-const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
+const lastBarButton = () => ["go", "mute", "gear"].map($).find((one) => !one.hidden);
 const wave = new Wave($("wave"));
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
+$("mute").append(draw("muted"));
 
 let prefs,
   lesson,
@@ -35,15 +36,17 @@ video.muted = true;
 
 // The window is transparent, so it must never be larger than what is drawn.
 // Grow it before the bar grows and shrink it after, or the edges are cut off.
-let size = { width: 240, height: 42 },
+let size = { width: 264, height: 42 },
   shrink;
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   // Pointing at the bar shows Settings in the field's room. Growing from the
   // center would move the microphone out from under the pointer.
-  if (mode === "idle" && (!hint || input.value)) return input.value ? 320 : 240;
-  if (mode === "listening" && !said) return 190;
+  if (mode === "idle" && (!hint || input.value)) return input.value ? 320 : 264;
+  // Its button and the gap beside it.
+  const mute = mode === "idle" || $("mute").hidden ? 0 : 39;
+  if (mode === "listening" && !said) return 190 + mute;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
   const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
@@ -51,7 +54,7 @@ function wantedWidth() {
     400,
     Math.max(
       220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118),
+      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118) + mute,
     ),
   );
 }
@@ -128,6 +131,7 @@ function refresh() {
   const running =
     voice || busy || ["listening", "working", "waiting"].includes(mode);
   const recording = mode === "recording";
+  const muted = mayMute() && !!prefs.micMuted;
   panel.classList.toggle(
     "wide",
     idle && (over || typed || !$("settings").hidden),
@@ -144,7 +148,9 @@ function refresh() {
     : hasReply
       ? tr("Ask a follow-up…")
       : hint ||
-        (ignored
+        (muted
+          ? tr("Microphone muted")
+          : ignored
           ? tr("Ignoring what you say")
           : prefs?.oneWindow
             ? tr("One window only")
@@ -171,16 +177,25 @@ function refresh() {
   $("go").hidden =
     running || recording || ["paused", "done"].includes(mode)
       ? true
-      : voiceOff && !typed;
+      : (voiceOff || muted) && !typed;
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
   $("go").title = tr(typed ? "Send" : "Start listening");
   $("go").setAttribute("aria-label", $("go").title);
+  // Muted, it stays in sight. Otherwise it's there while the microphone is on,
+  // and in a waiting bar only for a pointer, as Settings is.
+  $("mute").hidden = !mayMute() || !(idle || muted || mode === "listening" || (voice && mode === "working"));
+  $("mute").classList.toggle("on", muted);
+  $("mute").classList.toggle("live", !idle);
+  $("mute").title = tr(muted ? "Unmute microphone" : "Mute microphone");
+  $("mute").setAttribute("aria-label", $("mute").title);
+  $("mute").setAttribute("aria-pressed", String(muted));
   if (mode === "listening" || talks()) wave.start();
   else wave.stop();
   fit();
 }
+const mayMute = () => !!prefs?.onboarded && prefs.voice !== false && !prefs.oneWindow && !prefs.wayland && !lesson;
 function show(next, text = "") {
   clearTimeout(doneTimer);
   clearInterval(recordTimer);
@@ -554,11 +569,7 @@ function releaseDisplay() {
 function reset() {
   version++;
   releaseDisplay();
-  clearTimeout(audioTimer);
-  context?.close();
-  context = null;
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = null;
+  closeMicrophone();
   voice = audioReady = busy = waiting = false;
   if (doze?.given) endDoze();
   setTimeout(startDoze, 300);
@@ -568,9 +579,28 @@ function reset() {
 // While the bar waits, the sound goes to the main process, which looks for
 // “Marvis” on this computer. The request then goes on with this microphone,
 // so nothing said right after it is lost.
-const microphone = {
-  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-};
+const microphone = { channelCount: 1, echoCancellation: true, noiseSuppression: true };
+// The one they chose, and while that isn't connected the one the system uses.
+async function openMicrophone() {
+  const open = (more) => navigator.mediaDevices.getUserMedia({ audio: { ...microphone, ...more } });
+  if (!prefs?.microphone) return open();
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const found = findMicrophone(microphoneList(devices).list, prefs.microphone);
+  if (!found) return open();
+  return open({ deviceId: { exact: found.id } }).catch(() => open());
+}
+// Its sound, as loud as they set it.
+const strength = () => (prefs?.micLevel ?? 100) / 100;
+function amplified(context, mic) {
+  const gain = context.createGain();
+  gain.gain.value = strength();
+  context.createMediaStreamSource(mic).connect(gain);
+  return gain;
+}
+async function tellMicrophones() {
+  const devices = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []);
+  if (devices) marvis.send("microphones", microphoneList(devices));
+}
 let dozes = false,
   doze;
 function endDoze(keep) {
@@ -580,10 +610,10 @@ function endDoze(keep) {
   if (!keep) old?.stream?.getTracks().forEach((t) => t.stop());
 }
 async function startDoze() {
-  if (!dozes || doze || voice || starting !== undefined) return;
+  if (!dozes || doze || voice || starting !== undefined || prefs?.micMuted) return;
   const mine = (doze = { at: performance.now() });
   try {
-    const mic = await navigator.mediaDevices.getUserMedia(microphone);
+    const mic = await openMicrophone();
     if (doze !== mine) return mic.getTracks().forEach((t) => t.stop());
     mine.stream = mic;
     // It only listens, so it leaves the speakers alone.
@@ -599,10 +629,8 @@ async function startDoze() {
       mine.at = performance.now();
       marvis.send("wake", data, played());
     };
-    mine.context
-      .createMediaStreamSource(mic)
-      .connect(node)
-      .connect(mine.context.destination);
+    mine.gain = amplified(mine.context, mic);
+    mine.gain.connect(node).connect(mine.context.destination);
     await mine.context.resume();
   } catch {
     // No microphone right now. The check below tries again.
@@ -618,6 +646,7 @@ let plugged;
 navigator.mediaDevices?.addEventListener?.("devicechange", () => {
   clearTimeout(plugged);
   plugged = setTimeout(() => {
+    tellMicrophones();
     if (doze && !doze.given) endDoze();
     startDoze();
   }, 1000);
@@ -633,41 +662,78 @@ async function startVoice(automatic, trialId) {
   const session = await marvis.invoke("voice", automatic, trialId);
   if (v !== version || !session) return;
   voice = true;
+  rate = session.rate || 24000;
   show("listening");
-  const mic =
-    borrowDoze() ?? (await navigator.mediaDevices.getUserMedia(microphone));
-  if (v !== version) {
+  await hear(borrowDoze());
+  if (v === version && session.capture) {
+    try {
+      await capture();
+    } catch (error) {
+      // Cancelling one screen request leaves the microphone running.
+      if (error !== screenCancelled) throw error;
+    }
+  }
+}
+// The sound of a voice session: when it starts, with another microphone, and
+// again after it was muted. Only the last one counts.
+let rate = 24000,
+  gain,
+  turn = 0;
+function closeMicrophone() {
+  turn++;
+  clearTimeout(audioTimer);
+  context?.close().catch(() => {});
+  context = gain = null;
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+// Muted, the microphone is closed for real. What Marvis is doing goes on.
+function deafen() {
+  if (doze) endDoze();
+  closeMicrophone();
+  audioReady = false;
+}
+async function hear(mic) {
+  const v = version;
+  if (!mic) closeMicrophone();
+  const mine = ++turn;
+  const gone = () => v !== version || mine !== turn;
+  mic ??= await openMicrophone();
+  if (gone()) {
     mic.getTracks().forEach((t) => t.stop());
     return;
   }
   stream = mic;
   function audioFailed() {
-    if (v !== version) return;
+    if (gone()) return;
     marvis.send("stop", "microphone");
     // Drop queued audio and release capture before the main process replies.
     reset();
   }
   const track = mic.getAudioTracks()[0];
   if (!track || track.readyState === "ended") return audioFailed();
-  track.onended = audioFailed;
+  // Unplugged, the one the system uses goes on for it.
+  track.onended = () => gone() || hear().catch(audioFailed);
   // Even complete silence produces a block every 20 ms. Start the deadline
   // after permission is granted, and avoid scheduling a timer per block.
   let lastBlock = performance.now();
   function checkAudio() {
-    if (v !== version) return;
+    if (gone()) return;
     const remaining = 5000 - (performance.now() - lastBlock);
     if (remaining <= 0) return audioFailed();
     audioTimer = setTimeout(checkAudio, remaining);
   }
   checkAudio();
-  const rate = session.rate || 24000;
-  context = new AudioContext({ sampleRate: rate });
-  await context.audioWorklet.addModule("audio.js");
-  if (v !== version) return;
-  const processor = new AudioWorkletNode(context, "pcm");
+  const own = (context = new AudioContext({ sampleRate: rate }));
+  await own.audioWorklet.addModule("audio.js").catch((error) => {
+    // Closed while it was loading.
+    if (!gone()) throw error;
+  });
+  if (gone()) return;
+  const processor = new AudioWorkletNode(own, "pcm");
   processor.onprocessorerror = audioFailed;
   processor.port.onmessage = ({ data }) => {
-    if (!voice || v !== version) return;
+    if (!voice || gone()) return;
     if (data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
     if (doze) endDoze(doze.given);
@@ -679,19 +745,26 @@ async function startVoice(automatic, trialId) {
     if (!saying?.heard) wave.set(loudness(data));
     marvis.send("audio", data, played());
   };
-  context
-    .createMediaStreamSource(stream)
-    .connect(processor)
-    .connect(context.destination);
-  await context.resume();
-  if (v === version && session.capture) {
-    try {
-      await capture();
-    } catch (error) {
-      // Cancelling one screen request leaves the microphone running.
-      if (error !== screenCancelled) throw error;
-    }
-  }
+  gain = amplified(own, mic);
+  gain.connect(processor).connect(own.destination);
+  await own.resume().catch(() => {});
+}
+// Muted or not, which microphone and how loud, as Settings has it now.
+let micWas = {};
+function useMicrophone() {
+  const { micMuted: muted = false, microphone: chosen } = prefs;
+  for (const node of [doze?.gain, gain]) if (node) node.gain.value = strength();
+  const was = micWas;
+  micWas = { muted, id: chosen?.id };
+  if (muted) return was.muted || deafen();
+  const other = was.id !== micWas.id;
+  if (voice && (was.muted || (other && stream)))
+    return void hear().catch(() => {
+      marvis.send("stop", "microphone");
+      reset();
+    });
+  if (other && doze && !doze.given) endDoze();
+  startDoze();
 }
 $("command").onsubmit = async (e) => {
   e.preventDefault();
@@ -717,7 +790,7 @@ let starting;
 // request may replace that error.
 let startErrorTimer;
 async function beginVoice(automatic = false, trialId) {
-  if (lesson || starting === version) return;
+  if (lesson || starting === version || (prefs?.micMuted && trialId === undefined)) return;
   clearTimeout(startErrorTimer);
   if ($("sheet").dataset.kind === "offer") closeSheet();
   const requested = (starting = version);
@@ -746,7 +819,8 @@ async function listenOnOpen() {
     prefs.oneWindow ||
     !prefs.onboarded ||
     !prefs.configured ||
-    !prefs.autoListen
+    !prefs.autoListen ||
+    prefs.micMuted
   )
     return;
   if (!["ready", "test"].includes(prefs.permissions.mic)) return;
@@ -780,6 +854,12 @@ closeReply.onclick = () => {
   marvis.send("hide");
 };
 $("stop").onclick = () => marvis.send("stop");
+$("mute").onclick = () => {
+  const muted = !prefs.micMuted;
+  // At once, and not only when it is saved.
+  if (muted) deafen();
+  set("micMuted", muted).catch(fail);
+};
 $("carry").onclick = () => marvis.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;

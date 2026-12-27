@@ -466,6 +466,57 @@ button.ln:disabled {
 .chips button:hover {
   background: var(--color-fill-hover);
 }
+/* A line with its title and value above something as wide as the page. */
+.ln .whole {
+  flex: 1;
+}
+.ln .top {
+  display: flex;
+}
+.ln .top .r {
+  margin-left: auto;
+}
+.range {
+  --at: 0%;
+  appearance: none;
+  background: none;
+  display: block;
+  height: 26px;
+  margin: 2px 0;
+  outline: 0;
+  width: 100%;
+}
+.range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--color-accent) var(--at), var(--color-off) var(--at));
+  border-radius: 3px;
+  height: 5px;
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--color-primary);
+  border-radius: 50%;
+  height: 17px;
+  margin-top: -6px;
+  width: 17px;
+}
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--color-ice);
+}
+.level {
+  background: var(--color-off);
+  border-radius: 3px;
+  height: 6px;
+  margin: 9px 0 7px;
+  overflow: hidden;
+}
+.level i {
+  background: var(--color-ok);
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 90ms linear;
+}
 .tip {
   color: var(--color-text-2);
   font-size: var(--size-caption);

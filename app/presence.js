@@ -21,6 +21,7 @@ function entries({
   busy,
   listening,
   ignoring,
+  muted,
   fix,
   keys,
   updates,
@@ -48,6 +49,12 @@ function entries({
       ignoring
         ? { id: "heed", label: tr("Listen to me again") }
         : { id: "ignore", label: tr("Ignore what I say") },
+    );
+  if (muted !== undefined)
+    list.push(
+      muted
+        ? { id: "unmute", label: tr("Unmute microphone") }
+        : { id: "mute", label: tr("Mute microphone") },
     );
   list.push({ line: true });
   if (skips !== undefined)

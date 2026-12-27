@@ -1140,8 +1140,43 @@ function change(name, value) {
   refreshSettings();
   return settings();
 }
-// Says whether the next request needs a new session for it.
-function save(name, value) {
+// Muted, nothing reaches Marvis from the microphone. The bar closes it, and here
+// what was half said is dropped. What Marvis is doing and saying goes on.
+const muted = () => config.micMuted === true && config.voice !== false;
+function hush(asked) {
+  if (muted()) {
+    live?.speech?.reset();
+    wake.reset();
+    over.rest();
+    hearing = false;
+    if (!asked) endMuted();
+  }
+  mind();
+  presence?.setToolTip(voice || games?.on || busy ? listeningTip() : restingTip());
+}
+// The voice session ends once there is nothing left to do or to say.
+function endMuted() {
+  if (!muted() || !voice || busy) return;
+  if (saying || speaking) return void setTimeout(endMuted, 300);
+  stop("", true);
+}
+const restingTip = () => (muted() ? tr("Marvis · Microphone muted") : "Marvis");
+// The microphones that are plugged in, as the bar's page sees them.
+let microphones = { list: [], usual: "" };
+ipcMain.on("microphones", (event, found) => {
+  if (!fromBar(event) || !Array.isArray(found?.list)) return;
+  const text = (value) => (typeof value === "string" ? value.slice(0, 300) : "");
+  const next = {
+    list: found.list.slice(0, 40).map((one) => ({ id: text(one?.id), name: text(one?.name) })).filter(({ id, name }) => id && name),
+    usual: text(found.usual),
+  };
+  if (JSON.stringify(next) === JSON.stringify(microphones)) return;
+  microphones = next;
+  refreshSettings();
+});
+// Says whether the next request needs a new session for it. They `asked` Marvis
+// itself, and what it says about that comes first.
+function save(name, value, asked = false) {
   const next = setOption(config, name, value);
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
@@ -1153,6 +1188,9 @@ function save(name, value) {
   // Claude does the next one again, so it gets ready now.
   if (name === "localMode" && !value) live?.linked?.();
   if (name === "speaker") speaker?.use(value);
+  // Who turns Voice on wants to be heard.
+  if (name === "voice" && value && config.micMuted) write({ ...config, micMuted: false });
+  if (name === "micMuted" || name === "voice") hush(asked);
   return [
     "language",
     "preferences",
@@ -1179,10 +1217,16 @@ const own = new Own({
     else if (name === "model") {
       write({ ...config, models: { ...config.models, claude: value } });
       renew();
-    } else if (save(name, value)) renew();
+    } else if (name === "microphone") {
+      const one = [...microphones.list, config.microphone].find((one) => one?.id === value);
+      if (value && !one) throw Error("That microphone isn’t connected right now.");
+      save(name, one ? { id: one.id, name: one.name } : null);
+    } else if (save(name, value, true)) renew();
     refreshSettings();
   },
   log: (next) => (next ? write({ ...config, ownChanges: next }) : config.ownChanges || []),
+  // “Mute my microphone” in a call is about the call.
+  inCall: () => theirCall,
 });
 function settings() {
   if (waylandOnly)
@@ -1239,6 +1283,10 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    micMuted: config.micMuted === true,
+    micLevel: config.micLevel ?? 100,
+    microphone: config.microphone || null,
+    microphones,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
@@ -1841,7 +1889,7 @@ function presenceState() {
     tr,
     keys: labels(shortcut),
     busy: busy || reviewing(),
-    listening: waylandOnly || config.voice === false ? undefined : voice,
+    listening: waylandOnly || config.voice === false || (muted() && !voice) ? undefined : voice,
     updates: !waylandOnly,
     updateReady: !!updates.ready,
     settings: !waylandOnly,
@@ -1849,12 +1897,16 @@ function presenceState() {
   };
   if (waylandOnly) return state;
   if (config.onboarded) state.skips = reviewMode() === "never";
-  if (whisper && config.onboarded && config.voice !== false) state.ignoring = !!ignoring;
+  if (config.onboarded && config.voice !== false) {
+    state.muted = muted();
+    if (whisper && !muted()) state.ignoring = !!ignoring;
+  }
   const off = (text, label, id) =>
     Object.assign(state, { kind: "warn", text: tr(text), fix: { id, label } });
   const { mic, input, screen } = permissionState();
   if (reviewing())
     Object.assign(state, { kind: "warn", text: tr("Waiting for you") });
+  else if (muted() && !busy) state.text = tr("Microphone muted");
   else if (ignoring && !busy) Object.assign(state, { kind: "busy", text: tr("Ignoring what you say") });
   else if (busy)
     Object.assign(state, { kind: "busy", text: doingNow || tr("Working") });
@@ -1882,6 +1934,7 @@ function choose(id) {
   if (id === "skips") return skipQuestions(reviewMode() !== "never");
   if (id === "ignore") return void ignore();
   if (id === "heed") return void heed();
+  if (id === "mute" || id === "unmute") return void change("micMuted", id === "mute");
   // Settings has boxes to type in, such as for a key. While Marvis listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
@@ -2456,7 +2509,7 @@ function stop(message = "", keep = false) {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip(games?.on ? listeningTip() : "Marvis");
+  presence?.setToolTip(games?.on ? listeningTip() : restingTip());
   globalShortcut.unregister("Escape");
   ui("reset", keep);
   if (blocked) {
@@ -2465,6 +2518,7 @@ function stop(message = "", keep = false) {
   } else if (message) problem(message);
 }
 function listeningTip() {
+  if (muted()) return busy ? tr("Marvis · Working") : restingTip();
   if (ignoring) return tr("Marvis · Ignoring what you say");
   if (games?.on) return tr("Marvis · Game mode");
   return liveModels[provider()] || provider() === "minicpm"
@@ -2515,7 +2569,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis");
+  presence?.setToolTip(voice || games?.on ? listeningTip() : restingTip());
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -2548,6 +2602,8 @@ function finish(message, kind = "done") {
   setTimeout(() => {
     if (token !== epoch || busy || hearing || reviewing() || talking()) return;
     if (words) say(words, false, { after });
+    // Nobody can follow up on it with a muted microphone.
+    if (voice && muted()) return void setTimeout(endMuted, 1000);
     if (!voice || !minding || kind === "missed" || lesson || numbers.active)
       return void (ignoring && voice && stop("", true));
     // In a call, what follows is hardly for Marvis.
@@ -4122,7 +4178,7 @@ function heed() {
   ignoring = undefined;
   wake.reset();
   ui("ignoring", false);
-  presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis");
+  presence?.setToolTip(voice || games?.on ? listeningTip() : restingTip());
   return kept || "";
 }
 // Words while it works. “Ignore me” isn't a new request, so the work goes on.
@@ -4205,7 +4261,7 @@ function startGames() {
       tellGame(words);
       if (begun && games.on) learnGame();
     },
-    changed: () => presence?.setToolTip(voice || games?.on ? listeningTip() : "Marvis"),
+    changed: () => presence?.setToolTip(voice || games?.on ? listeningTip() : restingTip()),
     // Escape is Marvis's own stop key while it works. In a game it's the menu.
     escaping: () => {
       if (!globalShortcut.isRegistered("Escape")) return;
@@ -4297,6 +4353,7 @@ function mind() {
     !waylandOnly &&
     !!config.onboarded &&
     config.voice !== false &&
+    !config.micMuted &&
     minds() &&
     !locked &&
     !setup?.active &&
@@ -4525,7 +4582,8 @@ ipcMain.on("wake", (event, bytes, played) => {
 });
 ipcMain.on("audio", (_, bytes, played) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  // A block can still be on its way when they mute.
+  if (!voice || config.micMuted) return;
   // Its own “Say Marvis, listen” isn't somebody who says it.
   if (ignoring) return void (saying || wake.audio(bytes));
   if (saying || over.active) {
@@ -4579,7 +4637,7 @@ async function startListening(requested, automatic) {
   }
   if (lesson) return;
   if (waylandOnly) throw Error(localOnlyMessage);
-  if (config.voice === false) return;
+  if (config.voice === false || config.micMuted) return;
   if (!configured()) {
     setup.open("ai");
     return;
