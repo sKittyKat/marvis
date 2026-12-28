@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const view = $("view");
 const scene = new Sky($("sky"));
 $("close").append(draw("close"));
+$("small").append(icon('<path d="M5 12h14"/>'));
 
 let prefs,
   step = "welcome",
@@ -136,7 +137,11 @@ function go(next, problem = "") {
   step = next;
   if (next !== "access" || problem) accessChecked = false;
   scene.climb(heights[next]);
+  // The last screen is above the clouds, in daylight.
+  const { classList } = document.documentElement;
   $("win").classList.toggle("bright", next === "ready");
+  classList.toggle("day", next === "ready");
+  classList.toggle("night", next !== "ready");
   rail();
   marvis.send("step", next);
   screens[next]();
@@ -180,7 +185,7 @@ const screens = {
     const canvas = h("canvas");
     const stop = h("i.rnd.stop", { "aria-hidden": "true" }, draw("stop"));
     const bar = h(
-      ".sample.surface",
+      ".sample",
       { "aria-hidden": "true" },
       h("img", { src: "../assets/icon.svg", alt: "" }),
       text,
@@ -1364,7 +1369,7 @@ function heard({ text, scroll, failed, reason }) {
   const roll = $("roll");
   const room = roll.parentElement.clientHeight;
   const far = Math.max(0, roll.scrollHeight - room);
-  roll.style.transform = `translateY(${-Math.min(far, 294)}px)`;
+  roll.style.transform = `translateY(${-Math.min(far, 282)}px)`;
   view.querySelector("h1").textContent = tr("It heard you");
   $("sub").textContent = tr(
     "That happened on {computer}. The sound was never saved or sent.",
@@ -1496,6 +1501,7 @@ marvis.on((name, data) => {
   }
 });
 $("close").onclick = () => marvis.send("close");
+$("small").onclick = () => marvis.send("minimize");
 document.onkeydown = (event) => {
   if (event.isComposing) return;
   if (event.key === "Enter" && event.target === view.querySelector("h1"))

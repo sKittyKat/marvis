@@ -1,29 +1,29 @@
-/* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
+/* The bar, a glass capsule as Search on the Mac, and the card that opens
+   below it: an answer, a notification or Settings. */
 #bar {
   --command-height: 42px;
-  border-radius: var(--radius-sheet);
+  --gap: 8px;
   margin: 0 auto;
-  /* Nothing inside can scroll the bar itself while it is still growing. */
-  overflow: clip;
   position: relative;
   transform-origin: 50% 0;
   /* The window makes room first. */
   transition:
-    width var(--motion-move) var(--ease-out) 20ms,
-    height var(--motion-move) var(--ease-out) 20ms,
-    opacity 220ms ease-out,
-    transform var(--motion-move) var(--ease-out);
+    width var(--motion-arrive) var(--ease-out) 20ms,
+    height var(--motion-arrive) var(--ease-out) 20ms,
+    opacity 130ms ease-out,
+    transform var(--motion-quick) var(--ease-out);
   width: 264px;
 }
-/* Before the bar opens, and while it closes. */
+/* Search on the Mac starts a little too wide and settles, and leaves a
+   little smaller. */
 #bar.away {
   opacity: 0;
-  transform: translateY(-12px) scale(0.94);
+  transform: scale(0.97);
   transition:
-    width var(--motion-move) var(--ease-out) 20ms,
-    height var(--motion-move) var(--ease-out) 20ms,
+    width var(--motion-arrive) var(--ease-out) 20ms,
+    height var(--motion-arrive) var(--ease-out) 20ms,
     opacity 150ms ease-in,
-    transform 170ms ease-in;
+    transform 150ms ease-in;
 }
 /* What changes in the row fades in instead of popping up. */
 #command > :is(#prompt, #words, #wave, #rec, #mark, #carry) {
@@ -31,7 +31,7 @@
 }
 #command > .rnd:not(#gear) {
   transition:
-    background var(--motion-quick),
+    background var(--motion-hover),
     opacity 260ms ease-out,
     transform 260ms var(--ease-out);
 }
@@ -53,10 +53,12 @@
 }
 #command {
   align-items: center;
+  border-radius: 21px;
   display: flex;
   gap: 9px;
   height: var(--command-height);
-  padding: 0 6px 0 7px;
+  overflow: clip;
+  padding: 0 7px 0 8px;
 }
 #bar.moving,
 #bar.moving * {
@@ -64,10 +66,13 @@
 }
 #command img {
   cursor: grab;
-  border-radius: var(--radius-small);
   flex: none;
   height: 28px;
   width: 28px;
+}
+#prompt,
+#words {
+  font-size: 15px;
 }
 #prompt {
   background: none;
@@ -84,7 +89,6 @@
 }
 #words {
   flex: 1;
-  letter-spacing: -0.01em;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -110,13 +114,20 @@
 .heard #wave {
   flex-grow: 0.0001;
 }
+/* Red, as wherever the Mac records. */
 #rec {
-  background: var(--color-stop);
+  animation: blink 1.6s ease-in-out infinite;
+  background: var(--color-red);
   border-radius: 50%;
   flex: none;
-  height: 9px;
+  height: 10px;
   margin: 0 2px;
-  width: 9px;
+  width: 10px;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
 }
 /* Always in the Tab order, but it takes no room until it’s needed. Then it
    takes room from the field, so the bar and the microphone stay put. */
@@ -126,6 +137,7 @@
   opacity: 0;
   overflow: hidden;
   transition:
+    background var(--motion-hover),
     margin var(--motion-quick) var(--ease-out),
     opacity var(--motion-quick),
     width var(--motion-quick) var(--ease-out);
@@ -137,61 +149,118 @@
 #mute:not(.on, .live):focus-visible {
   margin-left: 0;
   opacity: 1;
-  width: 30px;
+  width: 28px;
 }
 /* The slash and the color say it, and so does the field beside it. */
 #mute.on {
-  background: var(--color-stop);
-  color: var(--color-on-light);
+  background: var(--color-red);
+  color: white;
 }
 #carry {
   white-space: nowrap;
 }
 
+/* The card is as high as the room below the bar, so both move as one. */
+#card {
+  border-radius: var(--radius-sheet);
+  bottom: 0;
+  left: 0;
+  overflow: clip;
+  position: absolute;
+  right: 0;
+  top: calc(var(--command-height) + var(--gap));
+}
+#card:not(:has(> section:not([hidden]))) {
+  box-shadow: none;
+}
+#card[data-pane="card"] {
+  border-radius: var(--radius-card);
+}
 #sheet,
 #settings {
-  margin-left: calc(50% - var(--wide, 352px) / 2);
-  max-height: calc(var(--room) - var(--command-height));
+  margin-left: calc(50% - var(--wide, 360px) / 2);
+  max-height: calc(var(--room) - var(--command-height) - var(--gap));
   overflow: auto;
-  width: var(--wide, 352px);
   overscroll-behavior: contain;
-  padding: 4px 16px 16px;
+  width: var(--wide, 360px);
+}
+#sheet {
+  padding: 14px 18px 16px;
+}
+#sheet:is([data-kind="notice"], [data-kind="offer"], [data-kind="update"]) {
+  padding: 13px 14px 14px;
 }
 #settings {
   /* Each page restores its own scroll position when its contents change. */
   overflow-anchor: none;
-  padding-bottom: 8px;
+  padding: 12px 12px 2px;
 }
 /* The same page change hides the command and frees its space for the list. */
 #bar.paged {
   --command-height: 0px;
+  --gap: 0px;
 }
 .paged #command {
   display: none;
 }
 .head {
   align-items: center;
-  background: inherit;
   display: flex;
   font-size: var(--size-heading);
-  font-weight: 630;
+  font-weight: 600;
   gap: 8px;
-  height: 46px;
-  letter-spacing: -0.012em;
-  margin-left: -8px;
+  height: 28px;
+  justify-content: center;
+  margin-bottom: 12px;
+  position: relative;
 }
 .head .rnd {
-  background: none;
+  left: 0;
+  position: absolute;
+  top: 0;
 }
-.head .rnd:hover {
-  background: var(--color-fill);
+.head .rnd:last-child {
+  left: auto;
+  right: 0;
+}
+/* A notification: the app’s icon, a title, a line or two and its buttons. */
+.note {
+  display: grid;
+  gap: 1px 11px;
+  grid-template-columns: 34px 1fr;
+}
+.note > * {
+  grid-column: 2;
+}
+.note > img {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  height: 34px;
+  width: 34px;
+}
+.note .sp2 {
+  margin-bottom: 0;
+}
+.note .prog {
+  margin: 9px 0 3px;
+}
+.note + .two {
+  margin-top: 12px;
 }
 .reply {
-  line-height: 1.45;
-  max-height: 262px;
+  font-size: 14px;
+  line-height: 1.5;
+  max-height: 300px;
+  outline-offset: 5px;
   overflow: auto;
   overflow-wrap: anywhere;
   user-select: text;
+}
+.reply:focus-visible {
+  border-radius: 4px;
+}
+.reply b {
+  font-weight: 600;
 }
 .reply > * + * {
   margin-top: 10px;
@@ -204,30 +273,35 @@
   margin-top: 4px;
 }
 .reply a {
-  color: var(--color-ice);
+  color: var(--color-link);
   cursor: pointer;
 }
 .cmds > div {
-  border-top: 1px solid var(--color-line);
   display: flex;
-  font-weight: 560;
   gap: 12px;
-  padding: 8px 0;
+  padding: 9px 12px;
+  position: relative;
 }
-.cmds > div:first-child {
-  border: 0;
+.cmds > div + div::before {
+  background: var(--color-line);
+  content: "";
+  height: 1px;
+  inset: 0 12px auto;
+  position: absolute;
 }
 .cmds span {
   color: var(--color-text-2);
-  font-size: var(--size-caption);
-  font-weight: 400;
   margin-left: auto;
   text-align: right;
 }
 .problem {
-  color: var(--color-warn);
+  color: var(--color-warn-text);
   font-size: var(--size-caption);
-  padding: 6px 0 8px;
+  padding: 0 12px 10px;
+}
+#settings > .two,
+#settings > div > .two {
+  margin: 2px 0 10px;
 }
 /* Focus moves to the title when a page opens. It isn't a control. */
 .head [role="heading"]:focus {

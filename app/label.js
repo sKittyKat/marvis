@@ -2,6 +2,7 @@ const inside = (value, max) => Math.max(8, Math.min(value, max - 8));
 function bubble(text) {
   const label = document.createElement("span");
   label.dir = "auto";
+  label.dataset.pane = "tag";
   label.textContent = text;
   return label;
 }

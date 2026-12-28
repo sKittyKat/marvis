@@ -188,8 +188,8 @@ const watching = /^(?:chrome|msedge|firefox|opera|brave|vivaldi|vlc|mpv|mpc-.*|p
 const bytes = 640;
 class Games {
   // `call` gets somebody who says Marvis's name, `tell` what they should hear.
-  constructor({ engine, file, call, tell, risk = () => false, byName = () => false, stopped, changed, escaping, raise, remembers = () => true, read = transcribe, now = Date.now }) {
-    Object.assign(this, { engine, file, call, tell, risk, byName, stopped, changed, escaping, raise, read, now });
+  constructor({ engine, file, call, tell, risk = () => false, byName = () => false, stopped, changed, fronted, escaping, raise, remembers = () => true, read = transcribe, now = Date.now }) {
+    Object.assign(this, { engine, file, call, tell, risk, byName, stopped, changed, fronted, escaping, raise, read, now });
     this.on = false;
     this.front = undefined;
     this.asked = new Set();
@@ -233,6 +233,7 @@ class Games {
         const same = this.front?.window === front.window;
         this.front = front;
         if (!same) this.rest();
+        if (!same) this.fronted?.();
         return front;
       })
       .catch(() => (this.front = undefined))

@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-27 23:12 · 62 completed · 0 in progress · 1 not started
+Updated 2026-12-28 07:07 · 74 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -92,3 +92,20 @@ Updated 2026-12-27 23:12 · 62 completed · 0 in progress · 1 not started
 | 61 | Real local mode: once or until switched off, asks before Claude, truthful about which model | Completed | 2026-12-25 15:36 |
 | 62 | Open apps, links and files through the desktop, so they don't belong to Marvis and window add-ons reach them (1.8.1) | Completed | 2026-12-25 23:17 |
 | 63 | Mute button for the microphone, and microphone settings: which one, volume, level (1.9.0) | Completed | 2026-12-27 23:12 |
+
+## macOS glass look (1.10.0)
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 64 | Glass program: Loupe's real bending glass right behind each of Marvis's windows | Completed | 2026-12-28 06:52 |
+| 65 | Colours, letters and controls as on the Mac, light and dark | Completed | 2026-12-28 06:46 |
+| 66 | The bar as a glass capsule, with replies and notifications as cards below it | Completed | 2026-12-28 06:52 |
+| 67 | Settings as grouped Mac pages with switches, sliders and coloured signs | Completed | 2026-12-28 06:46 |
+| 68 | Tray menu, question panel and name tags in glass | Completed | 2026-12-28 06:55 |
+| 69 | Setup and practice windows with the Mac's buttons and panels | Completed | 2026-12-28 06:57 |
+| 70 | Movement as on the Mac, everywhere | Completed | 2026-12-28 06:57 |
+| 71 | Glass stays out of Marvis's own pictures and away from protected games | Completed | 2026-12-28 06:55 |
+| 72 | Test every page and state on a separate copy, light and dark | Completed | 2026-12-28 06:57 |
+| 73 | Install 1.10.0 and check it | Completed | 2026-12-28 06:57 |
+| 74 | See 1.10.0 on the real screen: glass, movement, notifications | Completed | 2026-12-28 07:02 |
+| 75 | Take away the thin box around the bar's invisible sides (1.10.1) | Completed | 2026-12-28 07:07 |

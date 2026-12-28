@@ -289,6 +289,9 @@ else if (undo) {
     compile("play.cs", path.join(work, "play.exe"), ["System.Web.Extensions", "System.Drawing"], "shield.cs");
     made["resources/hands/marvis-keep.exe"] = "keep.exe";
     compile("keep.cs", path.join(work, "keep.exe"));
+    // This one is built already. Its source needs tools that few people have.
+    made["resources/hands/marvis-glass.exe"] = "glass.exe";
+    fs.copyFileSync(path.join(here, "helper/glass/marvis-glass.exe"), path.join(work, "glass.exe"));
     made["resources/app.asar"] = "app.asar";
     fs.writeFileSync(path.join(work, "app.asar"), pack(read(kept.code)));
     if (!trial && folder !== programs.own) move("first", "own");

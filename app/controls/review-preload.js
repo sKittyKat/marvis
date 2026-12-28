@@ -1,4 +1,8 @@
-const { ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("paneBridge", {
+  tell: (pane) => ipcRenderer.send("pane", pane),
+  on: (fn) => ipcRenderer.on("pane:glass", (_, on) => fn(on)),
+});
 const get = (id) => document.getElementById(id);
 
 ipcRenderer.on("level", (_, level) =>
@@ -20,7 +24,6 @@ function frame(image, marker) {
 }
 ipcRenderer.once("proposal", async (_, data) => {
   document.documentElement.lang = data.locale;
-  if (data.platform !== "darwin") document.documentElement.classList.add("win");
   for (const key of ["title", "details", "waiting", "how"])
     get(key).textContent = data[key] || "";
   get("details").hidden = !data.details;
@@ -66,10 +69,10 @@ ipcRenderer.once("proposal", async (_, data) => {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
     document.querySelector("main").animate(
       [
-        { opacity: 0, transform: "scale(0.95)", transformOrigin: "50% 0" },
-        { opacity: 1, transform: "none", transformOrigin: "50% 0" },
+        { opacity: 0, transform: "scale(0.94)" },
+        { opacity: 1, transform: "none" },
       ],
-      { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      { duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
     );
   text.onscroll = read;
   read();

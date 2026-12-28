@@ -90,6 +90,7 @@ const { Curtain, steady } = require("./motion");
 const { installedApps } = require("./apps");
 const { Hands } = require("./hands");
 const { Games } = require("./games");
+const { glass } = require("./glass");
 const { ChatModel } = require("./chat-model");
 const { conversation } = require("./chat");
 const localMode = require("./local-mode");
@@ -143,6 +144,7 @@ const {
   letGo,
   mail,
   onTop,
+  ownShape,
   trueFocus,
   watchActiveWindow,
 } = require("./visibility");
@@ -2281,7 +2283,10 @@ function clearOverlay() {
   clearTimeout(pointerTimer);
   if (overlay && !overlay.isDestroyed()) {
     marks.hide();
-    if (pointing) overlay.setContentProtection(false);
+    if (pointing) {
+      overlay.setContentProtection(false);
+      glass.veil(overlay, false);
+    }
     pointing = false;
     overlay.webContents.send("clear");
   }
@@ -2874,6 +2879,7 @@ async function showPointer({ x, y }, point, bounds) {
   coverScreen();
   pointing = true;
   overlay.setContentProtection(true);
+  glass.veil(overlay);
   marks.show();
   const slow = !!config.slow;
   sendMark({ action: "pointer", x, y, slow }, windows && point, bounds);
@@ -4262,6 +4268,7 @@ function startGames() {
       if (begun && games.on) learnGame();
     },
     changed: () => presence?.setToolTip(voice || games?.on ? listeningTip() : restingTip()),
+    fronted: () => glass.rest(!!games.front?.guarded),
     // Escape is Marvis's own stop key while it works. In a game it's the menu.
     escaping: () => {
       if (!globalShortcut.isRegistered("Escape")) return;
@@ -5316,6 +5323,7 @@ function windowFor(file, options) {
     },
     ...options,
   });
+  ownShape(win);
   onTop(win);
   everywhere(win);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -5337,6 +5345,7 @@ function cleanup() {
   clearTimeout(escapeTimer);
   clearTimeout(clearMarks);
   updates.close();
+  glass.close();
   games?.close();
   chatModel?.close();
   driver.close?.();
@@ -5416,6 +5425,7 @@ else
         return callback(null);
       sharing.answer(callback);
     });
+    if (windows) glass.open();
     overlay = windowFor("overlay", {
       focusable: false,
       ...primary().bounds,

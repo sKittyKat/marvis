@@ -1,4 +1,4 @@
-/* Setup, the drag helper and the practice panel. See design/COMPONENTS.md. */
+/* Setup, the drag helper and the practice panel. */
 #win {
   border-radius: var(--radius-window);
   height: 596px;
@@ -7,20 +7,14 @@
   width: 720px;
 }
 #sky {
-  background: linear-gradient(
-    var(--color-surface-top),
-    var(--color-surface-bottom)
-  );
+  background: linear-gradient(#050a1c, #3a72b4);
   height: 100%;
   inset: 0;
   position: absolute;
   width: 100%;
 }
 #scrim {
-  background: linear-gradient(
-    transparent 45%,
-    color-mix(in srgb, var(--color-surface-bottom) 78%, transparent) 88%
-  );
+  background: linear-gradient(transparent 45%, #040819b3 88%);
   inset: 0;
   position: absolute;
   transition: opacity var(--motion-arrive);
@@ -30,7 +24,9 @@
 }
 #win::after {
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow:
+    inset 0 0 0 0.5px #0006,
+    inset 0 0 0 1px #ffffff24;
   content: "";
   inset: 0;
   pointer-events: none;
@@ -42,36 +38,61 @@
   inset: 0 0 auto;
   position: absolute;
 }
-#close {
+/* The three circles of a window on the Mac. This one has one size, so the
+   third is off. */
+#lights {
   -webkit-app-region: no-drag;
-  background: var(--color-fill);
-  border-radius: 50%;
-  display: grid;
-  height: 24px;
-  left: 15px;
-  place-items: center;
+  display: flex;
+  gap: 9px;
+  left: 19px;
   position: absolute;
-  top: 15px;
-  width: 24px;
+  top: 22px;
 }
-#close svg {
-  opacity: 0.85;
+#lights > * {
+  background: var(--of, #ffffff40);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px #00000026;
+  color: #000000a6;
+  display: grid;
+  height: 14px;
+  place-items: center;
+  position: relative;
   width: 14px;
 }
-#close:hover {
-  background: var(--color-fill-hover);
+#lights > button::after {
+  content: "";
+  inset: -5px -4.5px;
+  position: absolute;
 }
-.win #close {
-  background: none;
-  border-radius: 0 var(--radius-window) 0 0;
-  height: 34px;
-  left: auto;
-  right: 0;
-  top: 0;
-  width: 46px;
+#close {
+  --of: #ff5a5f;
 }
-.win #close:hover {
-  background: var(--color-fill-hover);
+#small {
+  --of: #fcc800;
+}
+#lights > button:active {
+  filter: brightness(0.8);
+}
+#lights svg {
+  opacity: 0;
+  stroke-width: 3.4;
+  width: 9px;
+}
+#lights:hover svg,
+#lights :focus-visible svg {
+  opacity: 1;
+}
+
+/* Glass on the drawn sky. lens.js bends it at the rim. */
+:is(.sample, .card, .way, .paper, .sum > *, .kc) {
+  --tint: light-dark(#ffffff80, #2a2c3073);
+  backdrop-filter: blur(3px) var(--lens, blur(0)) saturate(1.5);
+  background: var(--tint);
+  box-shadow:
+    inset 0 0 0 0.5px #ffffff4d,
+    inset 0 1px 1px -0.5px #ffffff8c,
+    inset 0 -1px 1px -0.5px #ffffff40,
+    0 6px 22px -6px #00000059;
 }
 
 /* Altimeter */
@@ -84,7 +105,7 @@
   width: 20px;
 }
 #rail i {
-  background: var(--color-primary);
+  background: white;
   height: 1.5px;
   left: 0;
   opacity: 0.3;
@@ -109,11 +130,22 @@
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
 }
 .in {
-  animation: arrive var(--motion-arrive) var(--ease-out) both;
+  animation: arrive var(--motion-arrive) var(--ease-out) backwards;
+}
+/* A group that fades hides the sky from the glass in it. So its pieces fade
+   one by one. */
+:is(.ways, .keys, .sum).in,
+.stage.in:has(> .sample) {
+  animation: none;
+}
+:is(.ways, .keys, .sum).in > *,
+.stage.in > .sample {
+  animation: arrive var(--motion-arrive) var(--ease-out) backwards;
+  animation-delay: calc(60ms * sibling-index());
 }
 .d1 {
   animation-delay: 70ms;
@@ -132,8 +164,8 @@ h1:focus-visible {
 }
 h1 {
   font-size: var(--size-display);
-  font-weight: 640;
-  letter-spacing: -0.026em;
+  font-weight: 700;
+  letter-spacing: -0.022em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -155,12 +187,6 @@ h1 {
   bottom: auto;
   top: 56px;
 }
-.bright .copy h1 {
-  color: var(--color-on-light);
-}
-.bright .copy .sub {
-  color: var(--color-on-light-2);
-}
 .foot {
   align-items: center;
   bottom: 24px;
@@ -174,31 +200,16 @@ h1 {
   flex: 1;
 }
 .foot .btn {
-  box-shadow: 0 10px 26px -10px var(--color-glow);
-  font-size: var(--size-body);
-  min-height: 42px;
-  padding: 8px 22px;
-}
-.foot .btn:disabled {
-  box-shadow: none;
-}
-.bright .foot .btn.pri {
-  background: var(--color-accent);
-  color: var(--color-text);
+  font-size: 14px;
+  min-height: 36px;
+  padding: 7px 20px;
 }
 .rnd.back {
-  height: 38px;
-  width: 38px;
+  height: 34px;
+  width: 34px;
 }
 .rnd.back svg {
-  width: 18px;
-}
-.win .rnd.back {
-  border-radius: var(--radius-pill);
-}
-.bright .rnd.back {
-  background: color-mix(in srgb, var(--color-on-light) 12%, transparent);
-  color: var(--color-on-light);
+  width: 16px;
 }
 .stage {
   display: grid;
@@ -213,21 +224,20 @@ h1 {
 /* The bar, as it looks on the desktop */
 .sample {
   align-items: center;
-  border-radius: var(--radius-sheet);
+  border-radius: 23px;
   display: flex;
   gap: 9px;
   height: 46px;
-  padding: 0 8px 0 9px;
+  padding: 0 9px;
   width: 372px;
 }
 .sample img {
-  border-radius: var(--radius-small);
   height: 30px;
   width: 30px;
 }
 .sample span {
   flex: 1;
-  font-size: var(--size-body);
+  font-size: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -240,29 +250,31 @@ h1 {
 /* Microphone */
 .micbig {
   animation: call 2.2s ease-out infinite;
-  background: linear-gradient(
-    160deg,
-    var(--color-ice),
-    var(--color-sky) 55%,
-    var(--color-indigo)
-  );
+  background: linear-gradient(#3da0ff, #0a78f5);
   border-radius: 50%;
+  color: white;
   display: grid;
-  height: 112px;
+  height: 104px;
   place-items: center;
   position: relative;
-  transition: transform var(--motion-quick) var(--ease-out);
-  width: 112px;
+  transition:
+    filter var(--motion-hover),
+    transform 250ms var(--ease-out);
+  width: 104px;
 }
 .micbig:hover {
-  transform: scale(1.05);
+  filter: brightness(1.08);
+}
+.micbig:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
 }
 .micbig svg {
-  width: 46px;
+  width: 44px;
 }
 @keyframes call {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ice) 50%, transparent);
+    box-shadow: 0 0 0 0 #6bb8ff80;
   }
   70%,
   to {
@@ -271,34 +283,31 @@ h1 {
 }
 .micbig.no {
   animation: none;
-  background: var(--color-off);
+  background: #5b6272;
   box-shadow: 0 0 0 12px var(--color-fill);
 }
 .micbig.no::after {
-  background: var(--color-primary);
-  border-radius: var(--radius-small);
-  box-shadow: 0 0 0 4px var(--color-off);
+  background: white;
+  border-radius: 3px;
+  box-shadow: 0 0 0 4px #5b6272;
   content: "";
   height: 5px;
   position: absolute;
   transform: rotate(45deg);
-  width: 62px;
+  width: 58px;
 }
 
 /* Things to say */
 .paper {
-  background: var(--color-primary);
-  border-radius: var(--radius-tile);
-  box-shadow: 0 30px 60px -20px var(--color-shadow);
-  color: var(--color-on-light);
+  border-radius: var(--radius-sheet);
   display: block;
   overflow: hidden;
+  place-items: normal;
 }
 .paper h2 {
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--color-on-light) 10%, transparent);
-  font-size: var(--size-lead);
-  font-weight: 640;
+  border-bottom: 0.5px solid var(--color-line);
+  font-size: var(--size-heading);
+  font-weight: 600;
   padding: 13px 20px;
 }
 .paper .roll {
@@ -312,21 +321,21 @@ h1 {
   align-items: center;
   display: flex;
   gap: 18px;
-  padding: 13px 20px;
+  padding: 11px 20px;
 }
 .say svg {
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   flex: none;
   height: 72px;
   width: 118px;
 }
 .say b {
   font-size: var(--size-lead);
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 .say p {
-  color: var(--color-on-light-2);
-  font-size: var(--size-caption);
+  color: var(--color-text-2);
+  font-size: 12.5px;
   margin-top: 1px;
 }
 
@@ -344,111 +353,109 @@ h1 {
 }
 .way {
   align-items: center;
-  background: color-mix(in srgb, var(--color-surface-solid) 76%, transparent);
-  border-radius: var(--radius-card);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  border-radius: 22px;
   display: flex;
-  gap: 16px;
+  gap: 15px;
   padding: 8px 18px;
   text-align: left;
   transition:
-    box-shadow var(--motion-quick),
-    transform var(--motion-quick) var(--ease-out);
+    background var(--motion-hover),
+    transform 250ms var(--ease-out);
 }
 .way:hover {
-  box-shadow:
-    inset 0 0 0 1.5px var(--color-ice),
-    0 26px 44px -18px var(--color-shadow);
-  transform: translateY(-3px);
+  --tint: #5a606c8c;
+}
+.way:active {
+  transform: scale(0.98);
+  transition-duration: 80ms;
 }
 .way svg {
-  color: var(--color-ice);
+  color: #7cc2ff;
   flex: none;
-  width: 26px;
+  width: 24px;
 }
 .way strong {
   display: block;
   font-size: var(--size-heading);
-  font-weight: 630;
-  letter-spacing: -0.015em;
+  font-weight: 600;
   line-height: 1.25;
 }
 .way small {
   color: var(--color-text-2);
   display: block;
-  font-size: var(--size-caption);
+  font-size: 12px;
   line-height: 1.4;
   margin-top: 2px;
 }
+/* The main choice is tinted glass. */
 .way.big {
+  --tint: #0a84ffb8;
   align-items: flex-start;
-  background: linear-gradient(
-    165deg,
-    var(--color-sky),
-    var(--color-accent) 55%,
-    var(--color-indigo)
-  );
+  border-radius: var(--radius-sheet);
   flex-direction: column;
   grid-row: 1 / 5;
-  padding: 26px;
+  padding: 24px;
+  position: relative;
+}
+.way.big:hover {
+  --tint: #2b95ffc4;
 }
 .way.big > svg {
-  color: var(--color-text);
+  color: white;
   margin-bottom: auto;
-  width: 34px;
+  width: 32px;
 }
 .way.big strong {
   font-size: var(--size-title);
-  letter-spacing: -0.022em;
+  letter-spacing: -0.015em;
 }
 .way.big small {
-  color: var(--color-text);
+  color: #ffffffe0;
   font-size: var(--size-body);
   margin-top: 4px;
 }
 .way em {
-  background: var(--color-fill-hover);
-  border-radius: var(--radius-card);
+  background: #ffffff38;
+  border-radius: var(--radius-pill);
   font-size: var(--size-caption);
   font-style: normal;
-  font-weight: 620;
-  padding: 5px 11px;
+  font-weight: 600;
+  padding: 4px 11px;
   position: absolute;
   right: 20px;
   top: 24px;
 }
-.way.big {
-  position: relative;
-}
 
 /* Cards */
 .card {
-  background: color-mix(in srgb, var(--color-surface-solid) 80%, transparent);
   border-radius: var(--radius-sheet);
-  box-shadow: inset 0 0 0 1px var(--color-line);
   left: 72px;
   max-height: 336px;
   overflow: auto;
-  padding: 10px 24px;
+  padding: 8px 22px;
   position: absolute;
   right: 40px;
   top: 176px;
 }
 .card .ln {
-  font-size: var(--size-body);
-  gap: 15px;
-  padding-bottom: 15px;
-  padding-top: 15px;
+  background: none;
+  border-radius: 0;
+  gap: 13px;
+  margin: 0;
+  padding: 13px 0;
+}
+.card .ln::before {
+  left: 0;
+  right: 0;
 }
 .card .st {
-  height: 24px;
-  width: 24px;
+  height: 22px;
+  width: 22px;
 }
 .card.large .ln {
   font-size: var(--size-heading);
   font-weight: 600;
-  padding-bottom: 20px;
-  padding-top: 20px;
+  padding: 19px 0;
 }
 .card.large .ln small {
   font-weight: 400;
@@ -458,23 +465,24 @@ h1 {
   width: 30px;
 }
 .card .field {
-  height: 52px;
-  margin-top: 12px;
-  padding: 0 18px;
+  font-size: 14px;
+  height: 40px;
+  margin-top: 10px;
+  padding: 0 14px;
 }
 .card .keyw .field {
-  padding-right: 180px;
+  padding-right: 170px;
 }
 .card .keyw .tag {
-  top: 12px;
+  top: 10px;
 }
 .card .keyw .st {
-  height: 20px;
-  width: 20px;
+  height: 18px;
+  width: 18px;
 }
 .card .field.short {
-  height: 44px;
-  margin-top: 10px;
+  height: 34px;
+  margin-top: 8px;
 }
 
 /* Key caps you can press */
@@ -489,29 +497,21 @@ h1 {
   top: 96px;
 }
 .kc {
-  background: linear-gradient(
-    175deg,
-    var(--color-primary),
-    var(--color-key-face)
-  );
-  border-radius: var(--radius-sheet);
-  box-shadow:
-    0 14px 0 var(--color-key-side),
-    0 40px 50px -8px var(--color-shadow);
-  color: var(--color-on-light);
+  border-radius: 22px;
+  color: var(--color-text);
   display: flex;
   flex: 1;
   flex-direction: column;
-  font-size: var(--size-heading);
-  font-weight: 560;
-  height: 132px;
+  font-size: 17px;
+  font-weight: 500;
+  height: 124px;
   justify-content: space-between;
-  max-width: 170px;
+  max-width: 160px;
   padding: 18px 20px;
   text-align: left;
   transition:
-    box-shadow 140ms,
-    transform 140ms;
+    background 140ms,
+    transform 250ms var(--ease-out);
 }
 .kc.wide {
   flex: 2.7;
@@ -522,10 +522,9 @@ h1 {
   line-height: 1;
 }
 .kc.down {
-  box-shadow:
-    0 3px 0 var(--color-key-side),
-    0 0 70px var(--color-glow);
-  transform: translateY(11px);
+  --tint: #0a84ffcc;
+  transform: scale(0.96);
+  transition-duration: 80ms;
 }
 
 /* Ready */
@@ -537,7 +536,6 @@ h1 {
 }
 .logo {
   animation: rise var(--motion-climb) var(--ease-out) both;
-  border-radius: 25%;
   height: 104px;
   left: 68px;
   position: absolute;
@@ -555,28 +553,24 @@ h1 {
 }
 .sum > * {
   align-items: center;
-  background: color-mix(in srgb, var(--color-primary) 76%, transparent);
-  border-radius: var(--radius-card);
-  color: var(--color-on-light);
+  border-radius: 19px;
+  color: var(--color-text);
   display: flex;
   font-size: var(--size-label);
-  font-weight: 570;
+  font-weight: 500;
   gap: 8px;
   min-height: 38px;
   padding: 7px 16px 7px 11px;
-}
-.sum button {
-  background: color-mix(in srgb, var(--color-warn) 30%, var(--color-primary));
 }
 .sum u {
   text-underline-offset: 3px;
 }
 .tog {
   align-items: center;
-  color: var(--color-on-light);
+  color: var(--color-text);
   display: flex;
   font-size: var(--size-label);
-  font-weight: 550;
+  font-weight: 500;
   gap: 10px;
   min-height: 38px;
 }
@@ -593,13 +587,13 @@ h1 {
   width: 7px;
 }
 .pips .now {
-  background: var(--color-primary);
+  background: var(--color-text);
 }
 
 /* The tile to drag into System Settings */
 #helper {
   align-items: center;
-  border-radius: var(--radius-window);
+  border-radius: var(--radius-card);
   display: flex;
   gap: 18px;
   height: 100vh;
@@ -620,8 +614,7 @@ h1 {
 }
 #helper b {
   font-size: var(--size-heading);
-  font-weight: 630;
-  letter-spacing: -0.015em;
+  font-weight: 600;
 }
 #helper p {
   color: var(--color-text-2);
@@ -636,11 +629,13 @@ h1 {
 
 /* Practice, on the real desktop */
 #coach {
-  border-radius: var(--radius-window);
-  padding: 20px 22px 18px 26px;
+  border-radius: var(--radius-dialog);
+  padding: 18px 18px 16px 22px;
 }
 #coach h1 {
-  font-size: var(--size-title);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 #coach .sub {
   font-size: var(--size-body);
@@ -651,14 +646,13 @@ h1 {
   align-items: center;
   display: flex;
   gap: 14px;
-  height: 42px;
-  margin-top: 15px;
+  height: 34px;
+  margin-top: 13px;
 }
 #row .pips {
   margin-right: auto;
 }
 #row .btn {
-  font-size: var(--size-body);
-  min-height: 42px;
-  padding: 8px 22px;
+  min-height: 32px;
+  padding: 6px 20px;
 }

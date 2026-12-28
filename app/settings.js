@@ -165,6 +165,9 @@ const connect = async (connection, model) => {
 // Identify the destination even when a model or permission changes the rows.
 const section = (name, title, detail, props) =>
   opens(title, detail, () => go(name), { ...props, "data-page": name });
+// The same with its sign in front, for the pages that list others.
+const entry = (name, title, detail, props) =>
+  section(name, title, detail, { ...props, page: name });
 
 // What Marvis remembers, read when its page opens. `fact` is the one being
 // changed, or a new one.
@@ -229,8 +232,8 @@ const pages = {
     const places =
       prefs.platform === "darwin" ? ["Menu bar", "Dock"] : ["Tray", "Taskbar"];
     return [
-      section("ai", tr("Your AI"), aiLine()),
-      section(
+      entry("ai", tr("Your AI"), aiLine()),
+      entry(
         "voice",
         tr("Voice"),
         !prefs.voice
@@ -252,7 +255,7 @@ const pages = {
           await remembers("known");
           go("memory");
         }),
-        { "data-page": "memory" },
+        { "data-page": "memory", page: "memory" },
       ),
       opens(
         tr("Reminders and routines"),
@@ -263,21 +266,23 @@ const pages = {
           await planned("known");
           go("plans");
         }),
-        { "data-page": "plans" },
+        { "data-page": "plans", page: "plans" },
       ),
-      section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
-      section(
+      gap(),
+      entry("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
+      entry(
         "access",
         tr("Access"),
         tr(off ? "Something is off" : "Everything is on"),
         { warn: off },
       ),
-      section(
+      entry(
         "shortcut",
         tr("Shortcut"),
         prefs.shortcutKeys.join(" ") || tr("Not set"),
         { warn: !prefs.shortcutKeys.length && !prefs.shortcutFixed },
       ),
+      gap(),
       prefs.platform !== "linux" &&
         row(
           tr("Show Marvis in"),
@@ -292,6 +297,8 @@ const pages = {
             prefs.show,
             attempt((value) => set("show", value)),
           ),
+          "",
+          "show",
         ),
       prefs.startAtLoginAvailable &&
         toggles(
@@ -299,8 +306,10 @@ const pages = {
           "",
           prefs.startAtLogin,
           attempt((on) => marvis.invoke("startAtLogin", on).then(applyPrefs)),
+          { page: "login" },
         ),
-      section("more", tr("More"), "", {
+      gap(),
+      entry("more", tr("More"), "", {
         value: tr("Version {version}", { version: prefs.version }),
       }),
     ];
@@ -802,12 +811,12 @@ const pages = {
   },
   more() {
     return [
-      section(
+      entry(
         "commands",
         tr("What you can say"),
         tr("Quick commands that skip your AI"),
       ),
-      section(
+      entry(
         "instructions",
         tr("Instructions"),
         tr("How Marvis should work with you"),
@@ -886,9 +895,11 @@ const pages = {
           prefs.shareControls,
           attempt((on) => set("shareControls", on)),
         ),
-      section("updates", tr("Updates"), ""),
+      gap(),
+      entry("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>
         marvis.invoke("openSetup", "welcome").catch(fail),
+        { page: "again" },
       ),
     ];
   },
@@ -925,6 +936,7 @@ const pages = {
         prefs.memory,
         attempt((on) => set("memory", on)),
       ),
+      memory.facts.length > 0 && h(".lab", null, tr("What Marvis knows")),
       ...memory.facts.map((one) =>
         opens(one.text, when(one.at), () => editFact(one), {
           dir: "auto",
@@ -1396,7 +1408,7 @@ function go(next) {
   if (next !== from)
     comeIn(
       settings,
-      from && `translateX(${back === from ? 18 : -18}px)`,
+      from && `translateX(${back === from ? 44 : -44}px)`,
     );
   refresh();
   const opener = settings.querySelector(`[data-page="${from}"]`);
@@ -1420,6 +1432,7 @@ function go(next) {
 function openSettings(next = "main") {
   if (prefs?.wayland) return;
   closeSheet();
+  $("card").dataset.pane = "sheet";
   positions.clear();
   page = "";
   $("settings").hidden = false;

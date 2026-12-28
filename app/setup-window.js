@@ -8,7 +8,7 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { Speech } = require("./speech");
-const { everywhere } = require("./visibility");
+const { everywhere, ownShape } = require("./visibility");
 
 const mac = process.platform === "darwin";
 const size = { width: 720, height: 596 };
@@ -113,6 +113,7 @@ class Setup {
       },
       ...options,
     });
+    ownShape(win);
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (event) => event.preventDefault());
     win.loadFile(path.join(__dirname, file + ".html"));

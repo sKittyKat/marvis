@@ -12,8 +12,8 @@
     <link rel="stylesheet" href="bar.css" />
   </head>
   <body>
-    <main id="bar" class="surface away">
-      <form id="command">
+    <main id="bar" class="away">
+      <form id="command" data-pane="bar">
         <img src="../assets/icon.svg" alt="" title="Drag to move Marvis" />
         <canvas id="wave" hidden></canvas>
         <i id="rec" hidden></i>
@@ -69,13 +69,16 @@
           hidden
         ></button>
       </form>
-      <section id="sheet" hidden></section>
-      <section id="settings" hidden></section>
+      <div id="card" data-pane="sheet">
+        <section id="sheet" hidden></section>
+        <section id="settings" hidden></section>
+      </div>
     </main>
     <div id="live" class="sr" role="status"></div>
     <script src="i18n.js"></script>
     <script src="ai.js"></script>
     <script src="ui.js"></script>
+    <script src="pane.js"></script>
     <script src="wave.js"></script>
     <script src="mic.js"></script>
     <script src="screen-sample.js"></script>

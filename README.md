@@ -27,6 +27,7 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Changes its own settings when you ask.** “Turn off the local model”, “use Gemma”, “change your voice”, “stop looking things up”. It says what it was and what it is now, and “put it back” undoes it. Before anything risky, such as no longer asking before it sends or buys, it checks with you. Only what you say or type yourself counts, never a text on your screen or on a web page.
 - **Uses Claude for the rest**, through [Claude Code](https://claude.com/claude-code) as it is installed and signed in on your computer. Marvis starts the program unmodified and never sees the login. It leaves out API keys set in the environment, so nothing is billed to one by accident. Other AIs can be chosen in Settings.
 - **Stays out of the way.** After 12 quiet seconds only the icon beside the clock is left. Drag the bar anywhere.
+- **Looks like glass.** The bar, its answers, Settings and the menu are panes that bend and part the light of what is behind them. They follow the light or dark mode of Windows. With transparency off in Windows, in high contrast, over full-screen apps and near games with anti-cheat they are plain.
 
 ## What it does by itself
 
@@ -149,6 +150,8 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/arrivals.js` | pop-ups and new windows |
 | `app/apps.js` | finding installed apps |
 | `app/motion.js` | how the bar moves |
+| `app/tokens.css`, `app/ui.css` | how it looks, light and dark |
+| `app/pane.js`, `app/glass.js`, `helper/glass` | the glass behind its windows |
 | `install.mjs`, `helper/program.cs`, `helper/windows.ps1`, `helper/remove.ps1` | installing and removing |
 
 ## Licence

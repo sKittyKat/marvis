@@ -1,88 +1,69 @@
-/* Marvis’s own menu, below its icon. See design/COMPONENTS.md. */
+/* Marvis’s own menu, below its icon, as a menu on the Mac. */
 #menu {
-  border-radius: var(--radius-tile);
-  padding: 6px;
+  border-radius: var(--radius-menu);
+  padding: 5px;
   width: 250px;
-  transform-origin: 50% 100%;
 }
 #menu.away {
   opacity: 0;
-  transform: scale(0.97);
-  transition:
-    opacity 110ms ease-in,
-    transform 110ms ease-in;
+  transition: opacity 150ms ease-in;
 }
 #menu header {
   align-items: center;
   display: flex;
   gap: 10px;
-  padding: 8px 9px 11px;
+  padding: 6px 9px 9px;
 }
 #menu header img {
-  border-radius: var(--radius-control);
   height: 32px;
   width: 32px;
 }
 #menu header b {
   display: block;
-  font-weight: 630;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.3;
 }
 #menu header small {
-  align-items: center;
   color: var(--color-text-2);
-  display: flex;
+  display: block;
   font-size: var(--size-caption);
-  gap: 6px;
+  line-height: 1.3;
 }
-#menu header small::before {
-  background: var(--color-ok);
-  border-radius: 50%;
-  content: "";
-  height: 7px;
-  width: 7px;
+#menu header .busy {
+  color: var(--color-link);
 }
-#menu header .busy::before {
-  background: var(--color-ice);
-}
-#menu header .warn::before {
-  background: var(--color-warn);
+#menu header .warn {
+  color: var(--color-warn-text);
 }
 #menu button {
   align-items: center;
   border-radius: var(--radius-control);
   display: flex;
-  min-height: 32px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 2px 9px;
   text-align: left;
   width: 100%;
 }
 #menu button:hover,
 #menu button:focus-visible {
   background: var(--color-accent);
+  color: var(--color-on-accent);
   outline: 0;
 }
 #menu button span {
   color: var(--color-text-3);
-  font-size: var(--size-caption);
   margin-left: auto;
+  padding-left: 16px;
 }
-#menu button:hover span,
-#menu button:focus-visible span {
-  color: var(--color-text);
+#menu button:is(:hover, :focus-visible) span {
+  color: inherit;
 }
 #menu .fix {
-  background: color-mix(in srgb, var(--color-warn) 15%, transparent);
-  color: var(--color-warn);
-  margin-bottom: 4px;
-}
-#menu .fix:hover,
-#menu .fix:focus-visible {
-  color: var(--color-text);
+  font-weight: 600;
 }
 #menu hr {
   background: var(--color-line);
   border: 0;
   height: 1px;
-  margin: 6px 10px;
+  margin: 5px 9px;
 }

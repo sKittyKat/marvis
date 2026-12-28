@@ -288,6 +288,14 @@ function trueFocus(win, active) {
   };
 }
 
+// Its page draws the only edge and corners there are. A window counts as layered
+// from the first time its opacity is set, and what frames or rounds the windows of
+// other apps leaves those alone. Without it a thin box stood around the bar, as
+// wide as the empty sides of its window.
+function ownShape(win, platform = process.platform) {
+  if (platform === "win32") win.setOpacity(1);
+}
+
 // A window can be painted, and shown, before its scripts run. What the app says
 // until then waits here, or it would be lost.
 function mail(page) {
@@ -308,6 +316,7 @@ module.exports = {
   letGo,
   mail,
   onTop,
+  ownShape,
   trueFocus,
   watchActiveWindow,
 };

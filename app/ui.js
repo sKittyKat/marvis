@@ -26,6 +26,27 @@ const icons = {
   key: '<circle cx="8" cy="15" r="4.500"/><path d="m11.500 11.500 8-8M16 7l3 3"/>',
 };
 const draw = (name) => icon(icons[name]);
+// The signs of the pages in Settings, white on their colors.
+const tiles = {
+  ai: ["#5e5ce6", '<rect x="7" y="7" width="10" height="10" rx="2.500"/><path d="M10 3.500V7m4-3.500V7m-4 10v3.500m4-3.500v3.500M3.500 10H7m-3.500 4H7m10-4h3.500M17 14h3.500"/>'],
+  voice: ["#ff9500", icons.mic],
+  memory: ["#ff2d55", '<path d="M5.500 18.500v-13A2 2 0 0 1 7.500 3.500h11v13h-11a2 2 0 0 0 0 4h11"/><path d="M9.500 8h5"/>'],
+  plans: ["#ff3b30", '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.300 1.200H4.700zM10 20.500a2.200 2.200 0 0 0 4 0"/>'],
+  ask: ["#007aff", '<path d="M12 3.500 19 6v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/><path d="m9 11.800 2.200 2.200L15 10"/>'],
+  access: ["#636366", icons.lock],
+  shortcut: ["#8e8e93", '<rect x="3" y="6" width="18" height="12" rx="2.500"/><path d="M7 10.200h.01M10.400 10.200h.01M13.700 10.200h.01M17 10.200h.01M8.500 14h7"/>'],
+  show: ["#32ade6", '<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M3.500 9h17"/>'],
+  login: ["#28b04a", '<path d="M12 4v7.500M7.300 7a7 7 0 1 0 9.400 0"/>'],
+  more: ["#8e8e93", '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>'],
+  commands: ["#28b04a", icons.chat],
+  instructions: ["#af52de", '<path d="m5 19 .900-4L15.500 5.400l3.100 3.100L9 18.100zM13 8l3 3"/>'],
+  updates: ["#8e8e93", '<path d="M12 4.500v10m-4-4 4 4 4-4M5.500 19h13"/>'],
+  again: ["#007aff", '<path d="M18.500 12a6.500 6.500 0 1 1-1.900-4.600L19 9.500M19 5v4.500h-4.500"/>'],
+};
+const tile = (name) =>
+  name && h("span.sign", { style: "--of:" + tiles[name][0] }, icon(tiles[name][1]));
+// Between two groups of rows.
+const gap = () => h("i.gap");
 
 // h("button.btn.pri", { onclick }, "Continue")
 function h(name, props, ...children) {
@@ -44,10 +65,8 @@ function h(name, props, ...children) {
 }
 const platformName = (platform) =>
   platform === "darwin" ? "mac" : platform === "win32" ? "win" : "linux";
-// Corner shapes follow the system. Only macOS uses the round ones.
 function setPlatform(platform) {
   document.documentElement.classList.add(platformName(platform));
-  if (platform !== "darwin") document.documentElement.classList.add("win");
 }
 const btn = (kind, text, onclick, props) =>
   h("button.btn." + kind, { onclick, ...props }, text);
@@ -66,26 +85,29 @@ const words = (title, detail, warn) =>
     detail && h("small" + (warn ? ".warn" : ""), null, detail),
   );
 // A row that opens something. It shows its current value.
-const opens = (title, detail, onclick, { value, warn, ...props } = {}) =>
+const opens = (title, detail, onclick, { value, warn, page, ...props } = {}) =>
   h(
     "button.ln",
     { onclick, ...props },
+    tile(page),
     words(title, detail, warn),
     h("span.r", null, value, draw("go")),
   );
-const row = (title, detail, right, status) =>
+const row = (title, detail, right, status, page) =>
   h(
     ".ln",
     null,
     status && h("span.st." + status),
+    tile(page),
     words(title, detail),
     right && h("span.r", null, right),
   );
 // The whole row flips the switch. If saving fails it flips back and says why.
-function toggles(title, detail, on, change, props) {
+function toggles(title, detail, on, change, { page, ...props } = {}) {
   const node = h(
     "button.ln",
     { role: "switch", "aria-checked": String(!!on), ...props },
+    tile(page),
     words(title, detail),
     h("span.r", null, h("span.sw")),
   );

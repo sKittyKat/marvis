@@ -1,6 +1,3 @@
-// Corner shapes follow the system, as in Marvis's other windows.
-if (!/Mac/.test(navigator.platform))
-  document.documentElement.classList.add("win");
 if (navigator.platform.startsWith("Win"))
   document.documentElement.classList.add("windows");
 // The full-screen window can be a fraction of a DIP wider than the monitor.

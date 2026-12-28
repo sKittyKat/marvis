@@ -1,19 +1,20 @@
+/* The question before something that matters, as a dialog on the Mac. */
 main {
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-dialog);
   overflow: hidden;
-  width: 352px;
+  width: 360px;
 }
 header {
   align-items: center;
+  color: var(--color-text-2);
   display: flex;
   gap: 9px;
-  height: 42px;
-  padding: 0 6px 0 7px;
+  height: 46px;
+  padding: 4px 11px 0 14px;
 }
 header img {
-  border-radius: var(--radius-small);
-  height: 28px;
-  width: 28px;
+  height: 26px;
+  width: 26px;
 }
 #waiting {
   flex: 1;
@@ -26,16 +27,20 @@ header img {
   width: 56px;
 }
 section {
-  padding: 4px 16px 16px;
+  padding: 5px 18px 18px;
+}
+#title {
+  font-size: var(--size-heading);
 }
 #details {
+  margin-top: 3px;
   max-height: 160px;
   overflow: auto;
   white-space: pre-wrap;
 }
 #picture {
   background: var(--color-well);
-  border-radius: var(--radius-tile);
+  border-radius: var(--radius-group);
   height: 104px;
   margin-bottom: 14px;
   overflow: hidden;
@@ -52,17 +57,22 @@ section {
 }
 #ring {
   border: 3px solid var(--color-sky);
-  border-radius: var(--radius-control);
-  box-shadow: 0 0 0 2px var(--color-primary);
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px white;
   height: 40px;
   position: absolute;
   transform: translate(-50%, -50%);
   width: 40px;
 }
+.two .btn {
+  flex: 1;
+  min-height: 32px;
+}
 #how {
   color: var(--color-text-2);
   font-size: var(--size-caption);
-  padding-top: 12px;
+  padding-top: 11px;
+  text-align: center;
 }
 #how:empty {
   display: none;

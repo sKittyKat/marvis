@@ -40,7 +40,7 @@ let size = { width: 264, height: 42 },
   shrink;
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
-  if (!$("sheet").hidden || !$("settings").hidden) return 352;
+  if (!$("sheet").hidden || !$("settings").hidden) return 360;
   // Pointing at the bar shows Settings in the field's room. Growing from the
   // center would move the microphone out from under the pointer.
   if (mode === "idle" && (!hint || input.value)) return input.value ? 320 : 264;
@@ -49,12 +49,12 @@ function wantedWidth() {
   if (mode === "listening" && !said) return 190 + mute;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
-  const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
+  const extra = { listening: 184, paused: 92 + $("carry").offsetWidth };
   return Math.min(
     400,
     Math.max(
       220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118) + mute,
+      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 122) + mute,
     ),
   );
 }
@@ -70,7 +70,10 @@ function fit() {
   // What is inside has its final width at once, so no line wraps on the way.
   panel.style.setProperty("--wide", width + "px");
   panel.style.width = width + "px";
-  const height = parts().reduce((sum, part) => sum + part.offsetHeight, 0);
+  const row = $("command").offsetHeight;
+  const card = $("sheet").offsetHeight + $("settings").offsetHeight;
+  // Between them you see what is behind.
+  const height = row + card + (row && card ? 8 : 0);
   if (!height) return;
   panel.style.height = height + "px";
   resize(Math.max(width, size.width), Math.max(height, size.height));
@@ -78,20 +81,18 @@ function fit() {
   shrink = setTimeout(() => resize(width, height), 480);
 }
 // The bar itself is on its way to its size. Its parts already have theirs.
-const parts = () =>
-  [...panel.children].filter((part) => !part.classList.contains("gone"));
 const grows = new ResizeObserver(fit);
-for (const part of parts()) grows.observe(part);
+for (const part of ["command", "sheet", "settings"]) grows.observe($(part));
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-function comeIn(part, from = "translateY(8px)") {
+// Results grow out of a blur, as in Search on the Mac. Pages slide.
+function comeIn(part, slide) {
   if (calm.matches) return;
   part.animate(
-    [
-      { opacity: 0, transform: from },
-      { opacity: 1, transform: "none" },
-    ],
-    { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    slide
+      ? [{ opacity: 0, transform: slide }, { opacity: 1, transform: "none" }]
+      : [{ opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "none" }],
+    { duration: slide ? 280 : 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
   );
 }
 // What closes stays for a moment as a picture of itself, while the bar closes
@@ -105,7 +106,7 @@ function fadeAway(part) {
   ghost.ariaHidden = "true";
   ghost.style.cssText = `top:${offsetTop}px;width:${offsetWidth}px;height:${offsetHeight}px;padding:${getComputedStyle(part).padding}`;
   ghost.append(...part.childNodes);
-  panel.append(ghost);
+  part.parentNode.append(ghost);
   ghost.scrollTop = scrollTop;
   ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: 180,
@@ -225,6 +226,8 @@ function openSheet(kind, ...nodes) {
   answerUpdate();
   if (!$("settings").hidden) closeSettings();
   fadeAway($("sheet"));
+  // A notification has its own shape, an answer the one of a page.
+  $("card").dataset.pane = kind === "notice" ? "card" : "sheet";
   $("sheet").replaceChildren(...nodes.filter(Boolean));
   $("sheet").dataset.kind = kind;
   $("sheet").hidden = false;
@@ -324,10 +327,15 @@ function notice({
   const buttons = [left && button("sec", left), right && button("pri", right)];
   openSheet(
     "notice",
-    h("b.sh", null, title),
-    h("p.sp2", { dir: "auto" }, text),
-    progress !== undefined &&
-      h(".prog", null, h("i", { style: `width:${progress}%` })),
+    h(
+      ".note",
+      null,
+      h("img", { src: "../assets/icon.svg", alt: "" }),
+      h("b.sh", null, title),
+      h("p.sp2", { dir: "auto" }, text),
+      progress !== undefined &&
+        h(".prog", null, h("i", { style: `width:${progress}%` })),
+    ),
     (left || right) && two(...buttons.filter(Boolean)),
   );
   updateRequest = request;
@@ -1216,6 +1224,11 @@ marvis.on("ui", async (name, data) => {
       else if (doze && !doze.given) endDoze();
       break;
     case "enter":
+      if (panel.classList.contains("away") && !calm.matches)
+        panel.animate([{ transform: "scaleX(1.04)" }, { transform: "none" }], {
+          duration: 200,
+          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        });
       panel.classList.remove("away");
       break;
     case "leave":

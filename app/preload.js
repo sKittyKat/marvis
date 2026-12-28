@@ -46,3 +46,7 @@ contextBridge.exposeInMainWorld("marvis", {
       return ipc.invoke(name, ...args);
   },
 });
+contextBridge.exposeInMainWorld("paneBridge", {
+  tell: (pane) => ipc.send("pane", pane),
+  on: (fn) => ipc.on("pane:glass", (_, on) => fn(on)),
+});

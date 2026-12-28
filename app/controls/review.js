@@ -9,6 +9,7 @@ const {
 const { question } = require("./question");
 const { clickPatch } = require("./map");
 const { everywhere, onTop } = require("../visibility");
+const { glass } = require("../glass");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
@@ -233,7 +234,7 @@ function leftText(old, current, area, text) {
 let pending,
   counter = 0;
 const shortcut = "CommandOrControl+Shift+Enter";
-const width = 352;
+const width = 360;
 const wait = 24000;
 // A click that was already on its way shouldn't answer a new question.
 const settle = 400 + 160;
@@ -409,6 +410,7 @@ function approve(
     panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     panel.webContents.on("will-navigate", (e) => e.preventDefault());
     panel.setContentProtection(true);
+    glass.veil(panel);
     onTop(panel);
     everywhere(panel);
     panel
