@@ -284,7 +284,7 @@ else if (undo) {
     compile("hands.cs", path.join(work, "hands.exe"), [
       ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"],
       ...["System.Web.Extensions", "System.Data"],
-    ], "shield.cs");
+    ], "shield.cs", "programs.cs");
     made["resources/hands/marvis-play.exe"] = "play.exe";
     compile("play.cs", path.join(work, "play.exe"), ["System.Web.Extensions", "System.Drawing"], "shield.cs");
     made["resources/hands/marvis-keep.exe"] = "keep.exe";

@@ -1,0 +1,52 @@
+/* What boards and notes share. */
+html,
+body {
+  background: none;
+  overflow: hidden;
+}
+.pop {
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 100% 0;
+  -webkit-user-select: none;
+}
+.pop.away {
+  opacity: 0;
+  transition: opacity 160ms ease-in;
+}
+.pop header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-height: 26px;
+}
+.pop h1 {
+  flex: 1;
+  font-size: var(--size-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  min-width: 0;
+}
+.pop .rnd {
+  color: var(--color-text-2);
+}
+.pop .list {
+  overflow: hidden auto;
+}
+.pop .list.long {
+  margin-right: -10px;
+  overscroll-behavior: contain;
+  padding-right: 10px;
+}
+.pop .prog i {
+  transition:
+    width 700ms var(--ease-out),
+    background var(--motion-move);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop .prog i {
+    transition: none;
+  }
+}

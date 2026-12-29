@@ -152,6 +152,11 @@ static class Hands
             case "busy": return Map("busy", Busy(Live(W(r)), N(r, "ms", 250)));
             case "work": return Map("seconds", Worked(Pid(W(r))));
             case "mic": { var by = MicrophoneUsers(); return Map("used", by.Count > 0, "by", by); }
+            case "programs":
+            {
+                var names = r.ContainsKey("names") ? r["names"] as IEnumerable : null;
+                return Map("programs", Programs.List(names == null ? null : names.Cast<object>().Select(one => one.ToString()), S(r, "find"), B(r, "files"), N(r, "max", 12), self));
+            }
             case "running": return Running(Convert.ToInt64(r["since"]));
             case "after": return After(Live(W(r)), N(r, "ms", 1400));
             case "window": return Arrange(Live(W(r)), S(r, "how"));

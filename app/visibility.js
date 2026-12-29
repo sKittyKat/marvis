@@ -107,6 +107,15 @@ class Visibility {
     this.leaving = leaving;
     this.shown = -Infinity;
   }
+  // While the bar is away for a picture, so are the boards.
+  get parked() {
+    return !!this.gone;
+  }
+  set parked(on) {
+    if (this.gone === on) return;
+    this.gone = on;
+    this.aside?.(on);
+  }
   hide() {
     if (this.win.isVisible())
       this.leaving(performance.now() - this.shown > 150);

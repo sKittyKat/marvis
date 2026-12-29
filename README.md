@@ -16,6 +16,8 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Remembers.** Tell it “remember that my sister is Maya”, or “when I say the usual, I mean open Spotify”. It also picks up lasting things you mention, and keeps a diary of what you asked and what came of it, so “do that again” or “the file from yesterday” makes sense. See [What it remembers](#what-it-remembers).
 - **Reminds you and speaks up by itself.** “Remind me at 3 to call Maya”, “set a timer for ten minutes”, “wake me up at 7”, “tell me when the render is done”. When the time comes it opens with a soft sound and says it. See [What it does by itself](#what-it-does-by-itself).
 - **Learns routines by voice.** “When I say start work, open Figma, Chrome and Spotify.” From then on “Marvis, start work” does it all. Or by the clock: “every weekday at 9, open my mail”.
+- **Shows what you ask for in a window of its own.** “Show me the progress of my Blender renders”, “show my CPU and graphics usage in a pop-up”, “show the free space of every drive”. The pop-up stays on the screen and keeps itself up to date. See [Pop-ups and notes](#pop-ups-and-notes).
+- **Takes notes and keeps your tasks.** “Take a note: the client wants a darker blue”, “add call Maya tomorrow at 3 to my to-do list”, “what do I have to do?” They show as sticky notes, and are still there after a restart.
 - **Plays games with you.** Say “Marvis, game mode” in a game. From then on “jump”, “reload”, “go forward” or “press E” become key presses about a seventh of a second after you've said them, without its name. Or let it play by itself: “Marvis, play”. More below.
 - **Looks things up.** The weather in about four seconds. News, prices or how something works through Claude's own web search, without opening your browser, with its sources on screen as links.
 - **Lets you think.** A request is over after a second of quiet, or a second and a half when the sentence sounds unfinished. Simple requests need 0.6 seconds. Say “stop” to take one back.
@@ -69,6 +71,16 @@ Here the same model gets the whole request, not only small talk. Nothing goes to
 - **You're always first.** Say “stop”, press any key, or go to another window, and it lets go of everything.
 - **Games with anti-cheat are different.** In online games that are protected or played against others, such as Counter-Strike 2, Valorant or Fortnite, Marvis never plays by itself and looks at nothing. Spoken keys are off there too. You can allow them under Settings, Voice: one ordinary key press for each thing you say. Nothing is hidden from the game, so your account could be banned for it. That risk is yours.
 - **How it knows them.** By a list of names and by the anti-cheat files in the game's folder. That can't find every game, so check the rules of a game you play online.
+
+## Pop-ups and notes
+
+- **Live pop-ups.** Renders, downloads, how busy the computer is, timers, files and logs show at once, without AI. For anything else Claude works out where to read it. Up to six at a time.
+- **They only read.** When Claude writes a small script for a pop-up, it may not change anything, and Marvis asks before it runs, unless you have turned those questions off.
+- **Sticky notes.** Write in them, tick things off, pick a color, keep one in front or let other windows cover it. Say “show my notes” for all of them. A deleted note can be put back for 30 days.
+- **Your to-do list.** “I finished the deck”, “tick off the first one”, “remove the invoice from my list”, “undo that”. A task with a time reminds you.
+- **Other lists.** “Make a shopping list: milk, eggs and bread”, “add butter to my shopping list”.
+- **Drag them anywhere.** Take a pop-up by any part of it, and a note stays where you put it. Drag a task up or down to change the order.
+- **Where they are.** In `%APPDATA%\Marvis\brain\notes.json` on your computer, not encrypted. When a request is about your notes or tasks, the ones that fit go to the AI you chose. Marvis takes no passwords by voice, and what looks like one in a note you typed isn't sent. “Forget everything you know about me” leaves your notes alone; for those, say “delete all my notes”.
 
 ## What it remembers
 
@@ -141,6 +153,9 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/own.js` | changing its own settings |
 | `app/mic.js` | the list of microphones, and how loud one is |
 | `app/brain.js` | what it remembers |
+| `app/boards.js`, `app/gauges.js`, `helper/programs.cs` | live pop-ups, and where they read |
+| `app/notes.js` | notes and tasks |
+| `app/pop-windows.js`, `app/pop.js`, `app/board.html`, `app/note.html` | the windows of both |
 | `app/plans.js`, `app/when.js` | reminders, timers, routines and watching |
 | `app/voice.js`, `helper/voice.json` | Marvis's own voice |
 | `app/manner.js` | how it talks |

@@ -40,6 +40,11 @@
   --color-off: light-dark(#0000001f, #ffffff33);
   --color-knob: #ffffff;
   --color-shadow: light-dark(#00000033, #00000080);
+  --note-yellow: light-dark(#ffcc00, #ffd60a);
+  --note-pink: light-dark(#ff2d72, #ff5c93);
+  --note-blue: light-dark(#0a84ff, #409cff);
+  --note-green: light-dark(#28b84c, #30d158);
+  --note-purple: light-dark(#a24be0, #bf5af2);
   --size-display: 32px;
   --size-title: 22px;
   --size-heading: 15px;

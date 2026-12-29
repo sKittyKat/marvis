@@ -470,4 +470,4 @@ const tool = {
     additionalProperties: false,
   },
 };
-module.exports = { Brain, memoryTool: tool, secret, unsaidBy };
+module.exports = { Brain, memoryTool: tool, secret, unsaidBy, telling, stems: words };

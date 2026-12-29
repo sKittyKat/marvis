@@ -1,0 +1,139 @@
+/* A board: a sheet of glass with a title and one group for each thing it follows. */
+#board {
+  padding: 12px 16px 16px;
+  width: 340px;
+}
+#board header {
+  margin-bottom: 8px;
+}
+#board h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#close {
+  margin-right: -6px;
+}
+#rows {
+  display: grid;
+  gap: 14px;
+}
+.row {
+  display: grid;
+  min-width: 0;
+}
+.row .top,
+.row .low {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+}
+.row .name {
+  font-weight: 500;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+.row .value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  max-width: 62%;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.row .low {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.row .low span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row .rest {
+  color: var(--color-text);
+  flex: none;
+  font-weight: 500;
+}
+.row .more {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.row .prog {
+  border-radius: 4px;
+  height: 7px;
+  margin: 6px 0 5px;
+}
+.row .prog i {
+  border-radius: 4px;
+}
+.row.done .prog i {
+  background: var(--color-ok);
+}
+.row.failed .prog i,
+.row.gone .prog i {
+  background: var(--color-warn);
+}
+.row.failed .low span:first-child {
+  color: var(--color-warn-text);
+}
+.row.waits .name,
+.row.gone .name {
+  color: var(--color-text-2);
+}
+.row .shot {
+  background: var(--color-well);
+  border-radius: 12px;
+  display: block;
+  margin-bottom: 9px;
+  overflow: hidden;
+  width: 100%;
+}
+.row .shot img {
+  display: block;
+  max-height: 190px;
+  object-fit: cover;
+  width: 100%;
+}
+.row svg.line {
+  display: block;
+  height: 34px;
+  margin: 6px 0 4px;
+  overflow: visible;
+  width: 100%;
+}
+.row svg.line path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+.row svg.line path.area {
+  fill: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  stroke: none;
+}
+.row .tick {
+  color: var(--color-ok);
+  flex: none;
+  height: 15px;
+  margin: 0 -3px 0 auto;
+  align-self: center;
+  width: 15px;
+}
+.row .tick + .value {
+  margin-left: -4px;
+}
+#foot {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  margin-top: 12px;
+}

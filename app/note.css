@@ -1,0 +1,335 @@
+/* A note: glass in a color, with words, things to tick off, or both. What changes the note itself only
+   shows while the pointer is on it. */
+#note {
+  padding: 10px 14px 8px;
+  width: 300px;
+}
+#note[data-color]:not([data-color="clear"]) {
+  background: color-mix(in srgb, var(--tint) 30%, var(--color-surface));
+}
+.glass #note[data-color]:not([data-color="clear"]) {
+  background: color-mix(in srgb, var(--tint) 32%, transparent);
+}
+[data-color="yellow"] {
+  --tint: var(--note-yellow);
+}
+[data-color="pink"] {
+  --tint: var(--note-pink);
+}
+[data-color="blue"] {
+  --tint: var(--note-blue);
+}
+[data-color="green"] {
+  --tint: var(--note-green);
+}
+[data-color="purple"] {
+  --tint: var(--note-purple);
+}
+#note header {
+  margin-bottom: 4px;
+}
+#title {
+  overflow-wrap: anywhere;
+}
+#tools {
+  display: flex;
+  gap: 4px;
+  margin-right: -5px;
+}
+#tools .rnd {
+  height: 24px;
+  width: 24px;
+}
+#tools .rnd svg {
+  width: 13px;
+}
+#tools .rnd:not(:last-child),
+#foot .does {
+  opacity: 0;
+  transition: opacity var(--motion-quick);
+}
+#note:hover #tools .rnd,
+#note:focus-within #tools .rnd,
+#note:hover #foot .does,
+#note:focus-within #foot .does {
+  opacity: 1;
+}
+#tools .rnd[aria-pressed="true"] {
+  color: var(--color-text);
+}
+[data-hint]:empty::before {
+  color: var(--color-text-3);
+  content: attr(data-hint);
+}
+[data-hint],
+.item b {
+  cursor: default;
+}
+.writes {
+  -webkit-user-select: text;
+  cursor: text !important;
+  outline: none;
+}
+#text {
+  line-height: 1.45;
+  min-height: 1.45em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#text + #items:not(:empty) {
+  margin-top: 8px;
+}
+#text[hidden] + #items {
+  margin-top: 0;
+}
+.item {
+  align-items: start;
+  border-radius: 9px;
+  display: grid;
+  gap: 0 9px;
+  grid-template-columns: 18px 1fr auto;
+  margin: 0 -7px;
+  padding: 4px 7px;
+  position: relative;
+}
+.item b {
+  font-weight: 400;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  transition: color var(--motion-move);
+}
+.item small {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  grid-column: 2;
+  line-height: 1.35;
+}
+.item.late small {
+  color: var(--color-warn-text);
+}
+.item.done b {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+.item.lifted {
+  background: color-mix(in srgb, var(--color-raised) 60%, transparent);
+  box-shadow: 0 4px 14px var(--color-shadow);
+  z-index: 1;
+}
+#items.moving .item:not(.lifted) {
+  transition: transform 220ms var(--ease-out);
+}
+.check,
+.ring {
+  border: 1.5px solid var(--color-text-3);
+  border-radius: 50%;
+  display: grid;
+  height: 18px;
+  place-items: center;
+  transition:
+    background var(--motion-quick),
+    border-color var(--motion-quick);
+  width: 18px;
+}
+.check svg {
+  color: var(--color-on-accent);
+  opacity: 0;
+  scale: 0.4;
+  stroke-width: 3;
+  transition:
+    opacity var(--motion-quick),
+    scale 320ms var(--spring);
+  width: 12px;
+}
+.check:hover {
+  border-color: var(--color-accent);
+}
+.check[aria-checked="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.check[aria-checked="true"] svg {
+  opacity: 1;
+  scale: 1;
+}
+.item .off {
+  color: var(--color-text-2);
+  display: grid;
+  height: 18px;
+  opacity: 0;
+  place-items: center;
+  width: 16px;
+}
+.item .off svg {
+  width: 11px;
+}
+.item:hover .off,
+.item .off:focus-visible {
+  opacity: 1;
+}
+#adder {
+  align-items: center;
+  display: grid;
+  gap: 9px;
+  grid-template-columns: 18px 1fr;
+  padding: 4px 0;
+}
+#adder .ring {
+  border-style: solid;
+  opacity: 0.5;
+}
+#add {
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 0;
+  width: 100%;
+}
+#add::placeholder {
+  color: var(--color-text-3);
+}
+#more {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-weight: 500;
+  padding: 5px 0 3px;
+  text-align: left;
+}
+#more:hover {
+  color: var(--color-text);
+}
+#soon {
+  border-top: 0.5px solid var(--color-line);
+  margin-top: 8px;
+  padding-top: 7px;
+}
+#soon h2,
+.gone h2 {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+#soon p {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 1.5;
+}
+#soon p span:last-child {
+  color: var(--color-text-2);
+  flex: none;
+  font-size: var(--size-caption);
+  line-height: 1.7;
+}
+#foot {
+  align-items: center;
+  color: var(--color-text-2);
+  display: flex;
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  margin-top: 6px;
+  min-height: 24px;
+}
+#foot .says {
+  flex: 1;
+  white-space: nowrap;
+}
+#foot .does {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+}
+.dot {
+  background: var(--color-surface);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  height: 14px;
+  transition: scale 200ms var(--ease-out);
+  width: 14px;
+}
+.dot[data-color]:not([data-color="clear"]) {
+  background: var(--tint);
+}
+.dot:hover {
+  scale: 1.2;
+}
+.dot[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--color-text-2);
+}
+#foot .small {
+  border-radius: 50%;
+  color: var(--color-text-2);
+  display: grid;
+  height: 22px;
+  place-items: center;
+  width: 22px;
+}
+#foot .small:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+#foot .small svg {
+  width: 14px;
+}
+
+/* All of them in one window. */
+.one {
+  align-items: center;
+  border-radius: 10px;
+  display: grid;
+  gap: 0 10px;
+  grid-template-columns: 12px 1fr auto;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  text-align: left;
+  width: calc(100% + 16px);
+}
+.one:hover {
+  background: var(--color-fill);
+}
+.one .dot {
+  height: 12px;
+  width: 12px;
+}
+.one b,
+.one small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.one b {
+  font-weight: 500;
+}
+.one small {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+}
+.one small.text {
+  grid-column: 2 / 4;
+}
+.gone {
+  border-top: 0.5px solid var(--color-line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.gone p {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 1.7;
+}
+.gone p span {
+  color: var(--color-text-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gone button {
+  color: var(--color-link);
+  flex: none;
+}

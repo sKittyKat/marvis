@@ -95,7 +95,10 @@ const { ChatModel } = require("./chat-model");
 const { conversation } = require("./chat");
 const localMode = require("./local-mode");
 const { Own, ownNames } = require("./own");
-const { Direct } = require("./direct");
+const { Direct, scriptCost } = require("./direct");
+const { Boards } = require("./boards");
+const { PopWindows, reveal } = require("./pop-windows");
+const { Notes } = require("./notes");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -503,7 +506,8 @@ function remembers(text) {
     // “Focus”, which means “set a timer for 25 minutes”.
     const routine = plans.routine(text);
     if (routine) return plans.hears(routine.do);
-    return plans.hears(text) ?? brain.hears(text);
+    // “When?” “At five.” is for the reminder.
+    return (plans.asking ? undefined : notes?.hears(text)) ?? plans.hears(text) ?? brain.hears(text);
   } catch (error) {
     return error.message;
   }
@@ -1387,11 +1391,15 @@ handle("memory", (act, one, text) => {
     brain.clear({ facts: one === "all" });
     if (one === "all") {
       habits.clear();
+      boards?.forget();
       games?.practice.clear();
     }
   } else if (act === "unlearn") {
     if (one === "games") games?.practice.clear();
-    else habits.clear();
+    else {
+      habits.clear();
+      boards?.forget();
+    }
   }
   else if (act === "show") return void shell.openPath(brain.folder);
   else if (act !== "known") throw Error("That couldn’t be done.");
@@ -3862,6 +3870,7 @@ function connect() {
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     ...(mode === "claude" && chatModel && { chat: chatModel }),
     ...(mode === "claude" && { own }),
+    ...(mode === "claude" && !windowOnly.active && boards && { boards, notes }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
     // Whether they talked over the last answer.
@@ -4283,6 +4292,73 @@ function startGames() {
     },
   });
   games.start();
+}
+// Windows of its own that show how far something is, on the screen where Marvis is.
+let boards, notes, pops;
+const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+function startPops() {
+  if (!windows || waylandOnly) return;
+  pops = new PopWindows({
+    display: () => (bar && !bar.isDestroyed() && bar.isVisible() ? screen.getDisplayMatching(bar.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())),
+    aside: () => !!visibility?.parked,
+  });
+  // Their notes and tasks, each in a window that stays where they put it.
+  notes = new Notes(path.join(app.getPath("userData"), "brain", "notes.json"), {
+    plans,
+    window: ({ id, pinned }, closed) =>
+      pops.make({
+        page: "note",
+        width: 300,
+        pinned: pinned !== false,
+        closed,
+        saved: () => (id === "all" ? notes.corner : notes.note(id)?.place),
+        moved: (at) => notes.place(id, at),
+        act: (what, value) => {
+          try {
+            notes.did(id, what, value);
+          } catch (error) {
+            console.warn("Marvis couldn't change a note.", error.message);
+          }
+        },
+      }),
+  });
+  boards = new Boards({
+    hands,
+    file: path.join(app.getPath("userData"), "brain", "boards.json"),
+    on: () => brain.on(),
+    downloads: app.getPath("downloads"),
+    windowOf: (label) => (label ? direct.handle(label) : direct.front?.window),
+    timers: () => {
+      const now = Date.now();
+      return plans.all
+        .filter(({ kind, at }) => kind !== "watch" && at > now && at - now < 86400000)
+        .sort((a, b) => a.at - b.at)
+        .slice(0, 12)
+        .map((one) => ({ key: String(one.id), name: plans.title(one), until: one.at, note: one.kind === "timer" ? "" : upperFirst(plans.when(one)) }));
+    },
+    // Nobody sees them on a locked computer.
+    asleep: () => locked,
+    window: (id, closed) =>
+      pops.make({
+        page: "board",
+        width: 340,
+        closed,
+        saved: () => config.boardPlace,
+        moved: ({ right, top }) => write({ ...config, boardPlace: { right, top } }),
+        act: (what, { key }) => {
+          const file = what === "open" && boards.place(id, String(key));
+          if (file) reveal(file);
+        },
+      }),
+    asks: ({ text, name }) =>
+      direct
+        .agree({ action: "type", text }, { kind: scriptCost({ app: "powershell", text }), app: { id: "powershell", name: "Windows" }, title: tr("Read this again and again for “{name}”?", { name: name || tr("a pop-up") }), details: text.slice(0, 600) }, { check() {} })
+        .then(
+          () => true,
+          () => false,
+        ),
+  });
+  notes.boards = boards;
 }
 function tellGame(words) {
   if (config.voice !== false && !theirCall) return void say(tr(words), true);
@@ -5347,6 +5423,7 @@ function cleanup() {
   updates.close();
   glass.close();
   games?.close();
+  boards?.clear();
   chatModel?.close();
   driver.close?.();
   closeLabelWorker();
@@ -5384,8 +5461,12 @@ else
       },
     });
     startGames();
+    startPops();
     startChat();
-    plans.changed = () => barReady && refreshSettings();
+    plans.changed = () => {
+      if (barReady) refreshSettings();
+      notes?.refresh();
+    };
     plans.waiting.forEach(arrived);
     if (!waylandOnly) setInterval(keepPlans, 1000).unref?.();
     if (driver.gnome) {
@@ -5443,6 +5524,7 @@ else
     toBar = mail(bar.webContents);
     curtain = new Curtain(bar, (state) => ui(state));
     visibility = new Visibility(bar, driver, driver.leaving && barLeaves);
+    visibility.aside = (away) => (away ? pops?.hide() : pops?.back());
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;
@@ -5579,6 +5661,8 @@ else
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;
+      // The notes that were on the screen before.
+      setTimeout(() => notes?.start(), 800);
       if (startedAtLogin) return;
       if (!waylandOnly && !config.onboarded)
         return setup.open(config.setupStep || "welcome");
@@ -5591,6 +5675,8 @@ else
       app.quit();
     });
   });
+// Before the windows are asked to close, as closing a note puts it away.
+app.on("before-quit", () => pops?.end());
 app.on("will-quit", () => {
   cleanup();
   globalShortcut.unregisterAll();

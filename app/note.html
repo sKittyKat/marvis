@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:" />
+    <title>Marvis</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="pop.css" />
+    <link rel="stylesheet" href="note.css" />
+  </head>
+  <body>
+    <main id="note" class="pop away" data-pane="sheet" aria-label="Note">
+      <header>
+        <h1 id="title" data-hint="Note"></h1>
+        <span id="tools"></span>
+      </header>
+      <div id="list" class="list">
+        <div id="text" data-hint="Write something…"></div>
+        <div id="items" role="list"></div>
+        <form id="adder"><i class="ring" aria-hidden="true"></i><input id="add" autocomplete="off" spellcheck="false" maxlength="300" aria-label="Add something to do" /></form>
+        <button id="more" type="button" aria-expanded="false" hidden></button>
+        <div id="ended" role="list"></div>
+        <section id="soon" hidden></section>
+      </div>
+      <footer id="foot"></footer>
+    </main>
+    <script src="ui.js"></script>
+    <script src="pane.js"></script>
+    <script src="pop.js"></script>
+    <script src="note.js"></script>
+  </body>
+</html>
