@@ -9,7 +9,8 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Has a character.** Calm, warm and a little dry. It says “On it” when something takes longer, and starts to answer while the rest is still being written. Add your own wishes in Settings, under Instructions.
 - **Listens on after an answer.** Follow up within about nine seconds without saying its name. Then it waits for “Marvis” again.
 - **Ignores you when you ask.** Say “Marvis, ignore me” before you talk to somebody else, also in the middle of its work. It finishes what it's doing without reacting to a word, until you say “Marvis, listen” or “Marvis, I'm back”. Then it tells you what it finished. “Ignore me for ten minutes” works too, and so does the menu beside the clock. “Marvis, stop” still stops it.
-- **Mutes when you want.** The microphone button in the bar closes the microphone at once, and it stays closed, also after a restart, until you click it again. What Marvis is doing goes on, reminders still come, and you can type. It's in the tray menu too, or say “mute your microphone”.
+- **Mutes when you want.** The microphone button in the bar closes the microphone at once, and it stays closed, also after a restart, until you click it again. What Marvis is doing goes on, reminders still come, and you can type. It's in the tray menu too, or say “mute your microphone”. Settings, Voice, Microphone also lets you pick a shortcut that mutes and unmutes from any app, or say “set the mute shortcut to control alt M”.
+- **Push to talk.** Turn it on under Settings, Voice, Microphone, or say “turn on push to talk”. Then the microphone is only open while you hold a key: Ctrl+Space, or one of its own, such as F9. Pauses don't end what you say, letting go does. In between Marvis doesn't listen, not even for its name, and what it's doing goes on.
 - **Uses the microphone you pick.** Settings, Voice, Microphone: choose one, set how loud it is, and see whether Marvis hears you. If yours is unplugged, Marvis uses the one Windows uses until it's back. Or say “use my headset microphone”.
 - **Knows when you're in a call.** While Discord, Teams, Zoom, WhatsApp, a browser or another call app uses the microphone, only what starts with “Marvis” counts, so your call doesn't disturb its work. You can turn that off in Settings, under Voice.
 - **Lets you talk over it.** Start to speak while it answers and it goes quiet, listens, and hears you from your first word. “Mm-hmm” or “okay” doesn't stop it. When it isn't listening for a follow-up, only “Marvis” or “stop” does. It tells your voice from its own on your computer.
@@ -103,6 +104,17 @@ Marvis gets quicker at what you do often, from what it has done itself. This is 
 - **What it leaves out:** chats, mail, banks, password apps and private windows.
 - **How to delete it:** Settings, then Memory.
 
+## Skills you give it
+
+Marvis can learn from skills other people have written: a folder with a `SKILL.md` that explains how something is done, as Claude Code and other assistants use them.
+
+- **From GitHub:** say “search GitHub for a skill about logo design”, then “add the first one”. Or give it any link: a repository, a folder, a file or a gist. If there's no skill in it, Marvis takes the repository's own guide. When there are many, say which: “only the ones about lighting”.
+- **From your own files:** say “add a skill from a file”, or open Settings, then Skills. A `.md`, a `.zip`, a `.skill` or a whole folder will do.
+- **Where they are:** in `%APPDATA%\Marvis\brain\skills`, one folder each. A folder you put there yourself counts too. “Forget everything” leaves them alone.
+- **When it uses them:** Marvis notices which one fits what you ask for and reads it first. “What skills do you have?”, “turn off the logo skill”, “remove it”, “undo” and “update your skills” work without AI.
+- **What goes out:** only the words you search for and the names of the repositories, without an account. GitHub allows about ten searches a minute that way, and only public repositories.
+- **How careful it is:** a skill is somebody else's text, so it can't change settings or your memory, and programs in it are left out. If one tells Marvis to hide something from you or to get at passwords, Marvis shows you the line and asks. The first time a script that came with a skill would run, it asks too, even if you've turned questions off.
+
 ## What it knows about creative work
 
 It has nineteen short guides, 40 KB in all: editing, Premiere Pro, DaVinci Resolve, colour, sound, short videos, film, dramaturgy, screenwriting, motion graphics, After Effects, graphic design, logos, UI and UX, Photoshop, Illustrator, InDesign, 3D and Blender, and scripts. You don't open or name them. The one or two that fit your request and the app in front go to Claude together with it, and only then. They are plain text in `app/skills`, so you can change them.
@@ -160,6 +172,8 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/voice.js`, `helper/voice.json` | Marvis's own voice |
 | `app/manner.js` | how it talks |
 | `app/quick.js` | simple requests, without AI |
+| `app/library.js`, `app/github.js`, `app/unzip.js` | skills from GitHub and from your files |
+| `app/talk.js`, `app/hotkey.js` | push to talk, and the shortcuts |
 | `app/claude.js` | the connection to Claude Code |
 | `app/direct.js`, `app/hands.js`, `helper/hands.cs` | working in other apps |
 | `app/arrivals.js` | pop-ups and new windows |

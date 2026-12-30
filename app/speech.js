@@ -132,6 +132,42 @@ class Speech {
     this.gap = Infinity;
     this.reset();
   }
+  // Whether a key is held down to talk. Then everything until it's let go of is
+  // one request, however long somebody thinks in between.
+  keyed = () => false;
+  keep(data) {
+    const loud = this.room.loud(data, false);
+    if (!this.active) {
+      this.held = !!this.recognize && (this.working() || this.late.length > 0);
+      const { parts } = this;
+      if (!this.held) this.start();
+      this.parts = parts;
+      this.active = true;
+      this.partialBlocks = this.sound = 0;
+      this.onset?.();
+    }
+    this.parts.push(data);
+    if (loud) {
+      this.sound++;
+      this.soundAt = performance.now();
+      if (++this.partialBlocks >= previewBlocks && !this.partialRequest) {
+        this.partialBlocks = 0;
+        this.startPartial();
+      }
+    }
+    if (this.parts.length >= 3000) this.end();
+  }
+  // The key was let go of. Says whether there was anything to hear.
+  release() {
+    if (!this.active) return false;
+    if (this.sound < 5) {
+      this.clear();
+      return false;
+    }
+    this.discardPartial();
+    this.end();
+    return true;
+  }
   // How many milliseconds to wait with an answer after a request that ended with
   // a shorter pause. Whoever goes on after that is heard over the answer.
   get pausing() {
@@ -364,6 +400,7 @@ class Speech {
   push(bytes) {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
+    if (this.keyed()) return this.keep(data);
     const loud = this.room.loud(data, !this.active && !!this.recognize);
     if (loud) {
       const now = performance.now();

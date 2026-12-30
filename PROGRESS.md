@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-30 01:39 · 76 completed · 0 in progress · 1 not started
+Updated 2026-12-31 04:13 · 79 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -111,3 +111,6 @@ Updated 2026-12-30 01:39 · 76 completed · 0 in progress · 1 not started
 | 75 | Take away the thin box around the bar's invisible sides (1.10.1) | Completed | 2026-12-28 07:07 |
 | 76 | Pop-up windows: live progress of renders, downloads, the PC, and anything asked for (1.11.0) | Completed | 2026-12-30 01:39 |
 | 77 | Notes and tasks: Marvis keeps them himself and shows them as sticky-note pop-ups | Completed | 2026-12-30 01:39 |
+| 78 | Skills from GitHub and from their own files, searched, checked and kept in the brain (1.12.0) | Completed | 2026-12-31 04:13 |
+| 79 | Push to talk switch (1.12.0) | Completed | 2026-12-31 04:13 |
+| 80 | Mute shortcut they can set (1.12.0) | Completed | 2026-12-31 04:13 |

@@ -133,6 +133,8 @@ function refresh() {
     voice || busy || ["listening", "working", "waiting"].includes(mode);
   const recording = mode === "recording";
   const muted = mayMute() && !!prefs.micMuted;
+  // With push to talk a key opens the microphone, and not this button.
+  const keyed = mayMute() && !!prefs.pushToTalk;
   panel.classList.toggle(
     "wide",
     idle && (over || typed || !$("settings").hidden),
@@ -155,6 +157,8 @@ function refresh() {
           ? tr("Ignoring what you say")
           : prefs?.oneWindow
             ? tr("One window only")
+            : keyed
+            ? tr("Hold {keys} to talk", { keys: prefs.talkKeys.join(" ") })
             : tr("Ask Marvis…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
@@ -178,7 +182,7 @@ function refresh() {
   $("go").hidden =
     running || recording || ["paused", "done"].includes(mode)
       ? true
-      : (voiceOff || muted) && !typed;
+      : (voiceOff || muted || keyed) && !typed;
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
@@ -617,8 +621,11 @@ function endDoze(keep) {
   old?.context?.close().catch(() => {});
   if (!keep) old?.stream?.getTracks().forEach((t) => t.stop());
 }
+// Closed until they turn it on again, or hold the key.
+let held = false;
+const shut = () => !!prefs?.micMuted || (!!prefs?.pushToTalk && !held);
 async function startDoze() {
-  if (!dozes || doze || voice || starting !== undefined || prefs?.micMuted) return;
+  if (!(dozes || held) || doze || voice || starting !== undefined || shut()) return;
   const mine = (doze = { at: performance.now() });
   try {
     const mic = await openMicrophone();
@@ -760,7 +767,9 @@ async function hear(mic) {
 // Muted or not, which microphone and how loud, as Settings has it now.
 let micWas = {};
 function useMicrophone() {
-  const { micMuted: muted = false, microphone: chosen } = prefs;
+  if (!prefs) return;
+  const { microphone: chosen } = prefs;
+  const muted = shut();
   for (const node of [doze?.gain, gain]) if (node) node.gain.value = strength();
   const was = micWas;
   micWas = { muted, id: chosen?.id };
@@ -798,7 +807,7 @@ let starting;
 // request may replace that error.
 let startErrorTimer;
 async function beginVoice(automatic = false, trialId) {
-  if (lesson || starting === version || (prefs?.micMuted && trialId === undefined)) return;
+  if (lesson || starting === version || (shut() && trialId === undefined)) return;
   clearTimeout(startErrorTimer);
   if ($("sheet").dataset.kind === "offer") closeSheet();
   const requested = (starting = version);
@@ -828,7 +837,7 @@ async function listenOnOpen() {
     !prefs.onboarded ||
     !prefs.configured ||
     !prefs.autoListen ||
-    prefs.micMuted
+    shut()
   )
     return;
   if (!["ready", "test"].includes(prefs.permissions.mic)) return;
@@ -1163,7 +1172,7 @@ let used = performance.now(),
   leftAt = 0,
   mouse = "";
 function restsAfter() {
-  if (busy || saying || starting !== undefined) return;
+  if (busy || saying || held || starting !== undefined) return;
   if (lesson || practice || input.value.trim() || !$("settings").hidden) return;
   if (mode === "paused") return 30000;
   if (!["idle", "listening"].includes(mode)) return;
@@ -1322,6 +1331,10 @@ marvis.on("ui", async (name, data) => {
       break;
     case "hush":
       hush();
+      break;
+    case "talk":
+      held = data;
+      useMicrophone();
       break;
     case "chime":
       chime(data);

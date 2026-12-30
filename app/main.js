@@ -130,6 +130,9 @@ const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
+const { Talk } = require("./talk");
+const { Library, pretty } = require("./library");
+const { GitHub, link } = require("./github");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
 const { OnDevice } = require("./on-device");
@@ -497,12 +500,15 @@ function rememberDone(said, quick, here) {
 }
 // Reminders, timers, alarms, routines, and what it keeps an eye on.
 let plans;
+// The skills they planted: from GitHub, or from files of theirs.
+let library, shelf;
 // “Remember that …”, “remind me …”, “set a timer” and the like, without an AI.
 function remembers(text) {
   // What runs by itself was planned already. And “use the local model” isn't
   // part of what to remember.
   if (request?.timed || (chatModel && localMode.once(text))) return;
   try {
+    if (library?.knows(text)) return;
     // “Focus”, which means “set a timer for 25 minutes”.
     const routine = plans.routine(text);
     if (routine) return plans.hears(routine.do);
@@ -878,6 +884,8 @@ async function openFile(file) {
 const direct = new Direct({
   hands,
   asks: (step, item, kind) => guard.asks(step, item, kind),
+  planted: (text) => library?.untrusted(text),
+  trusts: (skill) => library.trust(skill),
   approve: (proposal) => guard.approve({ ...proposal, signal: guard.signal }),
   say: (text, name) => status(tr(text, { name })),
   acted: () => (acted = true),
@@ -1160,13 +1168,140 @@ function hush(asked) {
   mind();
   presence?.setToolTip(voice || games?.on || busy ? listeningTip() : restingTip());
 }
+// Push to talk. Between two times the key is held, the microphone is closed as
+// if it were muted, and the work goes on just the same.
+let keyDown = false,
+  pressedOver = false,
+  // Whether holding the key is what made it listen.
+  pressBegan = false;
+const pushes = () => windows && !!whisper && !waylandOnly && config.pushToTalk === true && config.voice !== false;
+const closed = () => muted() || (pushes() && !keyDown);
+const talkKeys = () => labels(talkKey?.current || shortcut);
+let talkKey, muteKey;
+const talk = new Talk({ start: talkStarts, end: talkEnds });
+// Its own key, while there is one. Otherwise the shortcut that opens Marvis.
+function applyTalk() {
+  if (!talkKey) return;
+  const wanted = pushes() ? config.talkShortcut : undefined;
+  if (wanted !== talkKey.current) {
+    talkKey.clear();
+    if (wanted) talkKey.put(wanted);
+  }
+  if (pushes()) ready("whisper", fetch).catch(() => {});
+  else if (keyDown) talkStops();
+  mind();
+  ui("talk", false);
+  if (voice && closed()) endMuted();
+  presence?.setToolTip(voice || games?.on || busy ? listeningTip() : restingTip());
+}
+function talkStarts() {
+  pressedOver = !!bar && bar.isVisible() && bar.isFocused();
+  pressBegan = false;
+  if (muted() || !pushes() || locked || !config.onboarded || setup?.active || lesson || windowOnly.active) return;
+  // Whoever holds the key wants to be heard, and not to listen.
+  if (saying || speaking) {
+    clearTimeout(quietAgain);
+    clearTimeout(meantime);
+    saying = false;
+    cutOff = true;
+    speaking?.stopped.abort();
+    over.rest();
+    ui("hush");
+    if (told) told.hushed = true;
+  }
+  ringing = undefined;
+  heed();
+  letIn = Date.now();
+  keyDown = true;
+  // What is said while the bar opens comes first, as after “Marvis”.
+  if (!voice) {
+    wake.reset();
+    wake.saved = [];
+  }
+  ui("talk", true);
+  presence?.setToolTip(listeningTip());
+  if (voice || reviewing()) return;
+  // A typed request is under way. It isn't given up for this.
+  if (busy) return void status(tr("Still working on that…"));
+  pressBegan = true;
+  show({ called: true }).catch(() => talkStops());
+}
+function talkStops() {
+  keyDown = false;
+  if (!voice) wake.reset();
+  ui("talk", false);
+  mind();
+  presence?.setToolTip(voice || games?.on || busy ? listeningTip() : restingTip());
+}
+let talks = 0;
+async function talkEnds({ ms }) {
+  const mine = ++talks;
+  const again = () => mine !== talks || talk.held;
+  const tap = ms < 280;
+  if (!keyDown) {
+    if (muted() && !tap) signMuted();
+    else if (!talkKey?.current && tap) toggle();
+    return;
+  }
+  // The end of the last word is still on its way.
+  if (!tap) await delay(260);
+  // Somebody can be done before the bar is ready to listen.
+  for (let i = 0; !tap && i < 120 && !voice && !again() && !reviewing() && !busy; i++) await delay(50);
+  if (again()) return;
+  let heard = false;
+  if (reviewing()) {
+    // The answer to a question ends with a pause, and now there is one.
+    const block = Buffer.alloc((live?.rate || 24000) / 25);
+    for (let i = 0; i < 60; i++) answer?.audio(block);
+  } else if (voice && !tap) {
+    for (const part of wake.take(640)) live?.audio(part);
+    heard = live?.speech ? live.speech.release() : true;
+  } else if (voice) live?.speech?.reset();
+  talkStops();
+  // Only a touch of the shortcut still opens the bar to type, or hides it.
+  if (tap && !talkKey?.current) {
+    if (pressBegan || (voice && !busy)) stop("", true);
+    if (pressedOver) {
+      stop();
+      hideBar();
+    } else open();
+    return;
+  }
+  if (!heard && !reviewing() && (tap ? pressBegan : voice && !busy)) return void stop("", true);
+  untilQuiet(epoch);
+}
+// Without a key held there is nothing more to come, so the session ends with
+// the answer. Nothing understood ends it too.
+function untilQuiet(token, still = 0) {
+  setTimeout(() => {
+    if (token !== epoch || !voice || keyDown || !closed()) return;
+    if (busy || saying || speaking || hearing || talking() || reviewing()) return untilQuiet(token);
+    // An answer that is about to be spoken takes a moment to begin.
+    if (still < 2) return untilQuiet(token, still + 1);
+    endMuted();
+  }, 700);
+}
+// The shortcut for muting works from any app, so it says what it did.
+function toggleMute() {
+  if (config.voice === false || !config.onboarded || waylandOnly) return;
+  change("micMuted", !config.micMuted);
+  signMuted();
+}
+function signMuted() {
+  if (busy || reviewing() || lesson || setup?.active) return;
+  const words = tr(muted() ? "Microphone muted" : "Microphone on");
+  if (voice) return;
+  show({ listen: false, quiet: true })
+    .then(() => !busy && !voice && end("note", words))
+    .catch(() => {});
+}
 // The voice session ends once there is nothing left to do or to say.
 function endMuted() {
-  if (!muted() || !voice || busy) return;
+  if (!closed() || !voice || busy) return;
   if (saying || speaking) return void setTimeout(endMuted, 300);
   stop("", true);
 }
-const restingTip = () => (muted() ? tr("Marvis · Microphone muted") : "Marvis");
+const restingTip = () => (muted() ? tr("Marvis · Microphone muted") : pushes() ? tr("Marvis · Hold {keys} to talk", { keys: talkKeys().join(" ") }) : "Marvis");
 // The microphones that are plugged in, as the bar's page sees them.
 let microphones = { list: [], usual: "" };
 ipcMain.on("microphones", (event, found) => {
@@ -1197,6 +1332,7 @@ function save(name, value, asked = false) {
   // Who turns Voice on wants to be heard.
   if (name === "voice" && value && config.micMuted) write({ ...config, micMuted: false });
   if (name === "micMuted" || name === "voice") hush(asked);
+  if (name === "pushToTalk" || name === "voice") applyTalk();
   return [
     "language",
     "preferences",
@@ -1227,7 +1363,8 @@ const own = new Own({
       const one = [...microphones.list, config.microphone].find((one) => one?.id === value);
       if (value && !one) throw Error("That microphone isn’t connected right now.");
       save(name, one ? { id: one.id, name: one.name } : null);
-    } else if (save(name, value, true)) renew();
+    } else if (Object.hasOwn(moreKeys, name)) moreKeys[name](value);
+    else if (save(name, value, true)) renew();
     refreshSettings();
   },
   log: (next) => (next ? write({ ...config, ownChanges: next }) : config.ownChanges || []),
@@ -1290,6 +1427,13 @@ function settings() {
     startedAtLogin,
     voice: config.voice !== false,
     micMuted: config.micMuted === true,
+    pushToTalk: pushes(),
+    pushes: windows && !!whisper,
+    talkKeys: talkKeys(),
+    talkShortcut: config.talkShortcut || "",
+    muteShortcut: muteKey?.current || "",
+    muteKeys: labels(muteKey?.current),
+    planted: library?.all.length || 0,
     micLevel: config.micLevel ?? 100,
     microphone: config.microphone || null,
     microphones,
@@ -1378,6 +1522,7 @@ handle("memory", (act, one, text) => {
     facts: brain.facts.map(({ id, text, at }) => ({ id, text, at })).reverse(),
     requests: brain.days.length,
     skills: habits.count(),
+    planted: library.all.length,
     games: games?.practice.known() || [],
   });
   if (act === "keep" && typeof text === "string") brain.keep(text, Number.isInteger(one) ? { id: one } : {});
@@ -1405,6 +1550,83 @@ handle("memory", (act, one, text) => {
   else if (act !== "known") throw Error("That couldn’t be done.");
   if (act !== "known") refreshSettings();
   return known();
+});
+async function pickSkill(folder) {
+  const { filePaths } = await dialog.showOpenDialog({
+    title: tr("Choose a skill"),
+    properties: [folder ? "openDirectory" : "openFile"],
+    ...(!folder && { filters: [{ name: tr("Skills"), extensions: ["md", "zip", "skill", "txt"] }] }),
+  });
+  return filePaths?.[0];
+}
+// The page “Skills”. What it found stays here, so the page only names it.
+let offers = { at: 0 };
+handle("skills", async (act, one, more) => {
+  const known = () => library.all.toSorted((a, b) => b.at - a.at).map((x) => ({ id: x.id, name: pretty(x.name), about: x.about, from: library.origin(x), link: x.from?.repo ? `https://github.com/${x.from.owner}/${x.from.repo}` : x.from?.gist ? "https://gist.github.com/" + x.from.gist : "", stars: x.from?.stars, licence: x.from?.licence, files: Object.keys(x.files || {}).length, on: x.on, trusted: !!x.trusted, at: x.at }));
+  const skill = () => {
+    const found = library.all.find(({ id }) => id === one);
+    if (!found) throw Error("I don’t have that skill anymore.");
+    return found;
+  };
+  const inside = (seen) => {
+    offers = { ...offers, seen };
+    return { inside: { name: seen.found.length === 1 && !seen.found[0].guide ? pretty(seen.found[0].name) : seen.from.repo ? pretty(seen.from.repo) : seen.from.file || pretty(seen.found[0].name), from: library.origin(seen), about: seen.about || "", skills: seen.found.slice(0, 200).map(({ name, guide, files }, i) => ({ i, name: pretty(name), guide: !!guide, files: files.length })) } };
+  };
+  const plant = async (seen, found, sure) => {
+    const { kept, asks } = await library.plant(seen, found, { sure });
+    offers = { ...offers, seen, held: asks.length ? found.filter(({ folder }) => asks.some((x) => x.folder === folder)) : undefined };
+    return { known: known(), added: kept.map(({ id, name }) => ({ id, name: pretty(name) })), asks: asks.map(({ name, warns }) => ({ name: pretty(name), warns })) };
+  };
+  switch (act) {
+    case "known":
+      return { known: known() };
+    case "find": {
+      const text = String(one ?? "").trim().slice(0, 300);
+      const at = link(text) || (/^[\w-]+\/[\w.-]+$/.test(text) && link("from " + text));
+      if (at) return inside(await library.look(at));
+      const repos = await library.search(text, { quiet: true });
+      offers = { repos };
+      return { repos: repos.map((x, i) => ({ i, name: pretty(x.repo), owner: x.owner, about: x.about, stars: x.stars, licence: x.licence })) };
+    }
+    case "look":
+      if (!offers.repos?.[one]) throw Error("Search again.");
+      return inside(await library.look(offers.repos[one]));
+    case "add": {
+      const found = offers.seen?.found.filter((_, i) => (Array.isArray(one) ? one.includes(i) : one === "all"));
+      if (!found?.length) throw Error("Search again.");
+      return plant(offers.seen, found);
+    }
+    case "anyway":
+      if (!offers.held) throw Error("Search again.");
+      return plant(offers.seen, offers.held, true);
+    case "file": {
+      const file = await pickSkill(one === "folder");
+      if (!file) return { known: known() };
+      const seen = await library.lookIn(file);
+      return seen.found.length > 12 ? inside(seen) : plant(seen, seen.found);
+    }
+    case "turn":
+      library.change(skill(), { on: more === true });
+      return { known: known() };
+    case "remove":
+      library.remove([skill().id]);
+      return { known: known() };
+    case "undo":
+      library.undo();
+      return { known: known() };
+    case "update": {
+      const said = library.news(await library.update(one ? [skill()] : undefined));
+      return { known: known(), said };
+    }
+    case "text":
+      return { text: skill().body.slice(0, 20000) };
+    case "open":
+      return void (known().find(({ id }) => id === one)?.link && openLink(known().find(({ id }) => id === one).link));
+    case "show":
+      fs.mkdirSync(library.folder, { recursive: true });
+      return void shell.openPath(library.folder);
+  }
+  throw Error("That couldn’t be done.");
 });
 // The page “Reminders and routines”.
 handle("plans", (act, id) => {
@@ -1503,14 +1725,49 @@ handle("onDevice", async (action) => {
   else if (action === "cancel") await onDevice.cancel();
   return onDevice.state();
 });
-handle("shortcut", async (action, value) => {
-  if (action === "record") return hotkey.pause();
+// The keys for push to talk and for muting, which nobody has to have.
+const keysOf = { talk: "talkShortcut", mute: "muteShortcut" };
+const allKeys = () => ({ open: hotkey, talk: talkKey, mute: muteKey });
+const usedHere = (value, which) => Object.entries(allKeys()).some(([one, key]) => one !== which && key?.current === value) || (which !== "talk" && value === config.talkShortcut);
+const keep = (which) => (next) => {
+  const { [keysOf[which]]: _, ...rest } = config;
+  write(next ? { ...rest, [keysOf[which]]: next } : rest);
+};
+// “Set your mute shortcut to control alt M.”
+const setKeys = (which) => (value) => {
+  const key = allKeys()[which];
+  if (!key) throw Error("That isn’t available on this computer.");
+  if (!value) {
+    key.clear();
+    return keep(which)("");
+  }
+  if (usedHere(value, which)) throw Error(`I use ${labels(value).join(" ")} for something else already. Pick another.`);
+  // Without push to talk the key stays free for other apps.
+  const { error } = which === "talk" && !pushes() ? (key.parse(value) ? (keep(which)(value), {}) : { error: "unsuitable" }) : key.put(value, keep(which));
+  if (error) throw Error(error === "taken" ? `Another app already uses ${labels(value).join(" ")}. Pick another.` : "Those keys don’t work for that. Use Ctrl or Alt with another key, or a function key such as F9.");
+};
+const moreKeys = { talkShortcut: setKeys("talk"), muteShortcut: setKeys("mute") };
+handle("shortcut", async (action, value, which = "open") => {
+  const all = Object.values(allKeys()).filter(Boolean);
+  if (action === "record") return all.forEach((key) => key.pause());
   let result;
-  if (action === "cancel") hotkey.resume();
-  else if (action === "change") {
-    result = await hotkey.change(value, (next) => {
-      if (next !== config.shortcut) write({ ...config, shortcut: next });
-    });
+  if (action === "cancel") all.forEach((key) => key.resume());
+  else if (action === "clear" && keysOf[which]) {
+    setKeys(which)("");
+    refreshSettings();
+    return;
+  } else if (action === "change") {
+    if (usedHere(value, which)) result = { error: "taken", owner: "Marvis" };
+    else if (keysOf[which]) {
+      result = await allKeys()[which].change(value, keep(which));
+      // Only while push to talk is on are they taken from other apps.
+      applyTalk();
+    } else
+      result = await hotkey.change(value, (next) => {
+        if (next !== config.shortcut) write({ ...config, shortcut: next });
+      });
+    all.forEach((key) => key.resume());
+    refreshSettings();
   } else return;
   // A failed change or cancellation may also lose the original registration.
   if (shortcut !== hotkey.current) {
@@ -1888,6 +2145,13 @@ function position(size) {
   if (mac) bar.invalidateShadow();
 }
 // The icon, the shortcut and a second launch all lead here.
+function toggle() {
+  if (!bar.isVisible() && setup?.pressed()) return;
+  if (bar.isVisible() && bar.isFocused()) {
+    stop();
+    hideBar();
+  } else open();
+}
 function open() {
   if (waylandOnly || config.onboarded) return show();
   if (setup.active) return setup.returnToWindow();
@@ -1899,7 +2163,7 @@ function presenceState() {
     tr,
     keys: labels(shortcut),
     busy: busy || reviewing(),
-    listening: waylandOnly || config.voice === false || (muted() && !voice) ? undefined : voice,
+    listening: waylandOnly || config.voice === false || (closed() && !voice) ? undefined : voice,
     updates: !waylandOnly,
     updateReady: !!updates.ready,
     settings: !waylandOnly,
@@ -2531,7 +2795,7 @@ function stop(message = "", keep = false) {
   } else if (message) problem(message);
 }
 function listeningTip() {
-  if (muted()) return busy ? tr("Marvis · Working") : restingTip();
+  if (closed()) return busy ? tr("Marvis · Working") : restingTip();
   if (ignoring) return tr("Marvis · Ignoring what you say");
   if (games?.on) return tr("Marvis · Game mode");
   return liveModels[provider()] || provider() === "minicpm"
@@ -2616,7 +2880,7 @@ function finish(message, kind = "done") {
     if (token !== epoch || busy || hearing || reviewing() || talking()) return;
     if (words) say(words, false, { after });
     // Nobody can follow up on it with a muted microphone.
-    if (voice && muted()) return void setTimeout(endMuted, 1000);
+    if (voice && closed()) return void setTimeout(endMuted, 1000);
     if (!voice || !minding || kind === "missed" || lesson || numbers.active)
       return void (ignoring && voice && stop("", true));
     // In a call, what follows is hardly for Marvis.
@@ -3866,7 +4130,7 @@ function connect() {
   live = new Client(key, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
-    ...(mode === "claude" && { brain, habits, plans, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
+    ...(mode === "claude" && { brain, habits, plans, library, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     ...(mode === "claude" && chatModel && { chat: chatModel }),
     ...(mode === "claude" && { own }),
@@ -4113,7 +4377,10 @@ function connect() {
     },
     arm,
   });
-  if (live.speech) live.speech.aside = heardAtWork;
+  if (live.speech) {
+    live.speech.aside = heardAtWork;
+    live.speech.keyed = () => keyDown && pushes();
+  }
   return live;
 }
 ipcMain.handle("settings", (event) => {
@@ -4437,6 +4704,7 @@ function mind() {
     !!config.onboarded &&
     config.voice !== false &&
     !config.micMuted &&
+    !pushes() &&
     minds() &&
     !locked &&
     !setup?.active &&
@@ -4653,7 +4921,10 @@ ipcMain.on("saying", (event, on, id, early) => {
     }, 300);
 });
 ipcMain.on("wake", (event, bytes, played) => {
-  if (!fromBar(event) || !minding) return;
+  if (!fromBar(event)) return;
+  // The key is held, and the bar is still opening.
+  if (keyDown && wake.saved) return void wake.audio(bytes);
+  if (!minding) return;
   if (ignoring) return void (saying || wake.audio(bytes));
   if (saying || over.active) {
     if (!voice && !reviewing() && !lesson) over.audio(bytes, played);
@@ -4666,7 +4937,7 @@ ipcMain.on("wake", (event, bytes, played) => {
 ipcMain.on("audio", (_, bytes, played) => {
   if (setup?.trial) return setup.audio(bytes);
   // A block can still be on its way when they mute.
-  if (!voice || config.micMuted) return;
+  if (!voice || closed()) return;
   // Its own “Say Marvis, listen” isn't somebody who says it.
   if (ignoring) return void (saying || wake.audio(bytes));
   if (saying || over.active) {
@@ -4677,7 +4948,7 @@ ipcMain.on("audio", (_, bytes, played) => {
   // While a question is open, nothing said reaches the AI. A “yes” to somebody
   // else in a call is no answer to it.
   if (reviewing()) return void (theirCall || answer?.audio(bytes));
-  if (byNameOnly()) (games?.listening && !wake.saved ? games : wake).audio(bytes);
+  if (!keyDown && byNameOnly()) (games?.listening && !wake.saved ? games : wake).audio(bytes);
   else {
     // What was said while the bar opened comes first.
     for (const missed of wake.take(bytes.byteLength)) live?.audio(missed);
@@ -4720,7 +4991,7 @@ async function startListening(requested, automatic) {
   }
   if (lesson) return;
   if (waylandOnly) throw Error(localOnlyMessage);
-  if (config.voice === false || config.micMuted) return;
+  if (config.voice === false || closed()) return;
   if (!configured()) {
     setup.open("ai");
     return;
@@ -5438,7 +5709,8 @@ function cleanup() {
 }
 if (
   !app.requestSingleInstanceLock({ waylandOnly }) ||
-  process.argv.includes("--stop")
+  process.argv.includes("--stop") ||
+  process.argv.includes("--quit")
 )
   app.quit();
 else
@@ -5451,6 +5723,26 @@ else
       on: () => config.memory !== false,
     });
     habits = new Habits(path.join(app.getPath("userData"), "brain", "work.gz"), { on: () => brain.on() });
+    library = new Library(path.join(app.getPath("userData"), "brain", "skills"), {
+      github: new GitHub({ request: (url, options) => net.fetch(url, options) }),
+      confirm: (question) => direct.confirm(question),
+      tells: (words) => busy && status(tr(words)),
+      changed: () => refreshSettings(),
+      pick: (folder) => pickSkill(folder),
+      // One list of skills at a time, and not for long.
+      show: async (spec) => {
+        if (!boards) return;
+        if (shelf) boards.close(shelf.id);
+        const { board } = await boards.open(spec);
+        if (!(shelf = board)) return;
+        setTimeout(() => boards.close(board.id), 5 * 60000).unref?.();
+      },
+      hide: () => {
+        if (shelf) boards.close(shelf.id);
+        shelf = undefined;
+      },
+    });
+    setTimeout(() => library.start(), 3000);
     plans = new Plans(path.join(app.getPath("userData"), "brain", "plans.json"), {
       hands,
       windows: () => hands.ask("windows"),
@@ -5588,20 +5880,17 @@ else
         remember,
       });
     }
-    const toggle = () => {
-      if (!bar.isVisible() && setup?.pressed()) return;
-      if (bar.isVisible() && bar.isFocused()) {
-        stop();
-        hideBar();
-      } else {
-        open();
-      }
-    };
-    hotkey = new Hotkey(globalShortcut, toggle);
+    // With push to talk the same keys are held to speak, and only touched to
+    // open the bar.
+    hotkey = new Hotkey(globalShortcut, () => (pushes() && !talkKey.current && !setup?.active ? talk.press(shortcut) : toggle()));
+    talkKey = new Hotkey(globalShortcut, () => talk.press(talkKey.current), { free: true });
+    muteKey = new Hotkey(globalShortcut, toggleMute, { free: true });
     // GNOME and the Wayland-only mode set their shortcut in the desktop.
     if (!driver.gnome && !waylandOnly)
       hotkey.start(config.shortcut).then((value) => {
         shortcut = value;
+        applyTalk();
+        if (config.muteShortcut) muteKey.put(config.muteShortcut);
         refreshSettings();
         presence.refresh();
       });
@@ -5625,7 +5914,9 @@ else
       if (!startedAtLogin || barReady) open();
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
-      if (argv.includes("--stop")) {
+      // Closing its windows from outside would only put the notes away.
+      if (argv.includes("--quit")) app.quit();
+      else if (argv.includes("--stop")) {
         stop();
         if (!bar.isDestroyed()) hideBar();
       } else if (argv.includes("--settings") && !waylandOnly)

@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld("marvis", {
         "openSetup",
         "memory",
         "plans",
+        "skills",
         "chat",
       ].includes(name)
     )

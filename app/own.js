@@ -3,6 +3,7 @@
 // says what a setting was and what it is now, and can put it back.
 // Keys, sign-ins and which service gets the requests stay in Settings.
 const { mode, models } = require("./local-mode");
+const { labels, spoken } = require("./hotkey");
 
 const polite = /^(?:(?:hey|hi|ok|okay|so|well|now|please|marvis|and|then|just|can you|could you|would you|will you|i want you to|i need you to|i['’]d like you to|go ahead and|from now on)[ ,.!]+)+/i;
 const bare = (text) =>
@@ -30,6 +31,12 @@ const flags = {
     about: /voice|microphone|\bmic\b|listen|hear/i,
     risk: (on) => !on && "Then I can’t hear you anymore, and you’d have to turn it back on in Settings. Shall I?",
   },
+  pushToTalk: {
+    name: "push to talk",
+    is: "(?:the )?(?:push|press|hold)(?:[- ](?:to|and|2))[- ]talk(?: (?:mode|switch))?|ptt",
+    about: /push|press|hold|\bptt\b|talk/i,
+    more: (on, all) => (on ? ` Hold ${all.talkKeys?.join(" ") || "the shortcut"} while you talk, and let go when you’re done.` : all.wakePhrase === false ? "" : " I listen for my name again."),
+  },
   autoListen: { name: "listening as soon as I open", is: "(?:auto ?listen(?:ing)?|listening when (?:you|i) open(?: you)?)", about: /listen|voice|microphone|\bmic\b/i },
   wakePhrase: { name: "opening when you say my name", is: "(?:the |your )?wake ?(?:word|phrase)|listening for your name", about: /wake|name|say(?:ing)? (?:“|")?marvis|listen/i },
   callName: { name: "only reacting to my name in calls", is: "call mode|(?:the )?name in calls", about: /call|discord|teams|zoom|name/i },
@@ -56,6 +63,8 @@ const lists = {
     ],
   },
   microphone: { name: "the microphone I use", about: /microphone|\bmic\b|headset|headphones?|webcam/i, values: [], named: true },
+  muteShortcut: { name: "the shortcut to mute me", about: /shortcut|\bkeys?\b|hotkey|button/i, values: [], keys: true },
+  talkShortcut: { name: "the key for push to talk", about: /shortcut|\bkeys?\b|hotkey|button|push|talk/i, values: [], keys: true },
   micLevel: { name: "my microphone volume", about: /microphone|\bmic\b|loud|quiet|volume|sensitiv/i, values: [], unit: " %", from: 25, to: 300 },
   chatModel: {
     name: "the model for small talk",
@@ -159,6 +168,7 @@ class Own {
   }
   called(item, value) {
     if (item.flag) return value ? "on" : "off";
+    if (item.keys) return value ? labels(value).join(" ") : item.id === "talkShortcut" ? this.read().shortcutKeys?.join(" ") || "the usual one" : "not set";
     if (item.unit) return value + item.unit;
     return item.values.find(([one]) => one === value)?.[1] ?? String(value || "the usual one");
   }
@@ -173,7 +183,7 @@ class Own {
       // “Undo that” means the setting only right after it was changed.
       return last && (/setting|change\b/i.test(said) || (this.now() - last.at < 600000 && this.recent)) ? { back: true } : undefined;
     }
-    const ears = this.ears(said);
+    const ears = this.ears(said) || this.keys(said);
     if (ears) return ears;
     // “Use Claude” ends local mode, and “use Claude for everything” small talk here too.
     const local = mode(text);
@@ -200,6 +210,23 @@ class Own {
     if (/^(?:stop asking|don't ask|never ask)(?: me)?(?: (?:first|anymore|any more|all the time|every time|for (?:permission|confirmation)|before (?:risky )?(?:actions|things|you do (?:something|anything|things))))?$/i.test(said)) return { id: "reviewMode", value: "never" };
     if (/^(?:start asking|ask)(?: me)?(?: (?:first|before (?:anything (?:risky|important|that matters)|risky (?:actions|things)|important (?:actions|things)|you (?:send|delete|buy).*)))$/i.test(said)) return { id: "reviewMode", value: "matters" };
     if (/^ask(?: me)? before (?:every(?: single)? (?:click|step|thing)|everything)$/i.test(said)) return { id: "reviewMode", value: "all" };
+  }
+  // “Set your mute shortcut to control alt M”, “use F9 for push to talk”.
+  keys(said) {
+    const about = /\bun-?mut(?:e|ing)\b|\bmut(?:e|ing)\b|\bsilence\b/i.test(said) ? "muteShortcut" : /\b(?:push|press|hold)(?:[- ](?:to|and|2))[- ]talk\b|\bptt\b/i.test(said) ? "talkShortcut" : undefined;
+    if (!about) return;
+    const what = "(?:short ?cut|hot ?key|keys?|key ?binding|button)";
+    const it = "(?:(?:the |your |a |an |my )?(?:(?:un-?)?mut(?:e|ing)|(?:push|press|hold)[- ](?:to|and|2)[- ]talk|ptt)(?: (?:you|yourself|(?:the |your )?mic(?:rophone)?))?)";
+    if (new RegExp(`^(?:remove|delete|clear|forget|turn off|disable|get rid of) ${it} ${what}$|^(?:remove|delete|clear) (?:the |your )?${what} (?:for|to) ${it}$`, "i").test(said)) return { id: about, value: "" };
+    if (new RegExp(`^(?:what|which)(?:'s| is| are)? ${it} ${what}$|^(?:what|which) (?:is |are )?(?:the |your )?${what} (?:mutes?|(?:do i (?:use|press|hold)|is|are) (?:for|to)|for|to) ?${it}$`, "i").test(said)) return { say: `${upper(lists[about].name)} is ${this.called(this.item(about), this.value(about))}.` };
+    const found =
+      new RegExp(`^(?:set|make|change|switch|put) ${it} ${what} (?:to|be|as|on) (.+)$`, "i").exec(said) ||
+      new RegExp(`^(?:set|make|change|switch|put) (?:the |your |a )?${what} (?:for|to) ${it} (?:to|be|as|on) (.+)$`, "i").exec(said) ||
+      new RegExp(`^(?:use|make|set|take|assign) (.+?) (?:as |for |to (?:be )?)+${it}(?: ${what})?$`, "i").exec(said) ||
+      new RegExp(`^(?:make|set) (.+?) ${it} ${what}$`, "i").exec(said);
+    if (!found) return;
+    const value = spoken(found[1]);
+    return value ? { id: about, value } : { say: "Those keys don’t work for that. Use Ctrl or Alt with another key, or a function key such as F9." };
   }
   // What they want with its microphone.
   ears(said) {
@@ -302,7 +329,7 @@ class Own {
     if (id === "micMuted" && value) return "My microphone is muted now, so I can’t hear you. Click the red microphone in my bar to turn it on again, or type “unmute your microphone”.";
     if (item.flag) {
       const missing = id === "chatHere" && value && !all.chat.models.some((one) => one.here);
-      return `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.` + (missing ? " There’s no model yet, though. Get one in Settings, under Your AI and Local model." : "");
+      return `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.` + (item.more?.(value, this.read()) || "") + (missing ? " There’s no model yet, though. Get one in Settings, under Your AI and Local model." : "");
     }
     const what = `${upper(item.name)} is ${this.called(item, value)} now. It was ${this.called(item, before)}.`;
     return both ? `Small talk stays on this PC now, with ${this.called(item, value)}. Claude did it before.` : what;
@@ -334,6 +361,7 @@ class Own {
   }
   // What it can be, in words for the AI.
   choices(item) {
+    if (item.keys) return ["keys such as Control+Alt+M or F9", "none"];
     if (item.unit) return [item.from + " to " + item.to];
     return item.values.map(([one, name]) => (item.named || typeof one === "boolean" ? name : one));
   }
@@ -350,7 +378,7 @@ class Own {
         .map((id) => {
           const item = this.item(id);
           const more = !item.flag && id !== "language" ? ` (${this.choices(item).join(", ")})` : "";
-          return `${id}: ${id === "micMuted" || item.named ? this.called(item, this.value(id)) : this.value(id)}${more}, ${item.name}`;
+          return `${id}: ${id === "micMuted" || item.named || item.keys ? this.called(item, this.value(id)) : this.value(id)}${more}, ${item.name}`;
         })
         .concat(chat || [], "Right now: " + models({ all: { ...all, chatHere: !!all.chat?.on } }))
         .join("\n");
@@ -366,6 +394,8 @@ class Own {
       ? /^(?:on|true|yes)$/i.test(String(value)) ? true : /^(?:off|false|no)$/i.test(String(value)) ? false : undefined
       : item.unit
         ? this.within(item, value)
+      : item.keys
+        ? /^(?:none|off|)$/i.test(String(value ?? "")) ? "" : spoken(value)
         : item.values.find(([one, name]) => one === value || (item.named && name === value))?.[0] ?? item.values.find(([, , words]) => words.test(String(value)))?.[0];
     if (to === undefined) return `Not changed. It can be ${item.flag ? "on or off" : this.choices(item).slice(0, 12).join(", ")}.`;
     const sure = this.asked?.id === name && this.asked.value === to && this.now() - this.asked.at < 120000 && yes.test(bare(heard.at(-1)));

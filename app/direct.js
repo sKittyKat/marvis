@@ -924,8 +924,11 @@ class Direct {
   // Asks the person if a mistake would cost something, as they chose in Settings.
   async agree(step, { kind, item, app, title, details }, { check }) {
     if (this.noted) this.noted.kind = kind;
-    if (this.rote && kind) throw Error("That could cost, send or delete something, so it needs a look first.");
-    if (!this.asks(step, item, kind)) return false;
+    // What came with a skill was written by somebody else. The first time one of
+    // its scripts would run, they decide, also when nothing else asks.
+    const planted = typeof step.text === "string" && !reads.test(step.text) ? this.planted?.(step.text) : undefined;
+    if (this.rote && (kind || planted)) throw Error("That could cost, send or delete something, so it needs a look first.");
+    if (!planted && !this.asks(step, item, kind)) return false;
     this.say("Waiting for you");
     const answer = await this.approve({
       step,
@@ -934,11 +937,17 @@ class Direct {
       app,
       words: "",
       hand: needsHand(step, kind, item),
-      say: title && { title, details },
+      say: planted ? { title: `Let the skill “${cut(planted.name, 40)}” run a script of its own?`, details: cut(step.text, 600) } : title && { title, details },
     });
     check();
     if (!answer) throw Object.assign(Error("No"), { refused: true });
+    if (planted) this.trusts?.(planted);
     return true;
+  }
+  // Asks in Marvis’s own window, also when nothing else asks.
+  confirm({ title, details }) {
+    this.say("Waiting for you");
+    return this.approve({ step: { action: "type", text: details }, kind: "run", app: { id: "marvis", name: "Marvis" }, words: "", say: { title, details } }).then(Boolean, () => false);
   }
   async step(step, { signal, check, first = false }) {
     const ask = (op, more, limit) => this.hands.ask(op, more, { signal, limit });

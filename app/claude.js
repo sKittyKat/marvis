@@ -26,6 +26,7 @@ const { handsBack } = require("./arrivals");
 const { memoryTool } = require("./brain");
 const { takes, conversation, answer } = require("./chat");
 const { Skills } = require("./skills");
+const { skillsTool } = require("./library");
 const { plansTool } = require("./plans");
 const { ownTool, ownNames } = require("./own");
 const local = require("./local-mode");
@@ -606,6 +607,8 @@ class ClaudePlan extends Subscription {
     // Their notes and what they have to do.
     this.notes = callbacks.notes;
     this.skills = new Skills();
+    // The skills they planted: from GitHub, or from files of theirs.
+    this.library = callbacks.library;
     // Plain conversation, with a model on this computer.
     this.chat = callbacks.chat;
     this.timed = callbacks.timed;
@@ -616,6 +619,7 @@ class ClaudePlan extends Subscription {
     // What this conversation knows of it already.
     const told = new Set();
     this.crafts = new Set();
+    this.planted = new Set();
     // What a request leaves out: what came before, and what “this” points at.
     this.server.about = (text, first) => {
       const known = this.brain?.about(text, { first, told, fresh: !recent.length });
@@ -640,6 +644,7 @@ class ClaudePlan extends Subscription {
         this.notes?.about(text),
         this.games?.about(text),
         this.direct && this.skills.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe, this.crafts),
+        !callbacks.timed?.() && this.library?.about(this.plain(text), this.planted),
         this.direct && this.habits?.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe),
         routine && `“${routine.phrase}” is a routine they set up. It asks for: ${routine.do}. Do all of that now.`,
         timed &&
@@ -693,7 +698,7 @@ class ClaudePlan extends Subscription {
     this.askedAt = Date.now();
     // Whatever waited for these words has got them.
     local.settled();
-    this.kept = this.planned = this.looked = this.moves = this.shown = 0;
+    this.kept = this.planned = this.looked = this.moves = this.shown = this.shelved = 0;
     heard.push(text);
     if (heard.length > 30) heard.shift();
   }
@@ -725,6 +730,12 @@ class ClaudePlan extends Subscription {
     if (reply) return false;
     const own = timed ? undefined : this.own?.instant(text);
     if (own) return says(own);
+    if (!timed && this.library?.knows(text)) {
+      this.drop();
+      const said = await this.library.instant(text, { signal: this.signal() }).catch(() => undefined);
+      if (!alive()) return true;
+      if (said) return says(said);
+    }
     const about = !timed && this.own && local.asksModel(text);
     if (about) return says(this.which(about), true);
     const board = timed ? undefined : await this.boards?.instant(this.plain(text)).catch(() => undefined);
@@ -808,7 +819,7 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    if (this.plays(text) || local.reply(text) || local.asksModel(text) || this.own?.knows(text) || this.boards?.asked(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
+    if (this.plays(text) || local.reply(text) || local.asksModel(text) || this.own?.knows(text) || this.library?.knows(text) || this.boards?.asked(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
@@ -986,7 +997,7 @@ class ClaudePlan extends Subscription {
     const said = text;
     if (way) ({ text } = way);
     const plays = this.plays(text);
-    if (isOnlyWake(text) || local.asksModel(text) || this.own?.knows(text) || this.notes?.knows(text) || this.boards?.asked(this.plain(text)) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
+    if (isOnlyWake(text) || local.asksModel(text) || this.own?.knows(text) || this.library?.knows(text) || this.notes?.knows(text) || this.boards?.asked(this.plain(text)) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
     const early = (this.early = { text: said, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped, way).then((id) => {
       early.turn = id;
@@ -1004,7 +1015,7 @@ class ClaudePlan extends Subscription {
     if (!this.direct) return true;
     if (this.closed || this.current || this.early || this.plays(text)) return false;
     // “Close the …” can go on with one of its own windows, and so can “show my …”.
-    if (this.notes?.knows(text)) return true;
+    if (this.notes?.knows(text) || this.library?.knows(text)) return true;
     if (this.boards?.all.size && /^\W*(?:marvis\W+)?(?:please\W+)?(?:close|hide|dismiss|remove|put|take|get)\b/i.test(text)) return true;
     const g = this.generation;
     return this.apps.begin(this.plain(text), { signal: this.signal(), alive: () => !this.closed && g === this.generation });
@@ -1041,6 +1052,7 @@ class ClaudePlan extends Subscription {
     if (message.method === "item/tool/call" && message.params.tool === gameTool.name) return this.game(message);
     if (message.method === "item/tool/call" && message.params.tool === boardsTool.name) return this.board(message);
     if (message.method === "item/tool/call" && message.params.tool === notesTool.name) return this.note(message);
+    if (message.method === "item/tool/call" && message.params.tool === skillsTool.name) return this.learns(message);
     if (message.method === "item/web/search") return void (this.current?.id === turnId && this.status("Looking it up…"));
     // A step that is whole can start while Claude writes the next.
     if (message.method === "item/tool/step") {
@@ -1088,9 +1100,12 @@ class ClaudePlan extends Subscription {
     const { brain } = this;
     const { do: act, query } = params.arguments || {};
     const skill = act === "skill" && this.skills.find(query);
+    const planted = act === "skill" && !skill && this.library?.find(query);
     if (skill) this.crafts.add(skill.id);
     const text = skill
       ? `## ${skill.name}\n${skill.body}`
+      : planted
+        ? this.library.words(planted)
       : act === "skill"
         ? `There is no skill for that. There are: ${this.skills.names.join(", ")}.`
         : !brain || (this.kept = (this.kept || 0) + 1) > 12
@@ -1119,6 +1134,17 @@ class ClaudePlan extends Subscription {
       !boards || (this.shown = (this.shown || 0) + 1) > 24
         ? "That’s enough for one request."
         : await boards.use(args, heard).catch((error) => error.message);
+    this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
+  }
+  async learns({ id, params }) {
+    const active = this.current;
+    const { library } = this;
+    const args = params.arguments || {};
+    if (active?.id === params.turnId) this.status(args.do === "read" || args.do === "list" ? "Reading a skill…" : "Looking on GitHub…");
+    const text =
+      !library || (this.shelved = (this.shelved || 0) + 1) > 24
+        ? "That’s enough for one request."
+        : await library.use(args, heard, { signal: active?.signal, alone: !!this.timed?.() }).catch((error) => error.message);
     this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
   }
   note({ id, params }) {
@@ -1369,6 +1395,7 @@ class ClaudePlan extends Subscription {
         ...(this.games ? [gameTool] : []),
         ...(this.boards ? [boardsTool] : []),
         ...(this.notes ? [notesTool] : []),
+        ...(this.library ? [skillsTool] : []),
       ],
       searches: this.searches,
       system:

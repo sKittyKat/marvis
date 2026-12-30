@@ -190,6 +190,35 @@ function editFact(one) {
   go("fact");
 }
 
+// The skills they planted, and what was found on GitHub.
+let shelf = { known: [] },
+  skill,
+  picking = false;
+const shelved = async (...how) => {
+  shelf = { ...shelf, said: "", added: undefined, asks: undefined, inside: undefined, ...(await marvis.invoke("skills", ...how)) };
+  return shelf;
+};
+const stars = (count) => (count === undefined ? "" : "★ " + (count > 999 ? (count / 1000).toFixed(count > 9999 ? 0 : 1) + "k" : count));
+// While it looks, the button that was pressed waits.
+const looks = (fn) => {
+  const run = quietly(fn);
+  return async (event) => {
+    const button = event?.currentTarget;
+    if (button) button.disabled = true;
+    await run();
+    if (button) button.disabled = false;
+  };
+};
+async function addSkills(...how) {
+  picking = how[0] === "file";
+  try {
+    const { asks, inside } = await shelved(...how);
+    go(asks?.length ? "careful" : inside && picking ? "inside" : "skills");
+  } finally {
+    picking = false;
+  }
+}
+
 // Reminders, timers and routines, read when their page opens.
 let plans = [],
   plan;
@@ -257,6 +286,16 @@ const pages = {
         }),
         { "data-page": "memory", page: "memory" },
       ),
+      prefs.provider === "claude" &&
+        opens(
+          tr("Skills"),
+          prefs.planted ? tr(prefs.planted === 1 ? "1 planted" : "{count} planted", { count: prefs.planted }) : tr("Add some from GitHub or from your files"),
+          quietly(async () => {
+            await shelved("known");
+            go("skills");
+          }),
+          { "data-page": "skills", page: "skills" },
+        ),
       opens(
         tr("Reminders and routines"),
         prefs.plans
@@ -546,6 +585,8 @@ const pages = {
           tr("Microphone"),
           prefs.micMuted
             ? tr("Muted")
+            : prefs.pushToTalk
+            ? tr("Push to talk")
             : (prefs.microphone?.name ?? tr("Automatic")),
         ),
       prefs.voice &&
@@ -577,7 +618,7 @@ const pages = {
         prefs.packagedVoice &&
         toggles(
           "Open when I say “Marvis”",
-          "Only this computer listens for it. Nothing is saved or sent.",
+          prefs.pushToTalk ? "Waits until push to talk is off." : "Only this computer listens for it. Nothing is saved or sent.",
           prefs.wakePhrase,
           attempt((on) => set("wakePhrase", on)),
         ),
@@ -615,7 +656,20 @@ const pages = {
         muted,
         attempt((on) => set("micMuted", on)),
       ),
+      prefs.pushes &&
+        section("mute-key", tr("Shortcut to mute"), prefs.muteKeys.length ? prefs.muteKeys.join(" ") : tr("Not set")),
+      prefs.pushes &&
+        toggles(
+          tr("Push to talk"),
+          prefs.pushToTalk
+            ? tr("Hold {keys} while you talk, and let go when you’re done. In between, the microphone is closed.", { keys: prefs.talkKeys.join(" ") })
+            : tr("Marvis only hears you while you hold a key down. It doesn’t react to its name then."),
+          prefs.pushToTalk,
+          attempt((on) => set("pushToTalk", on)),
+        ),
+      prefs.pushes && prefs.pushToTalk && section("talk-key", tr("Key to hold"), prefs.talkKeys.join(" ")),
       !muted &&
+        !prefs.pushToTalk &&
         h(
           ".ln",
           null,
@@ -807,6 +861,101 @@ const pages = {
         ? tip(tr("Opens and hides Marvis from any app."))
         : tip(tr("Not set"), "warn"),
       two(btn("sec", tr("Change"), () => recordShortcut())),
+    ];
+  },
+  "mute-key"() {
+    return [
+      caps(prefs.muteKeys),
+      tip(tr("Mutes the microphone and turns it on again, from any app. What Marvis is doing goes on.")),
+      two(
+        prefs.muteKeys.length > 0 && btn("sec", tr("Remove"), clearShortcut("mute")),
+        btn(prefs.muteKeys.length ? "sec" : "pri", tr(prefs.muteKeys.length ? "Change" : "Choose keys"), () => recordShortcut("mute")),
+      ),
+    ];
+  },
+  "talk-key"() {
+    return [
+      caps(prefs.talkKeys),
+      tip(
+        prefs.talkShortcut
+          ? tr("Hold it while you talk, in any app.")
+          : tr("Hold it while you talk, in any app. A short press still opens the bar. You can also choose a key of its own, such as F9."),
+      ),
+      two(
+        prefs.talkShortcut && btn("sec", tr("Use {keys}", { keys: prefs.shortcutKeys.join(" ") }), clearShortcut("talk")),
+        btn("sec", tr("Change"), () => recordShortcut("talk")),
+      ),
+    ];
+  },
+  skills() {
+    const { known, said, added } = shelf;
+    const find = h("input.find", { type: "search", "aria-label": tr("Search GitHub, or paste a link"), placeholder: tr("Search GitHub, or paste a link"), maxlength: 300 });
+    const look = looks(async () => {
+      if (!find.value.trim()) return find.focus();
+      const { inside } = await shelved("find", find.value);
+      go(inside ? "inside" : "found");
+    });
+    find.onkeydown = (event) => {
+      if (event.key !== "Enter" || event.repeat) return;
+      event.preventDefault();
+      button.click();
+    };
+    const button = btn("pri", tr("Search"), look);
+    return [
+      find,
+      two(
+        btn("sec", tr("Add a file"), looks(() => addSkills("file"))),
+        btn("sec", tr("Add a folder"), looks(() => addSkills("file", "folder"))),
+        button,
+      ),
+      added?.length > 0 && tip(added.length > 3 ? tr("{count} skills are in Marvis’s brain now.", { count: added.length }) : tr("In Marvis’s brain now: {names}.", { names: added.map(({ name }) => name).join(", ") })),
+      said && tip(said),
+      known.length > 0 && h(".lab", null, tr("In Marvis’s brain")),
+      ...known.map((one) =>
+        opens(one.name, [!one.on && tr("Off"), one.from].filter(Boolean).join(" · "), () => {
+          skill = one;
+          go("skill");
+        }, { dir: "auto" }),
+      ),
+      known.some(({ link }) => link) && opens(tr("Look for new versions"), "", looks(async () => { await shelved("update"); go("skills"); })),
+      known.length > 0 && opens(tr("Show the files"), "", () => marvis.invoke("skills", "show").catch(fail)),
+      tip(tr("A skill is a text that explains how something is done. Marvis reads the ones that fit what you ask for. You can also say “search GitHub for a skill about color grading”, “add the first one”, or give it a link. Only the words you search for go to GitHub, without an account.")),
+    ];
+  },
+  found() {
+    const { repos = [] } = shelf;
+    return repos.length
+      ? repos.map((one) => opens(one.name, [stars(one.stars), one.owner, one.licence, one.about].filter(Boolean).join(" · "), looks(async () => { await shelved("look", one.i); go("inside"); }), { dir: "auto" }))
+      : [tip(tr("Nothing found. Try other words."))];
+  },
+  inside() {
+    const { name, from, about, skills } = shelf.inside;
+    const one = skills.length === 1;
+    return [
+      row(name, [from, about].filter(Boolean).join(" · ")),
+      skills[0]?.guide && tip(tr("It has no skill, but a guide that Marvis can learn from.")),
+      two(btn("pri", one ? tr("Add it") : tr("Add all {count}", { count: skills.length }), looks(() => addSkills("add", "all")))),
+      !one && h(".lab", null, tr("Or only one of them")),
+      ...(one ? [] : skills.map((x) => opens(x.name, "", looks(() => addSkills("add", [x.i])), { dir: "auto" }))),
+    ];
+  },
+  careful() {
+    const asks = shelf.asks || [];
+    return [
+      tip(tr(asks.length === 1 ? "This one wasn’t added, because of what it says:" : "These weren’t added, because of what they say:"), "warn"),
+      ...asks.flatMap(({ name, warns }) => warns.map((warn) => h(".ln.past", { dir: "auto" }, words(`${name} ${warn.what}`, [warn.file, warn.line && `“${warn.line}”`].filter(Boolean).join(": "))))),
+      two(btn("sec", tr("Leave it out"), () => go("skills")), btn("sec", tr("Add anyway"), looks(() => addSkills("anyway")))),
+    ];
+  },
+  skill() {
+    const one = shelf.known.find(({ id }) => id === skill.id) || skill;
+    return [
+      row(one.name, [one.from, stars(one.stars), one.licence, tr(one.files === 1 ? "1 file" : "{count} files", { count: one.files })].filter(Boolean).join(" · ")),
+      one.about && tip(one.about),
+      toggles(tr("Use it when it fits"), "", one.on, attempt(async (on) => { await shelved("turn", one.id, on); })),
+      one.link && opens(tr("Open on GitHub"), "", () => marvis.invoke("skills", "open", one.id).catch(fail)),
+      one.trusted && tip(tr("Its own scripts may run, because you allowed it once.")),
+      two(btn("sec", tr("Remove"), looks(async () => { await shelved("remove", one.id); shelf.said = tr("{name} is out of Marvis’s brain. Say “undo” to bring it back.", { name: one.name }); go("skills"); }))),
     ];
   },
   more() {
@@ -1200,6 +1349,13 @@ const titles = {
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   microphone: ["Microphone", "voice"],
+  "mute-key": ["Shortcut to mute", "microphone"],
+  "talk-key": ["Key to hold", "microphone"],
+  skills: ["Skills", "main"],
+  found: ["On GitHub", "skills"],
+  inside: ["What’s in it", "skills"],
+  careful: ["Have a look first", "skills"],
+  skill: ["Skill", "skills"],
   speaker: ["How Marvis sounds", "voice"],
   language: ["Language", "voice"],
   memory: ["Memory", "main"],
@@ -1220,7 +1376,14 @@ const titles = {
   updates: ["Updates", "more"],
 };
 
-let recording;
+let recording,
+  recorded = "open";
+const keyPages = { open: "shortcut", mute: "mute-key", talk: "talk-key" };
+const clearShortcut = (which) =>
+  quietly(async () => {
+    await marvis.invoke("shortcut", "clear", "", which);
+    go(keyPages[which]);
+  });
 function stopRecording(action = "cancel") {
   if (!recording) return;
   recording = null;
@@ -1254,7 +1417,7 @@ function shortcutHint(retry = false) {
 async function onShortcutKey(event) {
   event.preventDefault();
   event.stopPropagation();
-  if (event.code === "Escape") return go("shortcut");
+  if (event.code === "Escape") return go(keyPages[recorded]);
   const key = keyOf(event);
   if (!key || event.repeat) return;
   const held = [
@@ -1265,9 +1428,9 @@ async function onShortcutKey(event) {
   ].filter(Boolean);
   stopRecording("change");
   const result = await marvis
-    .invoke("shortcut", "change", [...held, key].join("+"))
+    .invoke("shortcut", "change", [...held, key].join("+"), recorded)
     .catch(() => ({ error: "unsaved" }));
-  if (!result?.error) return go("shortcut");
+  if (!result?.error) return go(keyPages[recorded]);
   const owner =
     result.owner === "input"
       ? tr("switching keyboards")
@@ -1275,31 +1438,34 @@ async function onShortcutKey(event) {
         ? ""
         : result.owner;
   let warning;
-  if (result.error === "unsuitable") warning = shortcutHint(true);
+  if (result.error === "unsuitable") warning = recorded === "open" ? shortcutHint(true) : tr("Use Ctrl or Alt with another key, or a function key such as F9.");
   else if (result.error === "unsaved") warning = tr("That didn’t work");
   else
     warning = owner
       ? tr("{app} already uses this one. Pick another.", { app: owner })
       : tr("Another app already uses this one. Pick another.");
+  const [title] = titles[keyPages[recorded]];
+  const now = { open: prefs.shortcutKeys, mute: prefs.muteKeys, talk: prefs.talkKeys }[recorded];
   draw1(
-    "Shortcut",
-    "shortcut",
+    title,
+    keyPages[recorded],
     caps(result.keys || []),
     tip(warning, "warn"),
     two(
       btn(
         "sec",
-        prefs.shortcutKeys.length
-          ? tr("Keep {keys}", { keys: prefs.shortcutKeys.join(" ") })
+        now.length
+          ? tr("Keep {keys}", { keys: now.join(" ") })
           : tr("Cancel"),
-        () => go("shortcut"),
+        () => go(keyPages[recorded]),
       ),
-      btn("pri", tr("Try again"), () => recordShortcut()),
+      btn("pri", tr("Try again"), () => recordShortcut(recorded)),
     ),
   );
 }
-async function recordShortcut() {
+async function recordShortcut(which = "open") {
   if (recording) return;
+  recorded = which;
   const request = (recording = marvis.invoke("shortcut", "record"));
   try {
     await request;
@@ -1313,11 +1479,11 @@ async function recordShortcut() {
   const box = caps([], "rec");
   box.append(tr("Press the keys you want"));
   draw1(
-    "Shortcut",
-    "shortcut",
+    titles[keyPages[which]][0],
+    keyPages[which],
     box,
-    tip(shortcutHint()),
-    two(btn("sec", tr("Cancel"), () => go("shortcut"))),
+    tip(which === "open" ? shortcutHint() : tr("Use Ctrl or Alt with another key, or a function key such as F9.")),
+    two(btn("sec", tr("Cancel"), () => go(keyPages[which]))),
   );
   window.addEventListener("keydown", onShortcutKey, true);
 }
@@ -1350,7 +1516,7 @@ const positions = new Map();
 const levels = {
   async follow() {
     const wanted =
-      page === "microphone" && prefs.voice && !prefs.micMuted
+      page === "microphone" && prefs.voice && !prefs.micMuted && !prefs.pushToTalk
         ? [findMicrophone(prefs.microphones.list, prefs.microphone)?.id, prefs.microphones.usual].join()
         : undefined;
     if (this.now?.wanted === wanted) return;
@@ -1466,7 +1632,7 @@ function applyPrefs(next) {
   if (
     !page ||
     recording ||
-    ["instructions", "models", "language", "fact", "diary"].includes(page)
+    ["instructions", "models", "language", "fact", "diary", "skills", "found", "inside", "careful"].includes(page)
   )
     return;
   const top = $("settings").scrollTop;
@@ -1488,6 +1654,7 @@ function leaveSettings() {
   if (
     $("settings").hidden ||
     recording ||
+    picking ||
     (checking && ["access", "checks"].includes(page))
   )
     return;

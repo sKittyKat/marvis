@@ -17,6 +17,7 @@ const options = {
   chatModel: (value) => value === "auto" || chatModels.some(({ id }) => id === value),
   localVoice: flag,
   micMuted: flag,
+  pushToTalk: flag,
   micLevel: (value) => Number.isInteger(value) && value >= 25 && value <= 300,
   microphone: (value) => value === null || [value?.id, value?.name].every((one) => typeof one === "string" && one && one.length <= 300),
   speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
