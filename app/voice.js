@@ -22,7 +22,12 @@ const nowhere = "http://127.0.0.1:9";
 
 // These voices speak English. Anything else is better read by Windows.
 const english = /\b(?:the|you|your|it|it's|is|and|of|that|this|i|i'm|i've|to|my|what|done|sure|here)\b/i;
+// Two of these, and it's Indonesian.
+const indonesian = /\b(?:yang|dan|di|ke|dari|ini|itu|sudah|belum|tidak|nggak|gak|bukan|untuk|buat|saya|aku|kamu|anda|dengan|akan|bisa|ada|jadi|juga|lagi|sama|karena|kalau|atau|apa|mau|siap|selesai|terus|semua|satu|dua|baru|tolong|oke|sekarang|nanti|udah|aja|dong|ya|nya)\b/gi;
+const isIndonesian = (words) => new Set((String(words).toLowerCase().match(indonesian) || [])).size >= Math.min(2, Math.ceil(String(words).trim().split(/\s+/).length / 3)) && !/\b(?:the|is|are|was|and|of|to|you|your|it's|i'm)\b/i.test(words);
+
 function speaksEnglish(words, language) {
+  if (isIndonesian(words)) return false;
   if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(words)) return false;
   return !language || language === "auto" ? english.test(words) : /^en\b/i.test(language);
 }
@@ -219,4 +224,4 @@ class Speaker extends PackagedServer {
   }
 }
 
-module.exports = { Speaker, voices, voiceNamed, speaksEnglish, rate };
+module.exports = { Speaker, voices, voiceNamed, speaksEnglish, isIndonesian, rate };

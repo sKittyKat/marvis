@@ -258,6 +258,12 @@ class Guard {
     this.backgroundWindow = this.backgroundAnchor = null;
     this.concurrent = false;
   }
+  // The request under way goes on by itself, with the stop it had.
+  handOver() {
+    const { controller } = this;
+    this.controller = new AbortController();
+    return controller;
+  }
   get signal() {
     return this.controller.signal;
   }

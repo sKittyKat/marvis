@@ -92,7 +92,7 @@ class Habits {
     let looked = false;
     const steps = [];
     for (const one of log.steps) {
-      if (["read", "text", "files", "show", "look", "scroll"].includes(one.do)) {
+      if (["read", "text", "files", "show", "look", "see", "scroll"].includes(one.do)) {
         if (one.do !== "scroll") looked = true;
         continue;
       }

@@ -26,10 +26,10 @@ const greeting =
 // “Larvus”, “Morvis” and “Horvus” are no words, so nobody means anything else
 // with them. Without its soft start the name comes out as “Orvis”.
 const word =
-  /^(?:mar[vfb][iyeu]s+|(?:l[ae]r|mor|h?or)v[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
+  /^(?:mar[vfb][iyeua]s+|(?:l[ae]r|mor|h?or)v[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
 // Once the bar listens, a near miss in front of a request is the name as well.
 const nearly =
-  /^(?:[ml][aeo]r[vfb][iyeu]n?s+a?|ma[vb][iy]s+|h?orv[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
+  /^(?:[ml][aeo]r[vfb][iyeua]n?s+a?|ma[vb][iy]s+|h?orv[iyu]s+(?:us)?)(?![\p{L}\p{N}'’])/u;
 function rest(text, word) {
   const said = String(text).replace(/^[^\p{L}\p{N}]+/u, "");
   const from = greeting.exec(said.toLowerCase())[0].length;

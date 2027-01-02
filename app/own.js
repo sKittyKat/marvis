@@ -25,6 +25,13 @@ const flags = {
     is: "(?:local|offline) chat|(?:local|offline) (?:ai|model|models|llm) for (?:small talk|chat|chatting|conversations?)|small ?talk(?: (?:on this (?:pc|computer)|without claude|here))?|chat(?:ting)? (?:without claude|on this (?:pc|computer)|locally)",
     about: /local|offline|small ?talk|chat|on this (?:pc|computer)|claude|token|bon[sz]ai|gemma/i,
   },
+  fastTalk: { name: "quick small talk with Claude Sonnet", is: "(?:quick|fast(?:er)?) (?:small ?talk|chat|answers?)|sonnet(?: for (?:small ?talk|chat|talking))?", about: /quick|fast|sonnet|small ?talk|chat/i },
+  indonesian: { name: "understanding Indonesian", is: "(?:(?:understand(?:ing)?|hear(?:ing)?|listen(?:ing)? (?:to|for)) )?(?:spoken )?(?:indonesian|bahasa(?: indonesia)?)(?: (?:hearing|listening|speech|language))?", about: /indonesia|bahasa/i },
+  betterEars: { name: "hearing you better", is: "(?:the )?(?:better|stronger|good|new) (?:hearing|ears|speech (?:model|recognition))", about: /hear|ears|speech|recogni/i },
+  clips: { name: "remembering what you copied", is: "(?:remember(?:ing)? (?:what (?:i|you) (?:copy|copied)|(?:my |the )?clipboard)|(?:the )?clipboard (?:memory|history))", about: /clipboard|copied|copy/i },
+  filmQuiet: { name: "movie mode", is: "(?:movie|film|cinema|video) mode", about: /movie|film|cinema|video/i },
+  holdSend: { name: "showing messages before I send them", is: "(?:show(?:ing)?|hold(?:ing)?) (?:my |the )?messages(?: before (?:you send (?:them|it)|sending(?: them)?))?|(?:the )?(?:send|sending) (?:delay|countdown|preview)", about: /send|message|countdown|preview|delay|hold/i },
+  copies: { name: "safety copies", is: "(?:the |your |my )?(?:safety |backup )?(?:copies|backups)(?: of (?:my )?files)?", about: /cop(?:y|ies)|backups?|safety/i, risk: (on) => !on && "Then I can’t bring back an earlier version of a file I changed. Shall I?" },
   voice: {
     name: "listening to you",
     is: "(?:your )?voice input",
@@ -33,7 +40,7 @@ const flags = {
   },
   pushToTalk: {
     name: "push to talk",
-    is: "(?:the )?(?:push|press|hold)(?:[- ](?:to|and|2))[- ]talk(?: (?:mode|switch))?|ptt",
+    is: "(?:the )?(?:push(?:ed|ing)?|press(?:ed|ing)?|hold(?:ing)?)(?:[- ](?:to|the|a|and|2|on))?[- ]talk(?:ing)?(?: (?:mode|switch))?|ptt",
     about: /push|press|hold|\bptt\b|talk/i,
     more: (on, all) => (on ? ` Hold ${all.talkKeys?.join(" ") || "the shortcut"} while you talk, and let go when you’re done.` : all.wakePhrase === false ? "" : " I listen for my name again."),
   },
@@ -148,7 +155,12 @@ class Own {
     if (!Object.hasOwn(lists, id)) return;
     const item = { id, ...lists[id] };
     const all = this.read();
-    if (id === "speaker") item.values = (all.speakers || []).map((one) => [one.id, one.name, new RegExp(`\\b${one.name}\\b`, "i")]).concat([["windows", "the voice of Windows", /\bwindows\b/i]]);
+    if (id === "speaker") {
+      item.values = (all.speakers || []).map((one) => [one.id, one.name, new RegExp(`\\b${one.name}\\b`, "i")]).concat([["windows", "the voice of Windows", /\bwindows\b/i]]);
+      // Their own names say it as well as “voice” does.
+      const names = (all.speakers || []).map(({ name }) => name).filter((name) => /^\p{L}+$/u.test(name));
+      if (names.length) item.about = new RegExp(`voice|sound|speak|talk|\\b(?:${names.join("|")})\\b`, "i");
+    }
     if (id === "microphone") {
       const { list = [] } = all.microphones || {};
       const known = [...list, ...(all.microphone && !list.some(({ id }) => id === all.microphone.id) ? [all.microphone] : [])];
@@ -156,6 +168,10 @@ class Own {
     }
     if (id === "language") item.values = [["auto", "whatever you speak", /\bauto/i], ...(all.languages || []).filter((one) => one.id !== "auto").map((one) => [one.id, one.label, new RegExp(`\\b${one.label.replace(/[^\p{L}\p{N} ]/gu, ".")}\\b`, "iu")])];
     return item;
+  }
+  // Whether it asked “Shall I?” a moment ago.
+  get waits() {
+    return !!this.asked && this.now() - this.asked.at < 60000;
   }
   value(id) {
     const all = this.read();
@@ -174,7 +190,8 @@ class Own {
   }
   // What they want, if they ask for that and nothing else.
   wish(text) {
-    const said = bare(text);
+    // “Turn on, press the talk”: a breath isn't a comma.
+    const said = bare(String(text ?? "").replace(/\b((?:turn|switch) (?:on|off)),\s+/i, "$1 "));
     if (!said || said.length > 90) return;
     if (this.asked && this.now() - this.asked.at < 60000 && yes.test(said)) return { ...this.asked, sure: true };
     if (this.asked && this.now() - this.asked.at < 60000 && no.test(said)) return { leave: true };
@@ -203,6 +220,12 @@ class Own {
     if (named)
       for (const id of ["chatModel", "model"])
         for (const [value, , words] of lists[id].values) if (value !== "auto" && words.test(named)) return { id, value };
+    // “Try George”, “switch to Anna now”: a voice, and nothing else in it.
+    const left = said.toLowerCase().replace(/[^\p{L} ]/gu, " ").split(/\s+/).filter((word) => word && !/^(?:try|use|switch|change|go|be|to|the|a|this|that|your|voice|voices|now|please|okay|ok|and|with|of|like|back|lets|let|us|s|me|i|want|you|can|could|then|sound|speak|talk|turn|into|one|called|named)$/.test(word));
+    if (left.length && new Set(left).size === 1 && /\b(?:try|use|switch|change|be|go|sound|speak|talk|want|turn)\b/i.test(said)) {
+      const named = this.item("speaker").values.find(([id, name]) => id !== "windows" && name.toLowerCase() === left[0]);
+      if (named) return { id: "speaker", value: named[0] };
+    }
     const voice = /^(?:change|switch|set) your voice to ([a-z]+)$|^(?:use|try) (?:the )?([a-z]+)(?:'s)? voice$|^(?:sound|speak|talk) like ([a-z]+)$/i.exec(said);
     const who = voice?.slice(1).find(Boolean);
     const speaker = who && this.item("speaker").values.find(([, , words]) => words.test(who));
@@ -306,6 +329,7 @@ class Own {
       if (one && !one.here) return `${one.name} isn’t on this PC yet. You can get it in Settings, under Your AI and Local model.`;
       if (id === "localMode" && value && !all.chat.models.some((model) => model.here)) return noModel;
     }
+    if (id === "indonesian" && value && !all.ears?.more?.here) return "For that I need a speech model first, about 1 GB. You can get it in Settings, under Voice.";
     const both = id === "chatModel" && !all.chat.on && !all.localMode;
     if (before === value && !both) return item.flag ? `${upper(item.name)} is ${this.called(item, value)} already.` : `It’s ${this.called(item, value)} already.`;
     const risk = item.risk?.(value);

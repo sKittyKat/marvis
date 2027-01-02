@@ -6,7 +6,7 @@ const { languageCode } = require("./languages");
 const polite = /^(?:(?:hey|hi|hello|ok|okay|so|well|now|please|marvis|and|then|just|can you|could you|would you|will you|i want you to|i need you to|i['’]d like you to|let['’]?s|go ahead and)[ ,.!]+)+/i;
 // Asked to do something, rather than to talk.
 const work =
-  /^(?:open|close|quit|start|launch|run|play|pause|stop|skip|mute|unmute|turn|set|change|switch|build|create|make|edit|cut|trim|crop|render|export|import|save|move|copy|paste|delete|rename|find|search|look|google|check|show|read|type|write|draft|rewrite|reply|answer|send|text|message|call|email|post|click|press|select|scroll|zoom|install|uninstall|download|upload|remind|schedule|book|order|buy|add|remove|put|take|translate|summari[sz]e|proofread|fix|calculate|convert|remember|forget|note|learn|count|list|organi[sz]e|sort|compare|update|continue|do|redo|undo|use|keep|get|bring|minimi[sz]e|maximi[sz]e|restart|shut|lock|log|sign|connect|watch|listen|record|print|share|draw|design|animate|research|plan|go|explain|tell me (?:about|how|when|where|who|which)|give me|help me)\b/i;
+  /^(?:open|close|quit|start|launch|run|play|pause|stop|skip|mute|unmute|turn|set|change|switch|build|create|make|edit|cut|trim|crop|render|export|import|save|move|copy|paste|delete|rename|find|search|look|google|check|show|read|type|write|draft|rewrite|reply|answer|send|text|message|call|email|post|click|press|select|scroll|zoom|install|uninstall|download|upload|remind|schedule|book|order|buy|add|remove|put|take|translate|summari[sz]e|proofread|fix|calculate|convert|remember|forget|note|learn|count|list|organi[sz]e|sort|compare|update|continue|do|redo|undo|use|keep|get|bring|minimi[sz]e|maximi[sz]e|restart|shut|lock|log|sign|connect|watch|listen|record|print|share|draw|design|animate|research|plan|go|explain|tell me (?:about|how|when|where|who|which)|give me|help me|try|improve|apply|tweak|adjust|match|combine|merge|replace|swap|finish|bring|animate|colou?r|grade|blur|sharpen|rotate|resize|scale|mask|align|test|check out|push|commit|deploy|accept|approve|generate|refine|extend|pull|drag|attach|submit|catch me up)\b/i;
 const chatty = /^(?:make me (?:laugh|smile|feel)|make (?:a|another|me a) (?:joke|pun)|do you|do i|do we|do people|do cats|play along|go on|keep going|look on the bright side|answer me honestly|get this|list(?:en)?,? (?:i|you|we)\b)/i;
 // This computer, and what is on it.
 const things =
@@ -142,4 +142,4 @@ async function* answer(stream, note = () => {}) {
   if (!kept(rest)) held += rest;
   if (held.trim()) yield spoken(held);
 }
-module.exports = { takes, conversation, answer, claims, over };
+module.exports = { takes, conversation, answer, claims, over, instructions };

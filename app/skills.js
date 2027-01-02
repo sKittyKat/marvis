@@ -25,19 +25,21 @@ class Skills {
     }
     return this.read;
   }
-  at(skill, exe) {
+  // An app can also be a page in a browser, and then its name is in the title.
+  at(skill, exe, title = "") {
     const app = plain(exe);
-    return !!app && skill.apps.some((name) => app === name || app.startsWith(name + " "));
+    const page = / (?:chrome|msedge|firefox|brave|opera|vivaldi|arc|zen) /.test(` ${app} `) ? ` ${plain(title)} ` : "";
+    return (!!app && skill.apps.some((name) => app === name || app.startsWith(name + " "))) || (!!page && skill.apps.some((name) => page.includes(` ${name} `)));
   }
   // The ones that fit, the best first.
-  fits(text, exe) {
+  fits(text, exe, title) {
     const said = ` ${plain(text)} `;
     const count = said.trim().split(" ").length;
     return this.all
       .map((skill) => {
         // A word that many crafts share says less than one of its own.
         const score = skill.words.reduce((sum, word) => sum + (said.includes(` ${word} `) ? (word.split(" ").length + 0.5) / this.often.get(word) : 0), 0);
-        const at = this.at(skill, exe);
+        const at = this.at(skill, exe, title);
         // How to work in the app in front matters for nearly everything there.
         return { skill, score: score + (at && (score || count >= (skill.tool ? 3 : 5)) ? (skill.tool ? 2.5 : 1) : 0), at };
       })
@@ -45,9 +47,9 @@ class Skills {
       .sort((a, b) => b.score - a.score)
       .map(({ skill }) => skill);
   }
-  about(text, exe, told = new Set(), room = 7500) {
+  about(text, exe, told = new Set(), room = 7500, title) {
     const parts = [];
-    for (const skill of this.fits(text, exe).slice(0, 2)) {
+    for (const skill of this.fits(text, exe, title).slice(0, 2)) {
       if (told.has(skill.id) || skill.body.length > room) continue;
       told.add(skill.id);
       room -= skill.body.length;

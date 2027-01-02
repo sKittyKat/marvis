@@ -146,8 +146,8 @@ const runner = (parent, command) => (/^(?:bash|sh|cmd|powershell|pwsh|python\w*|
 // Every render of Blender that runs, by what it was started with, the log it
 // writes, and the frames that come.
 class Renders {
-  constructor({ hands, now = Date.now }) {
-    Object.assign(this, { hands, now, all: new Map() });
+  constructor({ hands, now = Date.now, stuck = () => {} }) {
+    Object.assign(this, { hands, now, stuck, all: new Map() });
   }
   async read() {
     const { programs } = await this.hands.ask("programs", { names: ["blender"], files: true }, { limit: 6000 });
@@ -311,6 +311,14 @@ class Renders {
     if (one.of && whole && whole.to - whole.from > range.to - range.from && whole.from <= range.from && whole.to >= range.to)
       one.more = `All ${whole.to - whole.from + 1} frames: ${Math.floor((100 * (frame - whole.from + 1)) / (whole.to - whole.from + 1))}%${each ? `, ${long((whole.to - frame) * each)} left` : ""}`;
     else if (job.runner) one.more = `Started by ${job.runner}`;
+    // Far longer without a frame than any before it took.
+    const quiet = job.saved && each ? (this.now() - job.saved) / second : 0;
+    if (!job.gone && quiet > Math.max(300, 10 * each)) {
+      one.left = undefined;
+      one.more = `No new frame for ${long(quiet)}. It may be stuck.`;
+      if (!job.stalled) this.stuck({ key: job.key, name: job.name, text: `The render “${job.name}” hasn’t saved a frame for ${long(quiet)}, so it may be stuck at frame ${frame}.` });
+      job.stalled = true;
+    } else if (quiet) job.stalled = false;
     if (job.gone) {
       const whole = one.of && one.done >= one.of;
       one.state = whole ? "done" : one.of ? "failed" : "done";
@@ -637,7 +645,7 @@ function answer(one) {
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined && value !== ""));
 }
 
-const sources = ["renders", "downloads", "computer", "timers", "files", "file", "log", "window", "app", "script", "until", "fixed"];
+const sources = ["renders", "downloads", "computer", "timers", "files", "file", "log", "window", "app", "script", "until", "fixed", "job"];
 // Everything here that a row can come from. `has` is what the main process gives.
 function gauge(row, has) {
   const { source = "fixed" } = row;
@@ -667,6 +675,10 @@ function gauge(row, has) {
       if (!Number.isFinite(at)) throw Error("Give at, such as 2027-01-31T18:00, or minutes.");
       return { read: async () => [{ name: line(row.name) || "Time left", until: at, from: now, note: line(row.note, 400) }] };
     }
+    // What Marvis itself is working on.
+    case "job":
+      if (!has.job) throw Error("That isn’t for you to give.");
+      return { read: async () => has.job(row.id) };
     case "fixed":
       return { still: true, read: async () => [{ ...answer(row), name: line(row.name) }] };
   }

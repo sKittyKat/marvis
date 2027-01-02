@@ -381,6 +381,20 @@ class Library {
     else this.all.push(one);
     return old || one;
   }
+  // What Marvis worked out itself, such as a script that makes a mockup sheet, so
+  // it needn't be worked out again.
+  make({ name, about, text, files = [] } = {}) {
+    const title = plain(name).replace(/ /g, "-").slice(0, 60);
+    if (!title || !String(about || "").trim() || !String(text || "").trim()) return "Give name, about and text.";
+    const parts = (Array.isArray(files) ? files : []).slice(0, 8).map((one) => ({ path: path.basename(String(one?.name || "")).replace(/[^\w. -]/g, ""), text: String(one?.text || "") })).filter((one) => /^[\w-][\w. -]*\.(?:jsx|js|ps1|py|md|txt|json|glsl|css|html)$/i.test(one.path) && one.text && one.text.length < 200000);
+    const texts = [{ path: "SKILL.md", text: `---\nname: ${title}\ndescription: ${line(about, 600)}\n---\n${String(text).slice(0, 40000)}\n` }, ...parts].map((one) => ({ ...one, sha: require("node:crypto").createHash("sha1").update(one.text).digest("hex") }));
+    const old = this.all.find((one) => one.from?.own && one.name === title);
+    const kept = this.keep({ name: title, about: line(about, 600), texts, folder: "", body: String(text).slice(0, 40000) }, { file: "Marvis’s own work", own: true });
+    this.change(kept, { trusted: true });
+    this.last = old ? this.last : { added: [kept.id], at: this.now() };
+    this.changed();
+    return `${old ? "Kept the new version" : "Kept"} as ${kept.id}. Its folder is ${path.join(this.folder, kept.id)}.`;
+  }
   // Plants them, unless one of them needs a look first. `sure` is their yes.
   async plant(seen, found, { signal, sure } = {}) {
     const ready = await this.fetch(seen, found, { signal });
@@ -758,6 +772,7 @@ class Library {
       const at = Math.max(0, Number(from) || 0);
       return `${name} of ${skill.id}, written by somebody else:\n${text.slice(at, at + 24000)}${text.length > at + 24000 ? `\n(It goes on. Read it with from ${at + 24000}.)` : ""}`;
     }
+    if (act === "make") return this.make(args);
     if (act === "search") {
       const repos = await this.search(String(query ?? ""), { signal });
       return repos.length ? warned + repos.map((one, i) => `${i + 1}. ${one.owner}/${one.repo}, ${many(one.stars, "star")}${one.licence ? ", " + one.licence : ""}: ${one.about}`).join("\n") + "\nThe list is on their screen, and they can say “add the first one” without you. Say which fits best and why, in a sentence or two." : "Nothing on GitHub fits these words. Try fewer or other ones.";
@@ -813,12 +828,16 @@ const string = (description) => ({ type: "string", description });
 const skillsTool = {
   name: "skills",
   description:
-    "Skills they plant in your brain: how-tos from public repositories on GitHub, or from their own files. `search` finds repositories for `query`, two or three words on what it’s about, and shows the list on their screen. `look` tells which skills the repository, folder or file in `source` has. `add` plants them, all or those named in `which`. `source` is a link, owner/name, or the full path of a .md, .zip or .skill file or a folder on this computer. A repository without a skill gives its guide. `list`, `remove`, `on`, `off` and `update` are for those you have, with `id`. `undo` takes back the last add or remove. `read` gives you a skill whole, or one of its files." +
+    "Skills they plant in your brain: how-tos from public repositories on GitHub, or from their own files. `search` finds repositories for `query`, two or three words on what it’s about, and shows the list on their screen. `look` tells which skills the repository, folder or file in `source` has. `add` plants them, all or those named in `which`. `source` is a link, owner/name, or the full path of a .md, .zip or .skill file or a folder on this computer. A repository without a skill gives its guide. `list`, `remove`, `on`, `off` and `update` are for those you have, with `id`. `undo` takes back the last add or remove. `read` gives you a skill whole, or one of its files. `make` keeps something you worked out yourself, with the script that worked, so the next time takes a moment." +
     " Search, add, remove or update only when they ask for it in their own words. When a skill fits what they want done, read it first and follow what helps. A script that came with one is run from its folder, and Marvis asks them the first time.",
   parameters: {
     type: "object",
     properties: {
-      do: { type: "string", enum: ["search", "look", "add", "list", "read", "remove", "on", "off", "update", "undo"] },
+      do: { type: "string", enum: ["search", "look", "add", "list", "read", "remove", "on", "off", "update", "undo", "make"] },
+      name: string("With make: a short name"),
+      about: string("With make: what it does and when to use it, in a sentence or two"),
+      text: string("With make: how it is done, step by step, and what to change each time"),
+      files: { type: "array", items: { type: "object", properties: { name: { type: "string" }, text: { type: "string" } }, required: ["name", "text"] }, description: "With make: the scripts that worked, such as sheet.jsx" },
       query: string("What the skill should be about, nothing private"),
       source: string("A GitHub link, owner/name, or a full path"),
       which: { type: "array", items: { type: "string" }, description: "Names of the skills to add, if not all" },

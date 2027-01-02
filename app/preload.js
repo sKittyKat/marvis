@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld("marvis", {
         "memory",
         "plans",
         "skills",
+        "ears",
         "chat",
       ].includes(name)
     )

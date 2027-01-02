@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:" />
+    <title>Marvis</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="pop.css" />
+    <link rel="stylesheet" href="choice.css" />
+  </head>
+  <body>
+    <main id="choice" class="pop away" data-pane="sheet" aria-labelledby="title">
+      <header>
+        <h1 id="title"></h1>
+        <button id="close" class="rnd" type="button" aria-label="Close"></button>
+      </header>
+      <p id="under" hidden></p>
+      <div id="list" class="list"></div>
+      <footer id="foot" hidden></footer>
+    </main>
+    <script src="ui.js"></script>
+    <script src="pane.js"></script>
+    <script src="pop.js"></script>
+    <script src="choice.js"></script>
+  </body>
+</html>

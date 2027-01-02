@@ -407,7 +407,7 @@ function hush() {
   marvis.send("saying", false, id, !done || sources.size > 0);
   refresh();
 }
-function speak({ id, words, own, brief }) {
+function speak({ id, words, own, brief, language }) {
   // “On it” is said to the end, and the answer goes on from there.
   const before = saying?.brief ? saying : undefined;
   if (before) clearTimeout(before.timer);
@@ -426,7 +426,11 @@ function speak({ id, words, own, brief }) {
   if (own) return;
   if (!window.speechSynthesis) return hush();
   const speech = new SpeechSynthesisUtterance(words);
-  if (prefs?.language && prefs.language !== "auto") speech.lang = prefs.language;
+  if (language) {
+    speech.lang = language;
+    const voice = window.speechSynthesis.getVoices().find((one) => one.lang.replace("_", "-").startsWith(language.slice(0, 2)));
+    if (voice) speech.voice = voice;
+  } else if (prefs?.language && prefs.language !== "auto") speech.lang = prefs.language;
   speech.rate = 1.1;
   speech.onend = speech.onerror = () => saying === mine && hush();
   window.speechSynthesis.speak(speech);

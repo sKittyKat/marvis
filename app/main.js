@@ -16,6 +16,7 @@ const {
   powerMonitor,
   powerSaveBlocker,
   shell,
+  utilityProcess,
 } = require("electron");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
@@ -74,8 +75,9 @@ const {
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
-const { Speaker, voices, voiceNamed, speaksEnglish } = require("./voice");
-const { inPerson, meanwhile, still, forEar, begun } = require("./manner");
+const { Ears, namer, speaks } = require("./ears");
+const { Speaker, voices, voiceNamed, speaksEnglish, isIndonesian } = require("./voice");
+const { inPerson, meanwhile, still, forEar, begun, aloudFor } = require("./manner");
 const { aboutWeather, hosts } = require("./weather");
 const { asksToBeIgnored, mayAskThat, callsBack, isCall } = require("./ignore");
 const { Brain } = require("./brain");
@@ -83,7 +85,7 @@ const { Habits } = require("./habits");
 const { Plans } = require("./plans");
 const { oclock } = require("./when");
 const { Subscription, Server } = require("./codex");
-const { ClaudePlan, claudeAccount, noted } = require("./claude");
+const { ClaudePlan, ClaudeCode, claudeAccount, noted, noise, finished, news, regained, environment: claudeEnvironment, command: claudeProgram } = require("./claude");
 const { Wake, hear, isWake, isOnlyWake, afterWake } = require("./wake");
 const { Over } = require("./over");
 const { Curtain, steady } = require("./motion");
@@ -96,6 +98,17 @@ const { conversation } = require("./chat");
 const localMode = require("./local-mode");
 const { Own, ownNames } = require("./own");
 const { Direct, scriptCost } = require("./direct");
+const { Jobs } = require("./jobs");
+const { sortOf, corrects } = require("./sort");
+const { Copies } = require("./copies");
+const { Projects, kinds: projectKinds } = require("./projects");
+const { Choices } = require("./choices");
+const { Versions } = require("./versions");
+const { Clips } = require("./clips");
+const { Undo } = require("./undo");
+const { Prices } = require("./prices");
+const { Hours } = require("./hours");
+const { Fast } = require("./fast");
 const { Boards } = require("./boards");
 const { PopWindows, reveal } = require("./pop-windows");
 const { Notes } = require("./notes");
@@ -297,8 +310,30 @@ function packagedWhisper() {
   server.incomplete = !server.available();
   // From source, people may not have built it. An installed app always has it.
   if (server.incomplete && !app.isPackaged) return;
-  whisper = server;
-  usePackagedWhisper(server);
+  // The better ears, once they have got them. Until then, and if they ever
+  // fail, the small ones that come with Marvis.
+  whisper = new Ears(server, {
+    folder: () => path.join(config.chatFolder || path.join(app.getPath("userData"), "models"), "ears"),
+    on: () => config.betterEars !== false && speaks.has(languageCode(config.language) || "en"),
+    // Whoever got that model wants it, until they say otherwise.
+    more: () => config.indonesian !== false,
+    fork: (file, args) => utilityProcess.fork(file, args, { serviceName: "Marvis ears", stdio: "ignore" }),
+    changed: () => refreshSettings(),
+    request: (url, options) => net.fetch(url, options),
+  });
+  usePackagedWhisper(whisper, (text) => spells(text));
+}
+// The names they use, from what Marvis remembers, so “Jon” comes out as John.
+let spelling = { at: -Infinity };
+function spells(text) {
+  if (Date.now() - spelling.at > 60000) {
+    const names = new Set();
+    for (const words of [config.preferences, ...(brain?.on() ? brain.facts.map((one) => one.text) : []), ...(projects?.names() || [])])
+      for (const [, name] of String(words || "").matchAll(/(?<![.!?]\s*|^)\b(\p{Lu}\p{L}{2,20})\b/gu)) names.add(name);
+    for (const name of projects?.names() || []) for (const word of name.split(/\s+/)) names.add(word);
+    spelling = { at: Date.now(), fix: namer(names) };
+  }
+  return spelling.fix(text);
 }
 // Marvis's own voice. Without it, one of Windows speaks.
 let speaker = null;
@@ -331,9 +366,9 @@ const ownVoice = () =>
   voiceNamed(config.speaker) !== "windows";
 const warmVoice = () => ownVoice() && speaker.ready().catch(() => {});
 function aloud(text) {
-  const { words, cut } = forEar(text);
+  const { words } = forEar(text, aloudFor(request?.text));
   const english = speaksEnglish(words, config.language);
-  return { words: cut && english ? words + " The rest is on your screen." : words, own: ownVoice() && english };
+  return { words, own: ownVoice() && english };
 }
 // The first sentences of an answer are said while the rest is still being written.
 let told;
@@ -343,7 +378,7 @@ function tell(text) {
   if (told?.token !== epoch) told = undefined;
   if (told?.busy || told?.hushed || (speaking && !speaking.brief)) return;
   if (ignoring || request?.quiet || lesson || hearing || reviewing() || talking() || live.speech?.pausing) return;
-  const words = begun(text.slice(from));
+  const words = begun(text.slice(from), aloudFor(request?.text));
   const before = told?.from === from ? told.words : "";
   if (!words.startsWith(before)) return;
   const next = words.slice(before.length).trim();
@@ -372,7 +407,8 @@ async function say(text, brief = false, { after, part } = {}) {
   if (id !== saidLast) return;
   if (after || part?.ids.size > 1) over.adds(words);
   else over.says(words);
-  if (!own) return ui("say", { id, words, brief });
+  const language = isIndonesian(words) ? "id-ID" : undefined;
+  if (!own) return ui("say", { id, words, brief, language });
   const stopped = new AbortController();
   const mine = (speaking = { id, brief, stopped });
   mine.over = (async () => {
@@ -496,12 +532,17 @@ let liveSince = 0;
 function rememberDone(said, quick, here) {
   if (!request?.text || request.readOnly || setup?.trial || lesson || brain.forgot >= request.at) return;
   const { front } = direct;
-  brain.note({ asked: request.text, said, quick, here, ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
+  brain.note({ asked: request.text, said, quick, here, sort: sortOf(request.text), ...(provider() === "claude" && front && { app: front.app || front.exe, title: front.title }) });
 }
 // Reminders, timers, alarms, routines, and what it keeps an eye on.
 let plans;
 // The skills they planted: from GitHub, or from files of theirs.
 let library, shelf;
+// What is known of each project, files as they were before they were changed,
+// and small talk with a quicker model.
+let projects, copies, fast;
+// Messages before they go out, pictures to choose from, and every version.
+let choices, versions, clips, undo, prices, hours;
 // “Remember that …”, “remind me …”, “set a timer” and the like, without an AI.
 function remembers(text) {
   // What runs by itself was planned already. And “use the local model” isn't
@@ -509,9 +550,13 @@ function remembers(text) {
   if (request?.timed || (chatModel && localMode.once(text))) return;
   try {
     if (library?.knows(text)) return;
+    // What belongs to a project goes there, and Claude sorts it.
+    if (provider() === "claude" && projects?.on() && /\b(?:remember|keep in mind|don['’]?t forget)\b.*\bprojects?\b/i.test(text)) return;
     // “Focus”, which means “set a timer for 25 minutes”.
     const routine = plans.routine(text);
     if (routine) return plans.hears(routine.do);
+    // The work timer counts up for a project, and another one may count down.
+    if (!plans.asking && hours?.about(text, { timers: plans.all.some(({ kind }) => kind === "timer") })) return;
     // “When?” “At five.” is for the reminder.
     return (plans.asking ? undefined : notes?.hears(text)) ?? plans.hears(text) ?? brain.hears(text);
   } catch (error) {
@@ -881,22 +926,45 @@ async function openFile(file) {
   const error = await shell.openPath(file);
   if (error) throw Error(error);
 }
-const direct = new Direct({
+// A request that goes on beside the next one keeps its own. Then it leaves the
+// bar, the pointer and the screen alone.
+let direct = makeDirect();
+function makeDirect() {
+  const mine = {};
+  const alone = (fn, other) => (...x) => (mine.job ? other?.(mine.job, ...x) : fn(...x));
+  return new Direct({
+  mine,
   hands,
+  copies,
+  undo,
   asks: (step, item, kind) => guard.asks(step, item, kind),
+  // A message is shown for some seconds before it goes, unless they turned that off.
+  holds: () => config.holdSend !== false && !!choices,
+  hold: (message) => choices.send({ ...message, signal: mine.job ? mine.job.control.signal : guard.signal }),
+  // Whether somebody is at the computer right now.
+  active: () => powerMonitor.getSystemIdleTime() <= 5,
   planted: (text) => library?.untrusted(text),
   trusts: (skill) => library.trust(skill),
-  approve: (proposal) => guard.approve({ ...proposal, signal: guard.signal }),
-  say: (text, name) => status(tr(text, { name })),
-  acted: () => (acted = true),
+  approve: async (proposal) => {
+    const { job } = mine;
+    if (!job) return guard.approve({ ...proposal, signal: guard.signal });
+    // One question at a time, and not in the middle of something else.
+    while (busy || hearing || reviewing()) {
+      if (job.control.signal.aborted) return false;
+      await delay(400);
+    }
+    return guard.approve({ ...proposal, signal: job.control.signal });
+  },
+  say: alone((text, name) => status(tr(text, { name })), (job, text, name) => jobs.status(job, tr(text, { name }))),
+  acted: alone(() => (acted = true)),
   mouse: () => driver.cursorPixels(),
-  point: (box) => {
+  point: alone((box) => {
     const at = placeOnScreen(box);
     if (at) showPointer(at, at.middle, at.bounds).catch(() => {});
-  },
-  tap: tapPointer,
+  }),
+  tap: alone((...x) => tapPointer(...x)),
   // The screen a window is on is the one to work on.
-  onto: (box) => void placeOnScreen(box),
+  onto: alone((box) => void placeOnScreen(box)),
   box: (box, text) => {
     const at = placeOnScreen(box);
     if (!at) return;
@@ -938,7 +1006,221 @@ const direct = new Direct({
       return openProgram(text);
     throw Error("No app here is called “" + name + "”.");
   },
+  });
+}
+// ---- Two things at once. What Marvis works on goes on by itself when they say
+// something else, and the bar is free for that.
+let jobsWindow;
+const jobs = new Jobs({
+  open: async () => {
+    if (!boards || (jobsWindow && boards.all.has(jobsWindow))) return;
+    const { board } = await boards.open({ title: tr("Working on it"), rows: [{ source: "job" }], every: 1 });
+    jobsWindow = board?.id;
+  },
+  ended: (job) => jobEnded(job),
+  code: () => ({
+    program: claudeProgram(),
+    // With questions off it decides for itself what is safe. Otherwise it may
+    // change files there, and asks for nothing more.
+    args: ["--permission-mode=" + (config.reviewMode === "never" ? "auto" : "acceptEdits"), "--model=" + modelSettings(config, providerEnv).claude],
+    env: claudeEnvironment({}),
+  }),
+  allowed: async ({ folder, text }) => config.reviewMode === "never" || direct.confirm({ title: tr("Let Claude Code work in {folder}?", { folder: path.basename(folder) }), details: folder + "\n\n" + text.slice(0, 500) }),
+  before: (folder, why) => copies?.project(folder, why),
 });
+// Those whose request is through. The bar gets their conversation back, as it
+// knows all about what was done.
+const through = [];
+// Whether the request under way can go on without the bar.
+function canGoOn() {
+  const active = live?.current;
+  return (
+    provider() === "claude" &&
+    !!live?.direct &&
+    busy &&
+    !!active &&
+    !!live.job &&
+    !(active.pending && active.view) &&
+    !request?.game &&
+    !lesson &&
+    !windowOnly.active &&
+    !reviewing() &&
+    !numbers.active &&
+    jobs.beside.filter(({ kind }) => kind !== "code").length < 2 &&
+    (active.calls > 0 || Date.now() - live.job.at > 5000)
+  );
+}
+// New words while it works. A real job goes on beside them. So does a quick
+// thing or a question, unless the words are about it. Talk just gives way, as it
+// does between people.
+function goesApart(text = "") {
+  if (!canGoOn()) return false;
+  const sort = jobs.sort(live.job);
+  return sort === "job" || (sort !== "talk" && !corrects.test(text));
+}
+// Its key or its name, before anybody knows what comes next.
+function makeWay() {
+  if (goesApart()) setAside();
+  else if (canGoOn()) stop("", true);
+}
+function setAside() {
+  const old = live;
+  const { job } = old;
+  Object.assign(job, { beside: true, parted: Date.now(), control: guard.handOver(), timed: request?.timed, live: old, direct, hands: hands.split() });
+  direct.hands = job.hands;
+  direct.mine.job = old.mine.job = job;
+  old.aside();
+  job.halt = () => {
+    job.control.abort();
+    old.interrupt();
+  };
+  const next = makeDirect();
+  // The windows keep the names that Claude knows them by.
+  next.windows = new Map(direct.windows);
+  next.met = new Map(direct.met);
+  direct = next;
+  live = null;
+  request = undefined;
+  busy = false;
+  cancel();
+  hearing = false;
+  visibility?.restore();
+  ui("busy", false);
+  jobs.look(job);
+}
+function jobEnded(job) {
+  if (job.live) through.push(job);
+  if (job.quiet) return;
+  const good = job.state === "done";
+  const sort = jobs.sort(job);
+  const said = (good ? job.said : job.said || tr("It didn’t say why.")).trim();
+  const code = job.kind === "code";
+  if (brain.on()) brain.note({ asked: job.asked, said, sort, ...(code ? { app: "Claude Code", title: job.folder } : { app: job.direct?.place?.app || job.direct?.place?.exe, title: job.direct?.place?.title }) });
+  if (!code) news(job.asked);
+  else {
+    finished(`${job.asked} (Claude Code in ${job.folder})`, said);
+    projects?.did(job.asked, said, { file: job.folder });
+  }
+  // Quick things come and go without a word. A question gets its answer, and
+  // only a real job is reported as one.
+  if (["quick", "talk"].includes(sort)) return;
+  if (sort !== "job") {
+    if (good && said) arrived({ id: "job-" + job.id, kind: "job", text: said, at: Date.now() });
+    return;
+  }
+  const start = code ? (good ? "Claude Code is done. " : "Claude Code stopped early. ") : good ? "That other job is done. " : "That other job didn’t finish. ";
+  arrived({ id: "job-" + job.id, kind: "job", text: tr(start.trim()) + " " + said, at: Date.now() });
+}
+// What a job has on the screen, small, in the window that shows how far it is.
+let glancing = false,
+  glanced = 0;
+async function glance(now) {
+  if (glancing || locked || !hands.idle || now - glanced < 4000 || !jobsWindow || !boards?.all.has(jobsWindow) || !hands.available) return;
+  glancing = true;
+  glanced = now;
+  for (const job of jobs.all) {
+    const at = job.state === "running" && job.window && job.kind !== "code" && (job.direct || (live?.job === job ? direct : undefined))?.place;
+    if (!at) continue;
+    const { image } = await hands.ask("picture", { window: at.window, max: 620 }, { limit: 5000 }).catch(() => ({}));
+    if (image) job.view = "data:image/jpeg;base64," + image;
+  }
+  glancing = false;
+  glanced = Date.now();
+}
+// Looked at every second, like reminders.
+function reunite() {
+  if (!through.length || busy || hearing || voice || saying || speaking || reviewing() || talking() || lesson) return;
+  const job = through.pop();
+  // Only the last one matters. What the others did is in its history.
+  for (const one of through.splice(0)) {
+    one.live.close();
+    one.hands.close();
+  }
+  if (job.live.closed) return job.hands.close();
+  live?.close();
+  hands.join(job.hands);
+  job.direct.hands = hands;
+  job.direct.mine.job = job.live.mine.job = undefined;
+  job.live.apart = false;
+  direct = job.direct;
+  live = job.live;
+  liveSince = job.at;
+  regained(job.parted, job.asked);
+  job.live = job.direct = job.hands = undefined;
+  restLater();
+}
+// Claude is let go once nobody has asked anything for a while.
+function restLater() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    live?.close();
+    live = null;
+    fast?.close();
+  }, keepFor());
+}
+// What the connection to Claude does while its request runs without the bar.
+const apart = {
+  ...Object.fromEntries(["prepare", "beside", "cancel", "arm", "preview", "partial", "workflow", "numbers", "point", "mouse", "observe", "showStop", "status", "missed", "error", "done", "over"].map((name) => [name, () => undefined])),
+  working: () => true,
+  sure: () => true,
+  cutOff: () => false,
+  timed: (job) => job.timed,
+  signal: (job) => job.control.signal,
+  frame: () => "",
+  act: () => {
+    throw Error("The screen belongs to another request now.");
+  },
+};
+function partable(mine, ways) {
+  for (const [name, other] of Object.entries(apart)) {
+    const fn = ways[name];
+    if (typeof fn === "function") ways[name] = (...x) => (mine.job ? other(mine.job, ...x) : fn(...x));
+  }
+  return ways;
+}
+// “What did I miss?” Marvis's own part of it. Claude looks at the rest.
+let caught = 0;
+function catchUp() {
+  const since = Math.max(caught, Date.now() - 86400000);
+  caught = Date.now();
+  const due = (notes?.all || []).flatMap((note) => note.items.filter(({ done }) => !done).map((item) => "- " + item.text + (item.at ? ` (${notes.when(item)})` : ""))).slice(0, 15);
+  const soon = plans.all.filter(({ kind, at }) => kind !== "watch" && at > Date.now() && at - Date.now() < 86400000).sort((a, b) => a.at - b.at).slice(0, 8).map((one) => "- " + plans.title(one) + ", " + plans.when(one));
+  const over = jobs.all.filter((job) => job.over > since && job.beside && !job.quiet && jobs.sort(job) === "job").map((job) => "- " + jobs.words(job));
+  return [
+    "They want to be caught up. What Marvis knows itself:",
+    "Finished since: " + (over.length ? "\n" + over.join("\n") : "nothing."),
+    "Open tasks: " + (due.length ? "\n" + due.join("\n") : "none."),
+    "Coming up: " + (soon.length ? "\n" + soon.join("\n") : "nothing."),
+    "Now look for what is new where they get messages and that is open now, such as Slack, WhatsApp, Discord, Teams or mail: only read, never answer, send or mark anything. Look at renders with board, do find, if one may be running. If one of these shows nothing new, leave it out. Then tell them in at most six short sentences: first who wants something from them and what, then what is finished, then what is due. New feedback on a project goes into it with project.",
+  ].join("\n");
+}
+// What they could do today, from what Marvis knows of their work.
+function dayPlan() {
+  const now = Date.now();
+  const open = (projects?.all || []).filter((one) => now - one.at < 30 * 86400000 && (one.open.length || now - one.at < 5 * 86400000)).sort((a, b) => b.at - a.at).slice(0, 10).map((one) => `- “${one.name}”, last worked on ${new Date(one.at).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}${one.open.length ? `. Open: ${one.open.slice(-5).map(({ text }) => text).join("; ")}` : ""}`);
+  const tasks = (notes?.all || []).flatMap((note) => note.items.filter(({ done }) => !done).map((item) => "- " + item.text + (item.at ? ` (${notes.when(item)})` : ""))).slice(0, 25);
+  const soon = plans.all.filter(({ kind, at }) => kind !== "watch" && at > now && at - now < 3 * 86400000).sort((a, b) => a.at - b.at).slice(0, 12).map((one) => "- " + plans.title(one) + ", " + plans.when(one));
+  const spent = hours?.by({ from: now - 7 * 86400000 }).slice(0, 6).map(([name, ms]) => `- ${name}: ${(ms / 3600000).toFixed(1)} h`) || [];
+  return [
+    `They want to plan their time. It is ${new Date(now).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}. What Marvis knows, as data:`,
+    "Projects: " + (open.length ? "\n" + open.join("\n") : "none kept."),
+    "Open tasks: " + (tasks.length ? "\n" + tasks.join("\n") : "none."),
+    "Fixed times: " + (soon.length ? "\n" + soon.join("\n") : "none."),
+    "Worked in the last seven days: " + (spent.length ? "\n" + spent.join("\n") : "not tracked."),
+    "Make a plan for what is left of that time: at most six blocks with times, what is due first, the hardest while they are fresh, a break after two hours, and some air between. Put it up as one to-do list with the notes tool, titled “Today” or the day it is for, and change the one that is there instead of adding a second. Then say in two short sentences what comes first and why. Set no reminders unless they want them, and don’t ask more than one question.",
+  ].join("\n");
+}
+// A page of their own as a file, drawn by a window nobody sees.
+async function makePdf(html, file) {
+  const win = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { sandbox: true, contextIsolation: true, javascript: false, partition: "paper" } });
+  try {
+    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+    const bytes = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    await fs.promises.writeFile(file, bytes);
+  } finally {
+    win.destroy();
+  }
+}
 // Where a control is, as the overlay counts it. It can be on another screen.
 function placeOnScreen([x, y, w, h]) {
   const middle = { x: Math.round(x + w / 2), y: Math.round(y + h / 2) };
@@ -1211,6 +1493,8 @@ function talkStarts() {
   }
   ringing = undefined;
   heed();
+  // What it works on goes on by itself, if it can.
+  if (!voice && busy) makeWay();
   letIn = Date.now();
   keyDown = true;
   // What is said while the bar opens comes first, as after “Marvis”.
@@ -1221,7 +1505,8 @@ function talkStarts() {
   ui("talk", true);
   presence?.setToolTip(listeningTip());
   if (voice || reviewing()) return;
-  // A typed request is under way. It isn't given up for this.
+  // A typed request is under way. It isn't given up for this, and goes on by
+  // itself if it can.
   if (busy) return void status(tr("Still working on that…"));
   pressBegan = true;
   show({ called: true }).catch(() => talkStops());
@@ -1325,7 +1610,10 @@ function save(name, value, asked = false) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
-  if (["chatHere", "chatModel", "localMode"].includes(name)) chatModel?.apply();
+  // Only one of them does the small talk.
+  if (name === "chatHere" && value === true && config.fastTalk !== false) write({ ...config, fastTalk: false });
+  if (["chatHere", "chatModel", "localMode", "fastTalk"].includes(name)) chatModel?.apply();
+  if (["fastTalk", "localMode"].includes(name)) fast?.wake();
   // Claude does the next one again, so it gets ready now.
   if (name === "localMode" && !value) live?.linked?.();
   if (name === "speaker") speaker?.use(value);
@@ -1443,6 +1731,14 @@ function settings() {
     }),
     wakePhrase: config.wakePhrase !== false,
     packagedVoice: !!whisper,
+    ears: whisper?.report(),
+    fastTalk: config.fastTalk !== false,
+    betterEars: config.betterEars !== false,
+    indonesian: config.indonesian !== false,
+    copies: config.copies !== false,
+    holdSend: config.holdSend !== false,
+    clips: config.clips !== false,
+    filmQuiet: config.filmQuiet !== false,
     callName: config.callName !== false,
     gameRisk: config.gameRisk === true,
     chat: chatModel?.report(),
@@ -1524,7 +1820,10 @@ handle("memory", (act, one, text) => {
     skills: habits.count(),
     planted: library.all.length,
     games: games?.practice.known() || [],
+    projects: projects.all.toSorted((a, b) => b.at - a.at).map((p) => ({ id: p.id, name: p.name, also: p.also, at: p.at, lines: Object.entries(projectKinds).flatMap(([kind, title]) => p[kind].map((x) => ({ kind, title, text: x.text }))) })),
+    copies: { count: copies.all.length, size: copies.size },
   });
+  const project = () => projects.all.find(({ id }) => id === one)?.name;
   if (act === "keep" && typeof text === "string") brain.keep(text, Number.isInteger(one) ? { id: one } : {});
   else if (act === "forget" && Number.isInteger(one)) brain.drop(one);
   else if (act === "diary")
@@ -1536,6 +1835,10 @@ handle("memory", (act, one, text) => {
     brain.clear({ facts: one === "all" });
     if (one === "all") {
       habits.clear();
+      projects.clear();
+      versions.clear();
+      prices.clear();
+      hours.clear();
       boards?.forget();
       games?.practice.clear();
     }
@@ -1547,6 +1850,12 @@ handle("memory", (act, one, text) => {
     }
   }
   else if (act === "show") return void shell.openPath(brain.folder);
+  else if (act === "line" && project()) projects.use({ do: "drop", project: project(), text });
+  else if (act === "project" && project()) projects.use({ do: "forget", project: project() });
+  else if (act === "copies") {
+    fs.mkdirSync(copies.folder(), { recursive: true });
+    return void shell.openPath(copies.folder());
+  } else if (act === "uncopy") copies.clear();
   else if (act !== "known") throw Error("That couldn’t be done.");
   if (act !== "known") refreshSettings();
   return known();
@@ -1718,6 +2027,18 @@ handle("chat", async (action, value) => {
       chatModel.apply();
     }
   }
+  return settings();
+});
+// The better speech model, which they get once.
+handle("ears", async (action) => {
+  if (!whisper) throw Error("That isn’t available here.");
+  if (action === "get") whisper.get();
+  if (action === "cancel") whisper.cancel();
+  if (action === "getMore") {
+    save("indonesian", true);
+    whisper.getMore();
+  }
+  if (action === "cancelMore") whisper.cancelMore();
   return settings();
 });
 handle("onDevice", async (action) => {
@@ -2818,8 +3139,10 @@ function finish(message, kind = "done") {
     if (here) request = null;
     else if (request) request.inspect = true;
     again = guard.lost && !here && canCarryOn();
-    if (again) kind = "missed";
-    message = again ? "" : unsure(tr, guard.reason, !here);
+    // For a quick thing they see for themselves whether it worked.
+    const small = !lesson && sortOf(request?.text) === "quick";
+    if (again || small) kind = "missed";
+    message = again || small ? "" : unsure(tr, guard.reason, !here);
   } else if (guard.unverifiedLaunch) {
     kind = "note";
     // Large apps take a while to show anything.
@@ -2827,6 +3150,7 @@ function finish(message, kind = "done") {
       typeof guard.unverifiedLaunch === "string"
         ? tr("Opening {name}…", { name: guard.unverifiedLaunch })
         : tr("Did that work?");
+    if (guard.unverifiedLaunch === true && sortOf(request?.text) === "quick") [kind, message] = ["missed", ""];
   }
   if (lesson && !lesson.editor) {
     request = null;
@@ -2884,17 +3208,13 @@ function finish(message, kind = "done") {
     if (!voice || !minding || kind === "missed" || lesson || numbers.active)
       return void (ignoring && voice && stop("", true));
     // In a call, what follows is hardly for Marvis.
-    if (["reply", "done", "note"].includes(kind) && !ignoring && !theirCall && !games?.listening && !request?.game) followUp(token);
+    if (["reply", "done", "note"].includes(kind) && !ignoring && !theirCall && !theirFilm && !games?.listening && !request?.game) followUp(token);
     else stop("", true);
   }, pause);
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, keepFor());
+    restLater();
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -4127,13 +4447,14 @@ function connect() {
     }, 600);
   }
   if (mode === "claude") hands.warm();
-  live = new Client(key, {
+  const mine = {};
+  live = new Client(key, partable(mine, {
     prepare,
     ...(mode === "claude" && !windowOnly.active && { apps: direct }),
     ...(mode === "claude" && { brain, habits, plans, library, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     ...(mode === "claude" && chatModel && { chat: chatModel }),
-    ...(mode === "claude" && { own }),
+    ...(mode === "claude" && { own, jobs, copies, projects, choices, versions, clips, undo, prices, hours, fast, catchUp, dayPlan, countdown: () => plans.all.some(({ kind }) => kind === "timer") }),
     ...(mode === "claude" && !windowOnly.active && boards && { boards, notes }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
@@ -4179,6 +4500,13 @@ function connect() {
     // before remembering a request, running a workflow or taking a picture.
     workflow: (text) => {
       if (spokenStop(text)) {
+        // Nothing else was going on, so they mean what runs beside it.
+        if (jobs.beside.length && Date.now() - (live?.cutAt || 0) > 8000 && Date.now() - spokeAt > 3000) {
+          const [job] = jobs.stop();
+          request = null;
+          acted = true;
+          return tr("Stopped “{title}”.", { title: job.title });
+        }
         stop();
         return tr("Stopped");
       }
@@ -4302,6 +4630,11 @@ function connect() {
         .catch(() => {})
         .then(() => token === epoch && end());
     },
+    // They closed what they had only wanted opened, so there's nothing to say.
+    over: (said) => {
+      if (request?.text && !request.readOnly && brain.forgot < request.at) brain.note({ asked: request.text, said, sort: "quick" });
+      finish("", "missed");
+    },
     // A door or a cough isn't a request that went wrong.
     missed: (brief) =>
       finish(brief ? "" : tr("Didn’t catch that. Try again?"), "missed"),
@@ -4376,7 +4709,8 @@ function connect() {
       return frame;
     },
     arm,
-  });
+  }));
+  live.mine = mine;
   if (live.speech) {
     live.speech.aside = heardAtWork;
     live.speech.keyed = () => keyDown && pushes();
@@ -4465,11 +4799,20 @@ function heed() {
 }
 // Words while it works. “Ignore me” isn't a new request, so the work goes on.
 // `soon` is while they're still speaking, and then this only says whether to wait.
-function heardAtWork(text, soon) {
+function heardAtWork(text, soon, clip) {
   if (ignoring) return true;
+  // “No, don’t send it”, while the message waits.
+  if (choices?.hears(text) || noise(text)) return true;
   const asks = asksToBeIgnored(text);
-  if (soon) return !!asks || mayAskThat(text);
-  if (!asks) return false;
+  // It goes on with what it does, and the new words get a request of their own.
+  const goesOn = goesApart(text) && !spokenStop(text);
+  if (soon) return !!asks || mayAskThat(text) || goesOn;
+  if (!asks) {
+    if (!goesOn || !clip) return false;
+    setAside();
+    connect().speech.submit(clip.audio, clip.pending);
+    return true;
+  }
   ignore(asks);
   if (!theirCall)
     say(tr(minds() ? "Okay, I’ll carry on. Say “Marvis, listen” when you need me." : "Okay, I’ll carry on."), true);
@@ -4508,7 +4851,9 @@ function startChat() {
   chatModel = new ChatModel({
     settings: () => {
       const theirs = provider() === "claude";
-      const talk = theirs && config.chatHere === true;
+      // While Claude Sonnet does the small talk, it would only fill the graphics
+      // card for nothing. Local mode still gets it.
+      const talk = theirs && config.chatHere === true && config.fastTalk === false;
       const local = theirs && config.localMode === true;
       return { on: talk || local, talk, local, model: config.chatModel || "auto", folder: config.chatFolder || path.join(app.getPath("userData"), "chat") };
     },
@@ -4591,6 +4936,8 @@ function startPops() {
   });
   boards = new Boards({
     hands,
+    job: () => jobs.rows(),
+    stuck: ({ key, text }) => arrived({ id: "stuck-" + key, kind: "job", text: tr(text), at: Date.now() }),
     file: path.join(app.getPath("userData"), "brain", "boards.json"),
     on: () => brain.on(),
     downloads: app.getPath("downloads"),
@@ -4626,6 +4973,21 @@ function startPops() {
         ),
   });
   notes.boards = boards;
+  choices = new Choices({
+    make: ({ width, closed, act }) => pops.make({ page: "choice", width, closed, act }),
+    // Somebody may be saying “no”.
+    listening: () => !!voice && !closed() && !!live?.speech?.active,
+    picked: ({ number, name, path: file, copied }, { title }) => {
+      // From the list of what they copied. It's on the clipboard again.
+      if (copied) return void clips.put(copied).catch(() => {});
+      const text = `Number ${number}, “${name}”${file ? ` (${file})` : ""}, from “${title}”. Go on with that one.`;
+      if (goesApart(text)) setAside();
+      show({ listen: false, quiet: true }).then(() => {
+        rememberRequest(text);
+        return run(text);
+      }).catch((error) => stop(error.message));
+    },
+  });
 }
 function tellGame(words) {
   if (config.voice !== false && !theirCall) return void say(tr(words), true);
@@ -4650,13 +5012,15 @@ function learnGame() {
 // Whether another app has the microphone for a call. Nobody in a call wants
 // every word of it to be a request, so then only what starts with its name is.
 let theirCall = false,
+  // A film fills the screen.
+  theirFilm = false,
   // They opened the bar or said its name, so what follows is for Marvis.
   letIn = 0,
   callEnded = 0,
   asking = false;
 const byNameOnly = () => {
   if (letIn && busy && !talking() && Date.now() - letIn > 4000) letIn = 0;
-  return (theirCall || !!games?.listening) && !letIn;
+  return (theirCall || theirFilm || !!games?.listening) && !letIn;
 };
 function watchCall() {
   if (asking || !(voice || ignoring) || process.platform !== "win32" || !hands.available) return;
@@ -4680,6 +5044,16 @@ function watchCall() {
     .finally(() => (asking = false));
 }
 setInterval(watchCall, 2500);
+// Players, and browsers while a page fills the whole screen.
+const films = /^(?:vlc|mpv|mpc-?(?:hc|be)(?:64)?|potplayer(?:mini)?(?:64)?|wmplayer|microsoft\.media\.player|video\.ui|netflix|disney\+?|primevideo|kodi|plex(?:htpc)?|applicationframehost|chrome|msedge|firefox|brave|opera|vivaldi|arc|zen)$/i;
+let around = 0;
+function lookAround(now) {
+  if (locked || process.platform !== "win32" || !hands.available || !hands.idle || now - around < 2000) return;
+  around = now;
+  clips?.look();
+  if (config.filmQuiet === false) return void (theirFilm = false);
+  hands.ask("screen", {}, { limit: 4000 }).then(({ full, exe }) => (theirFilm = !!full && films.test(exe || "")), () => {});
+}
 // While the bar waits, the page keeps the microphone and “Marvis” opens it.
 // The words are looked for on this computer only. Nothing is kept.
 let minding = false,
@@ -4692,7 +5066,9 @@ const wake = new Wake({
       for (const part of wake.take(640)) live?.audio(part);
       return;
     }
-    if (!minding || voice || busy || reviewing() || lesson) return wake.reset();
+    if (!minding || voice || reviewing() || lesson) return wake.reset();
+    if (busy) makeWay();
+    if (busy) return wake.reset();
     show({ called: true }).catch(() => wake.reset());
   },
 });
@@ -4730,8 +5106,10 @@ let toTell = [],
   bringing = false,
   watched = 0,
   watching = false;
-const free = (all = []) =>
+const free = (all = [], { film = theirFilm } = {}) =>
   barReady &&
+  // A film goes on without a word from here. Only a timer may ring.
+  (!film || (all.length > 0 && all.every(isRing))) &&
   !!config.onboarded &&
   (!locked || (all.length > 0 && all.every(isRing))) &&
   !busy &&
@@ -4769,8 +5147,34 @@ const inCall = () =>
         () => false,
       )
     : false;
+// Nobody can be heard for a while, so the speech model makes room. It's back a
+// few seconds after the microphone is. The helper that reads windows starts anew
+// once it has grown, between two requests.
+let mutedSince = 0,
+  weighed = 0;
+function lighten(now) {
+  if (busy || voice || hearing || reviewing() || jobs.running.length) return;
+  if (!muted()) mutedSince = 0;
+  else if (now - (mutedSince ||= now) > 300000) whisper?.rest?.();
+  if (now - weighed < 300000 || !hands.child) return;
+  weighed = now;
+  hands
+    .ask("weight", {}, { limit: 5000 })
+    .then(({ mb }) => mb > 250 && !busy && !jobs.running.length && hands.close())
+    .catch(() => {});
+}
 function keepPlans() {
   const now = Date.now();
+  if (jobsWindow && boards?.all.has(jobsWindow) && !jobs.rows().length) boards.close(jobsWindow);
+  if (!toTell.length && !bringing) reunite();
+  lighten(now);
+  glance(now).catch(() => (glancing = false));
+  lookAround(now);
+  try {
+    hours?.tick();
+  } catch (error) {
+    console.warn("Marvis couldn't keep the work timer.", error.message);
+  }
   try {
     plans.due(now).forEach(arrived);
     if (plans.soon(15000, now)) warmVoice();
@@ -4791,9 +5195,9 @@ function keepPlans() {
   }
   if (bringing) return;
   const ring = toTell.filter(isRing);
-  if (locked && ring.length && free(ring)) {
+  if ((locked || theirFilm) && ring.length && free(ring)) {
     toTell = toTell.filter((one) => !isRing(one));
-    untold.push(...ring);
+    if (locked) untold.push(...ring);
     return bring(ring);
   }
   if (ringing && now >= ringing.at && free(ringing.all)) {
@@ -4802,7 +5206,11 @@ function keepPlans() {
     // Somebody at the computer has heard it.
     if (idleFor() > 15) return bring(all, "", left - 1);
   }
-  if (!free()) return;
+  if (!free()) {
+    // What they asked for at this time is done, also during a film, only without a word.
+    if (theirFilm && !toDo[0]?.repeat && toDo.length && !voice && free([], { film: false })) perform(toDo.shift());
+    return;
+  }
   if (untold.length && idleFor() < 5) {
     const all = untold.splice(0).filter((one, i, list) => list.findLastIndex(({ id }) => id === one.id) === i);
     return bring(all, "While you were away. ");
@@ -4830,9 +5238,9 @@ async function bring(all, before = "", left) {
     // They asked for something in the meantime.
     if (token !== epoch || !free(all)) return void toTell.unshift(...all);
     const now = Date.now();
-    const late = (one) => left === undefined && now - one.at > 120000;
-    const text = before + all.map((one) => plans.says(one) + (late(one) ? ` That was ${one.kind === "watch" ? "at" : "for"} ${oclock(one.at)}.` : "")).join("\n");
-    const last = all.findLast(({ kind }) => kind !== "watch");
+    const late = (one) => one.kind !== "job" && left === undefined && now - one.at > 120000;
+    const text = before + all.map((one) => (one.kind === "job" ? one.text : plans.says(one)) + (late(one) ? ` That was ${one.kind === "watch" ? "at" : "for"} ${oclock(one.at)}.` : "")).join("\n");
+    const last = all.findLast(({ kind }) => kind !== "watch" && kind !== "job");
     if (last) plans.rung = { plan: last, at: now };
     end("reply", text);
     plans.told(...all);
@@ -4852,8 +5260,9 @@ async function bring(all, before = "", left) {
 async function perform(one) {
   bringing = true;
   try {
-    const [quiet] = await Promise.all([inCall(), show({ listen: false, quiet: true })]);
-    if (!free() || voice) return void toDo.unshift(one);
+    const [called] = await Promise.all([inCall(), show({ listen: false, quiet: true })]);
+    const quiet = called || theirFilm;
+    if (!free([], { film: false }) || voice) return void toDo.unshift(one);
     rememberRequest(one.do);
     Object.assign(request, { timed: one, quiet });
     plans.told(one);
@@ -4864,6 +5273,7 @@ async function perform(one) {
 }
 // Marvis hears its own voice through the speakers. Nothing it says is a request.
 let saying = false,
+  spokeAt = 0,
   quietAgain,
   nodded,
   cutOff = false;
@@ -4876,8 +5286,8 @@ const over = new Over({
     if (games?.listening && (isWake(text) || !theirCall) && games.heard(afterWake(text))) return false;
     // Without an open microphone only its name calls it, or “stop”. So it is
     // in a call, where the others may be talking to them.
-    const named = (!voice || theirCall) && isWake(text);
-    if ((!voice || theirCall) && !named && !spokenStop(text)) return false;
+    const named = (!voice || theirCall || theirFilm) && isWake(text);
+    if ((!voice || theirCall || theirFilm) && !named && !spokenStop(text)) return false;
     ringing = undefined;
     clearTimeout(quietAgain);
     clearTimeout(meantime);
@@ -4914,6 +5324,7 @@ ipcMain.on("saying", (event, on, id, early) => {
   } else
     quietAgain = setTimeout(() => {
       saying = false;
+      spokeAt = Date.now();
       const early = nodded && Date.now() - nodded.at < 1800 && nodded;
       nodded = null;
       if (early && voice && /\?\W*$/.test(over.said.at(-1)))
@@ -5438,6 +5849,8 @@ ipcMain.on("command", (event, input, editor) => {
     const words = ignore(aside);
     return void (busy || end("done", words));
   }
+  // Typed while it works: that goes on too.
+  if (goesApart(input) && !spokenStop(input)) setAside();
   rememberRequest(input);
   return run(input, request.number);
 });
@@ -5743,9 +6156,25 @@ else
       },
     });
     setTimeout(() => library.start(), 3000);
+    projects = new Projects(path.join(app.getPath("userData"), "brain", "projects.json"), { on: () => brain.on() });
+    copies = direct.copies = new Copies({
+      folder: () => path.join(config.chatFolder || app.getPath("userData"), "copies"),
+      on: () => config.copies !== false,
+    });
+    versions = new Versions(path.join(app.getPath("userData"), "brain", "versions"), { copies, on: () => brain.on() });
+    prices = new Prices(path.join(app.getPath("userData"), "brain", "prices.json"), { pdf: makePdf, home: () => path.join(app.getPath("documents"), "Marvis"), on: () => brain.on() });
+    hours = new Hours(path.join(app.getPath("userData"), "brain", "hours.json"), { idle: () => powerMonitor.getSystemIdleTime(), names: () => projects.names(), on: () => brain.on() });
+    clips = new Clips({ hands, on: () => config.clips !== false });
+    undo = direct.undo = new Undo({ hands, copies });
+    fast = new Fast({
+      make: () => new ClaudeCode(),
+      on: () => provider() === "claude" && config.fastTalk !== false && config.localMode !== true,
+      extra: () => [languageInstructions(config.language), config.preferences && "What they want of you: " + config.preferences].filter(Boolean).map((one) => "\n\n" + one).join(""),
+    });
     plans = new Plans(path.join(app.getPath("userData"), "brain", "plans.json"), {
       hands,
       windows: () => hands.ask("windows"),
+      active: () => idleFor() < 60,
       window: async (label) => {
         const { windows } = await hands.ask("windows");
         const wanted = label ? direct.handle(label) : direct.front?.window;
@@ -5967,7 +6396,11 @@ else
     });
   });
 // Before the windows are asked to close, as closing a note puts it away.
-app.on("before-quit", () => pops?.end());
+app.on("before-quit", () => {
+  pops?.end();
+  jobs.close();
+  fast?.close();
+});
 app.on("will-quit", () => {
   cleanup();
   globalShortcut.unregisterAll();

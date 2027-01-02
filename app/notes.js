@@ -544,6 +544,8 @@ class Notes {
       /^note(?<rest>: .+)$/i.exec(said) ||
       /^(?:note|jot|write|put)(?: (?:this|that|it))? down(?<rest>\b.*)$/i.exec(said);
     if (!m) return;
+    // “Write down all the possible improvements” is work. Somebody has to find them.
+    if (!/^note|:/i.test(m.groups.rest.trim()) && /^(?:note|jot|write|put|make|create|take)\b/i.test(said) && /\b(?:all(?: of)?|every|each|any(?:thing)?|possible|list of|what(?:ever)? (?:you|we|needs?|is)|whichever|everything)\b.*\b(?:revisions?|improvements?|ideas?|options?|changes?|issues?|problems?|bugs?|feedback|differences?|files?|projects?|things?|steps?|mistakes?|notes? from|messages?|points?|need|left|missing|wrong)\b/i.test(m.groups.rest)) return;
     // “Open notes” is an app, “take notes” is work, and “write this down” is about something.
     if (!m.groups.rest.trim() && (/\bnotes$/i.test(said) || /\bdown$/i.test(said) || (/^open\b/i.test(said) && !/\b(?:an?|new|another)\b/i.test(said)))) return;
     const tint = /^(?:\w+ ){1,4}?(yellow|pink|blue|green|purple) (?:sticky ?-?)?note/i.exec(said)?.[1].toLowerCase();

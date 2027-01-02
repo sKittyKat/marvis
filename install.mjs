@@ -283,8 +283,8 @@ else if (undo) {
     made["resources/hands/marvis-hands.exe"] = "hands.exe";
     compile("hands.cs", path.join(work, "hands.exe"), [
       ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"],
-      ...["System.Web.Extensions", "System.Data"],
-    ], "shield.cs", "programs.cs");
+      ...["System.Web.Extensions", "System.Data", "System.Drawing", "System.Windows.Forms"],
+    ], "shield.cs", "programs.cs", "around.cs");
     made["resources/hands/marvis-play.exe"] = "play.exe";
     compile("play.cs", path.join(work, "play.exe"), ["System.Web.Extensions", "System.Drawing"], "shield.cs");
     made["resources/hands/marvis-keep.exe"] = "keep.exe";

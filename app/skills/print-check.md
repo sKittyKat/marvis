@@ -1,0 +1,13 @@
+name: Check before print
+apps:
+words: print, printing, before we print, before printing, print it, to print, for print, the printer, printed, print ready, print check, check before print, preflight, bleed, crop marks, cmyk, dpi, lanyard, id card, badge, business card, flyer, poster, banner, sticker, packaging, brochure, printer, print shop, cetak
+---
+When something goes to print, check it before they send it, also when they only ask for the export. Measure, don’t guess. Say what is wrong in a short list with the worst first, mend what is safe to mend on a copy, and ask about the rest.
+Size: the finished size in millimetres, asked or known. Business card 85 × 55 or 90 × 55, ID card 85.6 × 54 (corners 3.2 round), event badge 86 × 124 or A6, lanyard 15, 20 or 25 wide and 900 long (each side about 450, with the fold at the neck), A6 105 × 148, A5 148 × 210, A4 210 × 297, A3 297 × 420. The print shop’s own numbers beat all of these.
+Bleed: 3 mm on every side with the background running all the way out, 5 to 10 for large banners, 2 to 3 for lanyards. Nothing that matters closer than 3 mm to the edge, 5 near a hole, a clip or a fold. On an ID card keep the slot free: 14 × 3 mm, about 4 from the top.
+Sharpness: width in pixels divided by width in inches. 300 dpi for what is held in the hand, 150 for posters, 72 to 100 for banners seen from afar. Below two thirds of that say so, and never just scale a small picture up. Logos and small text as vectors.
+Text: 6 pt at least, 7 when it is light on dark, lines at least 0.25 pt. Fonts embedded or turned into outlines, on a copy. Read every word for spelling, and check names, dates, phone numbers, addresses and QR codes letter by letter against what they gave you. On badges check that the names fit their boxes, the longest first.
+Colour: CMYK for offset, and what the shop wants for digital. Bright blue, green and orange get duller, so say so. Black text only K, large black areas 60 40 40 100. No white text set to overprint. Lanyards often want spot colours.
+Folds and sides: front and back match in size and turn the right way, pages are a multiple of four for a stapled booklet.
+How to measure: in Illustrator, Photoshop and InDesign read document size, bleed, effective resolution, fonts and links through scripting; InDesign has app.activeDocument.preflight. For a PDF read MediaBox, TrimBox and BleedBox (points × 0.3528 is mm). For a picture read its pixels in powershell with System.Drawing. Then look at it once as a whole and once at the edges.
+Last, export PDF/X-4 or what the shop asks for, with bleed and crop marks, look at the finished file itself, and say its size, pages and colour in one sentence.

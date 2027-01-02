@@ -1,0 +1,138 @@
+/* A message on its way out, or pictures with numbers. */
+#choice {
+  box-sizing: border-box;
+  padding: 12px 16px 16px;
+  width: 100vw;
+}
+#close {
+  margin-right: -6px;
+}
+#under {
+  color: var(--color-text-2);
+  font-size: var(--size-small, 12px);
+  line-height: 1.35;
+  margin: 0 0 10px;
+}
+.message {
+  background: var(--color-fill, rgba(120, 120, 128, 0.14));
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  padding: 10px 13px;
+  white-space: pre-wrap;
+}
+#foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+#foot[hidden] {
+  display: none;
+}
+#foot .prog {
+  height: 4px;
+}
+#foot .prog i {
+  transition: width 260ms linear;
+}
+#foot .two {
+  align-items: center;
+}
+.left {
+  color: var(--color-text-2);
+  flex: 1;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pictures {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pictures[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pictures[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.one {
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  display: grid;
+  font: inherit;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  text-align: start;
+}
+.one:focus-visible {
+  outline: 2px solid var(--color-accent, #007aff);
+  outline-offset: 3px;
+}
+.shot {
+  border-radius: 14px;
+  display: block;
+  overflow: hidden;
+  position: relative;
+}
+.shot img {
+  aspect-ratio: 4 / 3;
+  background: rgba(120, 120, 128, 0.16);
+  display: block;
+  object-fit: contain;
+  transition: transform 320ms var(--ease-out, ease-out);
+  width: 100%;
+}
+.one:hover .shot img {
+  transform: scale(1.03);
+}
+.copied {
+  background: var(--color-fill);
+  box-sizing: border-box;
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 92px;
+  overflow-wrap: anywhere;
+  padding: 40px 12px 12px;
+}
+.number {
+  align-items: center;
+  background: rgba(20, 20, 24, 0.72);
+  border-radius: 999px;
+  color: #fff;
+  display: flex;
+  font-size: 13px;
+  height: 26px;
+  justify-content: center;
+  left: 8px;
+  min-width: 26px;
+  padding: 0 8px;
+  position: absolute;
+  top: 8px;
+}
+.words {
+  display: grid;
+  line-height: 1.3;
+  padding: 0 4px;
+}
+.words .name {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words small {
+  color: var(--color-text-2);
+  font-size: 11.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot img,
+  #foot .prog i {
+    transition: none;
+  }
+}

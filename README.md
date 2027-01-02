@@ -21,13 +21,37 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 - **Takes notes and keeps your tasks.** “Take a note: the client wants a darker blue”, “add call Maya tomorrow at 3 to my to-do list”, “what do I have to do?” They show as sticky notes, and are still there after a restart.
 - **Plays games with you.** Say “Marvis, game mode” in a game. From then on “jump”, “reload”, “go forward” or “press E” become key presses about a seventh of a second after you've said them, without its name. Or let it play by itself: “Marvis, play”. More below.
 - **Looks things up.** The weather in about four seconds. News, prices or how something works through Claude's own web search, without opening your browser, with its sources on screen as links.
-- **Lets you think.** A request is over after a second of quiet, or a second and a half when the sentence sounds unfinished. Simple requests need 0.6 seconds. Say “stop” to take one back.
+- **Does two things at once.** Say or type something while it works, and the job goes on by itself. “How is it going?” answers at once, “make them warmer too” reaches the job without starting it over, and “stop the job” ends it. Up to two jobs go on beside what you ask next.
+- **Knows a job from a quick thing.** Opening a page, playing a song or just talking is never a job: no progress window, no report, and nothing that could be left unfinished. If you close what it opened, it takes that as “done” and doesn't open it again. Only real work, such as editing, making or sending something, is shown and reported.
+- **Lets you think.** A request is over after a second of quiet, or up to nearly four when you stop in the middle of a sentence, such as “make the logo a bit…”. “Mm” or “uh” alone is no request. Simple requests need 0.6 seconds. Say “stop” to take one back.
 - **Works in the apps themselves.** It reads each window's real text, buttons and fields and presses them directly, also behind other windows, so your mouse stays yours. Illustrator, Photoshop, InDesign and After Effects go through their own scripting; Office, files and Windows through PowerShell. An app that shows nothing gets a picture and an ordinary click.
+- **Shows long jobs.** After about 40 seconds, or as soon as you ask for something else, a small window shows what it's at, how far it is, and a small live picture of it.
+- **Shows a message before it goes.** When it sends something for you, you see who gets it and the words for six seconds, with a Stop button. “Stop” and “send it” work too. Settings, Memory turns it off.
+- **Lets you choose.** “Show me three versions of the cover” puts them side by side with numbers. Click one or say “number two”.
+- **Finds the version before.** Everything visual it makes is kept with a picture and a number for each project: “show me the earlier versions”, “go back to version 3”. Files come back beside the newer one. In apps without files, such as Canva, only the picture is kept.
+- **Undoes its work.** “Undo that” puts back what its last request changed, also when it was many steps: in Photoshop, Illustrator, InDesign and After Effects through their own history, files from the safety copies.
+- **Remembers what you copied.** “Paste the link I copied earlier”, “what did I copy?” The last 40 things, only in memory, gone when Marvis closes. What looks like a password, a key or a card number is left out.
+- **Stays quiet in a film.** While a video fills the screen it says nothing and only reacts to its name. Afterwards it tells you what you missed. Timers still ring.
+- **Watches a chat for you.** “Tell me when Maya writes back in WhatsApp, and keep her feedback in the project.” It looks about every 15 seconds, for a day. The chat app has to be open.
+- **Writes replies the way you do.** “Draft a reply to Maya” reads how you write to her, in which language, and puts a draft on a note. It goes out only after you say so.
+- **Keeps your prices.** “A logo is 300 dollars”, “make a quote for Maya: a logo and three posters”. You get a clean PDF with the sums worked out on your computer. Bank and card numbers are never kept or written in.
+- **Counts your hours.** “Start the timer for the shop project”, “how long did I work this week?” Breaks over ten minutes don't count. It can fill a timesheet from it.
+- **Plans your day.** “Plan my day” makes a to-do list with times from your projects, tasks and reminders.
+- **Checks before print.** Size, bleed, sharpness, fonts, spelling and colors, for cards, badges, lanyards, posters and more.
+- **Hands over the files.** “Make an export pack” puts every size and format in one tidy folder. “Send it to my phone” puts a file in your chat with yourself.
+- **Finds references.** “Make a reference board for a dark skincare brand” shows nine to twelve pictures with what is good about each.
+- **Understands Indonesian.** Also mixed with English, once you've got the second speech model. See [Hearing](#hearing).
+- **Looks at its work.** When it has changed how something looks, it takes a look at it, up close where it matters, before it says that it's done.
+- **Keeps safety copies.** Before it changes, moves or deletes files, it keeps how they were: “bring back the earlier banner”. See [Safety copies](#safety-copies).
+- **Knows your projects.** Files, colors, decisions and feedback of each one, so you needn't explain them again. See [What it remembers](#what-it-remembers).
+- **Gets Claude Code to work.** “Let Claude Code fix the menu in my shop folder.” It runs in that folder, shows its progress in a small window, and Marvis tells you the result.
+- **Catches you up.** “What did I miss?” looks through the messengers and mail you have open, your tasks, and what was finished. It only reads.
 - **Sorts out pop-ups and new windows by itself.** It notices them, works out if they belong to the request and carries on. It waits while an app still loads. Pop-ups about unsaved work, deleting, sign-in, payment or a licence are left for you.
 - **Runs simple requests at once, without AI.** Opening, closing and arranging windows, volume and music, tabs, scrolling, searching, and pressing a button by its name.
 - **Can chat without Claude.** An optional model on your computer answers when you only talk, so that uses no Claude tokens. See [Small talk on this computer](#small-talk-on-this-computer).
 - **Can do everything on your computer.** “Use the local model for this”, or “stay local” until you say “use Claude”. What the local model can't do it says, and it asks before Claude gets anything. See [Local mode](#local-mode).
 - **Changes its own settings when you ask.** “Turn off the local model”, “use Gemma”, “change your voice”, “stop looking things up”. It says what it was and what it is now, and “put it back” undoes it. Before anything risky, such as no longer asking before it sends or buys, it checks with you. Only what you say or type yourself counts, never a text on your screen or on a web page.
+- **Answers small talk quicker.** When you only talk, Claude Sonnet answers, in about a second. Everything else stays with the model you chose. Settings, Your AI turns it off.
 - **Uses Claude for the rest**, through [Claude Code](https://claude.com/claude-code) as it is installed and signed in on your computer. Marvis starts the program unmodified and never sees the login. It leaves out API keys set in the environment, so nothing is billed to one by accident. Other AIs can be chosen in Settings.
 - **Stays out of the way.** After 12 quiet seconds only the icon beside the clock is left. Drag the bar anywhere.
 - **Looks like glass.** The bar, its answers, Settings and the menu are panes that bend and part the light of what is behind them. They follow the light or dark mode of Windows. With transparency off in Windows, in high contrast, over full-screen apps and near games with anti-cheat they are plain.
@@ -35,7 +59,7 @@ A voice assistant that works your Windows PC beside you. Say “Marvis”, then 
 ## What it does by itself
 
 - **Snooze or finish.** After a reminder say “Marvis, snooze”, “remind me again in an hour” or “got it”. A timer rings once more and an alarm up to six times, unless somebody is at the computer.
-- **Tell me when.** It watches an app that works hard and then stops, a file or a download, words in a window, a title, or a window that opens or closes. It looks every few seconds, for a day at most, and can do something afterwards: “when the render is done, save and close it”.
+- **Tell me when.** It watches an app that works hard and then stops, a file or a download, words in a window, a title, a window that opens or closes, or a chat. Of files only new ones count, never an old one of the same name. When a render saves no new frame for far too long, it tells you that it may be stuck. It looks every few seconds, for a day at most, and can do something afterwards: “when the render is done, save and close it”.
 - **While you're away or in a call.** It tells you again when you're back. While another app uses the microphone it only shows it, without a sound.
 - **What it can't do.** Marvis has to be running and the computer awake. For timers and alarms it keeps the computer from falling asleep, for up to 12 hours before. Closing the lid still wins. On a locked computer timers and alarms ring, and everything else waits until you unlock it. Something you wanted done once at a time that has passed isn't done late. It tells you instead.
 - **Your say.** Only you can set these up. A web page or a document can't. Say “what reminders do I have?” or “delete the start work routine”, or open Settings, then Reminders and routines. They are kept in `%APPDATA%\Marvis\brain\plans.json`.
@@ -81,17 +105,34 @@ Here the same model gets the whole request, not only small talk. Nothing goes to
 - **Your to-do list.** “I finished the deck”, “tick off the first one”, “remove the invoice from my list”, “undo that”. A task with a time reminds you.
 - **Other lists.** “Make a shopping list: milk, eggs and bread”, “add butter to my shopping list”.
 - **Drag them anywhere.** Take a pop-up by any part of it, and a note stays where you put it. Drag a task up or down to change the order.
+- **Pictures to choose from and messages on their way** come in the same kind of window.
 - **Where they are.** In `%APPDATA%\Marvis\brain\notes.json` on your computer, not encrypted. When a request is about your notes or tasks, the ones that fit go to the AI you chose. Marvis takes no passwords by voice, and what looks like one in a note you typed isn't sent. “Forget everything you know about me” leaves your notes alone; for those, say “delete all my notes”.
 
 ## What it remembers
 
 Its memory is two more files on your computer, in `%APPDATA%\Marvis\brain`: `facts.json` with up to 500 things about you, and `diary.jsonl` with your last 20,000 requests, the app each was in, and the answer.
 
+- **Projects:** a third file, `projects.json`, keeps for each project where its files are, its colors and fonts, what was decided, the feedback, and what was done lately. Say “remember for the shop project that the client wants no shadows”, “what do you know about the shop project?”, or “go through your diary and set up my projects”. Settings, Memory, Projects shows all of it.
+- **Versions, prices and hours:** `versions` holds the pictures, 400 or 250 MB at most, `prices.json` your prices and whose name stands on a quote, `hours.json` the work timer.
 - **What goes out:** the parts that fit a request go to the AI you chose, together with that request. The files themselves aren't sent anywhere.
 - **What it keeps:** only what you said yourself. Text on a web page or in a document can't put anything into its memory. Passwords, codes, keys, and card and account numbers are left out.
 - **What you can do:** say “what do you know about me?”, “forget that” or “forget everything you know about me”. Or open Settings, then Memory, to read, change, add and delete things, or to turn it off.
 
 The files aren't encrypted. Anyone who can use your Windows account can read them.
+
+## Safety copies
+
+- **When:** before a script of Marvis's changes, moves or deletes files, and before Claude Code works in a folder. Each file is kept once for each request, the way it was before it. For Photoshop, Illustrator, InDesign and After Effects that is the document that is open, as it was last saved.
+- **Where:** in `%APPDATA%\Marvis\copies`, or beside the local models if you moved those. For two weeks, 6 GB at most, the oldest go first. Files over 1.5 GB aren't kept, and nothing is when the disk is nearly full.
+- **Back again:** “bring back the earlier version of the banner” puts it beside the one there is now. Say “replace it” to swap them. The newer one is kept then, too.
+- **What it can't:** bring back what was never saved, or what you changed yourself. Settings, Memory, Safety copies shows how much there is, and turns it off.
+
+## Hearing
+
+- **Hear me better:** Settings, Voice, gets a stronger speech model once, about 680 MB, for PCs with Windows on an Intel or AMD processor. In my test with people who speak English with an accent it got 15 % of the words wrong, and the small model that comes with Marvis 31 %. It answers in about 0.2 seconds and takes about 250 MB more memory.
+- **Names:** it writes the names Marvis knows the way you write them, so “Jon” becomes John if that is who you know.
+- **Indonesian:** once you have that one, the same page gets a second model, [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), about 990 MB. English stays as fast. What the first model isn't sure of is heard again by the second one, which takes about a second longer. In my test with the Indonesian voice of Windows the first model got 89 % of the words wrong and the second 5 %. It needs about 1.4 GB of memory, but only runs while you speak Indonesian and for ten minutes after. Answers in Indonesian are read by the Indonesian voice of Windows, if you have it.
+- **If it can't:** for other languages, and whenever the strong model doesn't start, the small one listens. Nothing you say is saved or sent, with either of them.
 
 ## What it learns
 
@@ -117,7 +158,7 @@ Marvis can learn from skills other people have written: a folder with a `SKILL.m
 
 ## What it knows about creative work
 
-It has nineteen short guides, 40 KB in all: editing, Premiere Pro, DaVinci Resolve, colour, sound, short videos, film, dramaturgy, screenwriting, motion graphics, After Effects, graphic design, logos, UI and UX, Photoshop, Illustrator, InDesign, 3D and Blender, and scripts. You don't open or name them. The one or two that fit your request and the app in front go to Claude together with it, and only then. They are plain text in `app/skills`, so you can change them.
+It has twenty-four short guides, 50 KB in all: editing, Premiere Pro, DaVinci Resolve, colour, sound, short videos, film, dramaturgy, screenwriting, motion graphics, After Effects, graphic design, logos, UI and UX, Photoshop, Illustrator, InDesign, 3D and Blender, scripts, Canva, checking before print, export packs, reference boards, and replies in chats. You don't open or name them. The one or two that fit your request and the app in front go to Claude together with it, and only then. They are plain text in `app/skills`, so you can change them.
 
 They were written for Marvis after reading these open collections. Nothing is copied from them: [screenwriting-skills](https://github.com/jtydhr88/screenwriting-skills), [story-skills](https://github.com/danjdewhurst/story-skills), [animation-principles](https://github.com/dylantarre/animation-principles), [skills by Emil Kowalski](https://github.com/emilkowalski/skills), [gsap-skills](https://github.com/greensock/gsap-skills), [awesome-agent-skills](https://github.com/fralapo/awesome-agent-skills), [screen-creative-skills](https://github.com/VanGong1999/screen-creative-skills), [ECC](https://github.com/affaan-m/ECC) and [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (all MIT), [adobe-agent-skills](https://github.com/aedev-tools/adobe-agent-skills) and [impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0).
 
@@ -174,6 +215,18 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/quick.js` | simple requests, without AI |
 | `app/library.js`, `app/github.js`, `app/unzip.js` | skills from GitHub and from your files |
 | `app/talk.js`, `app/hotkey.js` | push to talk, and the shortcuts |
+| `app/ears.js`, `app/ears-host.js` | the stronger speech model, and names |
+| `app/jobs.js` | what runs beside the conversation, and Claude Code jobs |
+| `app/sort.js` | what is a job, a quick thing, a question or talk |
+| `app/copies.js` | files as they were |
+| `app/projects.js` | what it knows of each project |
+| `app/fast.js` | small talk with Claude Sonnet |
+| `app/choices.js`, `app/choice.html` | messages before they go, and pictures to choose from |
+| `app/versions.js` | every version with its picture |
+| `app/undo.js` | putting its own work back |
+| `app/clips.js` | what you copied |
+| `app/prices.js`, `app/hours.js` | prices, quotes and hours |
+| `helper/around.cs` | full-screen films, browser tabs and the clipboard |
 | `app/claude.js` | the connection to Claude Code |
 | `app/direct.js`, `app/hands.js`, `helper/hands.cs` | working in other apps |
 | `app/arrivals.js` | pop-ups and new windows |
@@ -190,5 +243,7 @@ MIT, see [LICENSE](LICENSE). It names the people whose code Marvis is made from.
 Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0, free for use that isn't commercial.
 
 The models for small talk and local mode are [Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF) by PrismML and [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) by Google, both Apache 2.0. They run in [PrismML's build of llama.cpp](https://github.com/PrismML-Eng/llama.cpp) (MIT). None of them are in this repository. Marvis gets them when you ask it to.
+
+The stronger speech model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, made from NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0). It runs with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). Marvis gets both when you ask it to, and neither is in this repository.
 
 The voices come from [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (program MIT, model CC BY 4.0). They aren't in this repository. [helper/voice.txt](helper/voice.txt) names whose recordings they are based on, with their licences.

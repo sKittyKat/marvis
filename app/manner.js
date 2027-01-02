@@ -67,7 +67,8 @@ const still = () => pick("still", ["Still on it.", "Bear with me.", "Still worki
 // What can be said out loud of something written. A long answer is only begun:
 // the rest is there to read.
 const enough = 700;
-function forEar(text) {
+// `most` is how many characters are said. The rest is there to read.
+function forEar(text, most = enough) {
   let words = String(text ?? "")
     // Where it comes from is there to read.
     .replace(/\n\s*(?:\*\*)?sources?:[\s\S]*$/i, "")
@@ -83,19 +84,19 @@ function forEar(text) {
     .replace(/([^\s.!?:;,…])[ \t]*\n+/g, "$1. ")
     .replace(/\s+/g, " ")
     .trim();
-  if (words.length <= enough) return { words, cut: false };
-  const head = words.slice(0, enough);
+  if (words.length <= most * 1.15) return { words, cut: false };
+  const head = words.slice(0, most);
   const end = Math.max(...[". ", "! ", "? "].map((mark) => head.lastIndexOf(mark)));
-  words = end > 200 ? head.slice(0, end + 1) : head.replace(/\s+\S*$/, "") + ".";
+  words = end > Math.min(200, most / 3) ? head.slice(0, end + 1) : head.replace(/\s+\S*$/, "") + ".";
   return { words, cut: true };
 }
 
 // The whole sentences at the start of an answer that is still being written.
 // “Dr.” and “p.m.” end none. Once the sources begin, all of the answer is there.
 const enoughEarly = 500;
-function begun(text) {
+function begun(text, most = enough) {
   const [open] = String(text ?? "").split("```");
-  const { words, cut } = forEar(open);
+  const { words, cut } = forEar(open, most);
   if (cut) return "";
   const all = open === text && /\n\s*(?:\*\*)?sources?:/i.test(text);
   const ends = [...words.matchAll(/[\p{L}\p{N}]{3}["”’)]*[.!?]+["”’)]*(?=\s+\S)/gu)].map((m) => m.index + m[0].length);
@@ -103,4 +104,8 @@ function begun(text) {
   return end <= enoughEarly ? words.slice(0, end) : words.slice(0, ends.findLast((at) => at <= enoughEarly) ?? 0);
 }
 
-module.exports = { character, inPerson, meanwhile, still, forEar, begun };
+// Enough to know how it went. Who wants to hear a story or a message gets it all.
+const brief = 230;
+const wantsAll = /\b(?:read|recite|tell me (?:the|a|more|about|everything)|story|explain|describe|in detail|details|everything|all of it|walk me through|what does it say|what did (?:he|she|they) (?:say|write)|catch me up|what did i miss|what(?:['’]s| is) new|brief me|translate|bacakan|jelaskan|ceritakan)\b/i;
+const aloudFor = (asked) => (wantsAll.test(asked || "") ? enough : brief);
+module.exports = { aloudFor, character, inPerson, meanwhile, still, forEar, begun };

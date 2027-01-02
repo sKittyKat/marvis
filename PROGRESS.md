@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2026-12-31 04:13 · 79 completed · 0 in progress · 1 not started
+Updated 2027-01-03 00:22 · 100 completed · 0 in progress · 1 not started
 
 ## To do
 
@@ -114,3 +114,24 @@ Updated 2026-12-31 04:13 · 79 completed · 0 in progress · 1 not started
 | 78 | Skills from GitHub and from their own files, searched, checked and kept in the brain (1.12.0) | Completed | 2026-12-31 04:13 |
 | 79 | Push to talk switch (1.12.0) | Completed | 2026-12-31 04:13 |
 | 80 | Mute shortcut they can set (1.12.0) | Completed | 2026-12-31 04:13 |
+| 81 | Hear better: a stronger speech model on this computer, and the words misheard around push to talk (1.13.0) | Completed | 2027-01-02 01:25 |
+| 82 | Do two things at once: answer and work on while a job runs (1.13.0) | Completed | 2027-01-02 01:25 |
+| 83 | Safety copies before files change, and bring them back by asking (1.13.0) | Completed | 2027-01-02 01:25 |
+| 84 | Small talk and quick questions with Claude Sonnet, real work with Opus (1.13.0) | Completed | 2027-01-02 01:25 |
+| 85 | Fewer steps in long jobs, and recipes that worked are used again (1.13.0) | Completed | 2027-01-02 01:25 |
+| 86 | Long jobs show their progress by themselves (1.13.0) | Completed | 2027-01-02 01:25 |
+| 87 | Marvis checks his own work before he says it's done (1.13.0) | Completed | 2027-01-02 01:25 |
+| 88 | Remembers each project: files, colors, feedback and decisions (1.13.0) | Completed | 2027-01-02 01:25 |
+| 89 | Runs Claude Code jobs himself, with a progress window (1.13.0) | Completed | 2027-01-02 01:25 |
+| 90 | Catch-up on request: messages, tasks, renders and jobs (1.13.0) | Completed | 2027-01-02 01:25 |
+| 91 | Only real jobs count as jobs: quick things and small talk never show as unfinished (1.13.1) | Completed | 2027-01-02 01:44 |
+| 92 | Free memory that nothing uses: local model, app helper, hearing while muted (1.13.2) | Completed | 2027-01-02 23:43 |
+| 93 | Wait for unfinished sentences, ignore stray sounds, notice repeats, short spoken answers, voice by any wording, work isn't a note (1.14.0) | Completed | 2027-01-02 23:49 |
+| 94 | Messages are shown for a few seconds before they're sent (1.14.0) | Completed | 2027-01-02 23:52 |
+| 95 | Pick from numbered versions, and every version is kept with a picture (1.14.0) | Completed | 2027-01-02 23:52 |
+| 96 | Live picture of a running job; file watches only take new files; stuck renders are told (1.14.0) | Completed | 2027-01-02 23:57 |
+| 97 | Closed tabs, movie mode, undo his last step, clipboard memory (1.14.0) | Completed | 2027-01-02 23:57 |
+| 98 | Watch a chat for feedback, reply drafts, prices and quotes (1.14.0) | Completed | 2027-01-03 00:03 |
+| 99 | Work timer and a plan for the day (1.14.0) | Completed | 2027-01-03 00:03 |
+| 100 | Guides: Canva, print check, export pack, send to phone, reference board (1.14.0) | Completed | 2027-01-03 00:03 |
+| 101 | Understand spoken Indonesian (1.14.0) | Completed | 2027-01-03 00:22 |

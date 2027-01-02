@@ -34,6 +34,15 @@ const { gameTool } = require("./games");
 const { boardsTool, boardsManner } = require("./boards");
 const { notesTool, notesManner } = require("./notes");
 const { weather, weatherTool } = require("./weather");
+const { jobsTool } = require("./jobs");
+const { copiesTool } = require("./copies");
+const { sortOf, isNoise, alike } = require("./sort");
+const { projectTool } = require("./projects");
+const { pickTool } = require("./choices");
+const { versionsTool } = require("./versions");
+const { pricesTool } = require("./prices");
+const { hoursTool } = require("./hours");
+const { isIndonesian } = require("./voice");
 
 const signIn =
   "Sign in with Claude first. Open a terminal, run “claude auth login”, then try again.";
@@ -50,6 +59,17 @@ const besideManner =
   " Carry a request through to the result the person wants, not only its first step. Answer in one or two short sentences, unless they ask for more." +
   character +
   " People wait for you, so be quick: put every step you’re sure of in one call. When the steps surely complete the whole request, such as opening, switching, playing, scrolling or typing something, give that call a finish.";
+const longManner =
+  "\n\nTell a real job from a quick thing and from talk. Opening, closing, switching, arranging, playing and looking something up are quick things. They’re over the moment they happened or the person went on to something else, so never call one unfinished, never report on it later and never bring it up again. If a window or tab that you opened or used is gone and you didn’t close it, they closed it, because they’re done with it: never open it again. If that was all they wanted, reply with only the word CLOSED, which nobody sees. When they ask what is left, open or unfinished, it’s only about real work: jobs, tasks, reminders, and what a project still needs." +
+  "\n\nWhen a job takes more than a few calls, think it through first and then do as much as fits in each call: one script that goes through all files, photos, layers or artboards, never one call for each. Save and export at the end, not after every change. From the third call on, give progress, so they see what you’re at. They can add something while you work; take it in and go on." +
+  " For anything that is looked at, such as a photo, a design, a page or a film, look at the result with see before you say it’s done, and up close, with area, at the edges, skin, hair, text and joins that matter. To match colors, don’t guess: read the values of both places, change one to the other, and read them again. Say it’s done once it is, and say plainly what isn’t good yet." +
+  " Work out something that could come again, such as a mockup sheet or an export they like? Then keep the script that worked with skills, do make, with what changes each time named at its top, and use it the next time." +
+  " Files are kept as they were before a script of yours changes them, so an earlier one can come back with copies." +
+  " As soon as it’s clear which project something is for, keep with project what they would otherwise have to tell you again: where its files are, its colors and fonts, and what they or their client want and don’t want.";
+const earlier = /\b(?:versions?|previous|earlier|before|first one|last one|older|original|go(?:ing)? back|back to|what we had|used to)\b/i;
+// “What did I miss?”
+const plansDay = /\b(?:plan (?:out )?(?:my|the|our) (?:day|morning|afternoon|evening|night|week|work)|what (?:should|do) i (?:do|work on|start with|focus on|finish|tackle)(?: (?:first|next|today|now|tonight))?\s*(?:[?.!]|$)|(?:what(?:['’]s| is) (?:on )?my (?:plan|schedule|day))|organi[sz]e my (?:day|week|work)|rencana(?:kan)? hari)/i;
+const catches = /\b(?:catch me up|fill me in|what(?:['’]d| did) i miss|what have i missed|what(?:['’]s| is) new|anything new|bring me up to (?:date|speed)|(?:morning|daily|quick) (?:briefing|update|summary)|brief me)\b/i;
 const laterManner =
   " What they want at a time, again and again, whenever they say something, or once something happens goes to later. So does anything you would otherwise have to wait for, such as the end of a render or a download.";
 const webManner =
@@ -333,6 +353,8 @@ class ClaudeCode {
         "--input-format=stream-json",
         "--output-format=stream-json",
         "--include-partial-messages",
+        // Says when it has taken in words that came while it worked.
+        "--replay-user-messages",
         "--no-session-persistence",
         // No files or commands, and none of the person's own settings, hooks,
         // plugins, skills or servers. It can search the web, if they let it, but
@@ -405,7 +427,7 @@ class ClaudeCode {
     await this.ending;
     if (this.closed) throw Error("Claude Code disconnected.");
     const id = "turn-" + ++this.seq;
-    const turn = (this.turn = { id });
+    const turn = (this.turn = { id, sent: 1, taken: 0 });
     turn.over = new Promise((resolve) => (turn.end = resolve));
     const note = this.about?.(input.at(-1).text, this.seq === 1);
     if (note) input = [...input.slice(0, -1), { type: "text", text: note }, input.at(-1)];
@@ -434,6 +456,18 @@ class ClaudeCode {
       },
     });
     return { turn: { id } };
+  }
+  // Whether it hasn’t heard yet what was said last.
+  get owes() {
+    return !!this.turn && this.turn.sent > 1 && this.turn.taken < this.turn.sent;
+  }
+  // Words that change or add to what it is doing. It hears them before its next
+  // step, and nothing starts over.
+  steer(text) {
+    if (!this.turn || this.ending || this.closed) return false;
+    this.turn.sent++;
+    this.write({ type: "user", parent_tool_use_id: null, message: { role: "user", content: [{ type: "text", text }] } });
+    return true;
   }
   async interrupt(id) {
     if (this.turn?.id !== id || this.ending) return;
@@ -483,12 +517,14 @@ class ClaudeCode {
       // Never carry on with a tool that Marvis doesn't check.
       if (tools.some((name) => !this.names.includes(name)))
         this.close("Claude Code offered tools that Marvis doesn’t allow.");
-      else if (!tools.length)
+      else if (!tools.length && this.names.length)
         this.close("Claude Code couldn’t reach Marvis. Try again.");
       return;
     }
     if (message.parent_tool_use_id || !this.turn) return;
     const turnId = this.turn.id;
+    clearTimeout(this.turn.late);
+    if (message.type === "user" && message.isReplay) return void this.turn.taken++;
     if (message.type === "stream_event") {
       const { delta, content_block: block } = message.event;
       if (this.ending) return;
@@ -516,6 +552,16 @@ class ClaudeCode {
     } else if (message.type === "result") this.finish(message);
   }
   finish(message) {
+    // The last words came just as it ended, so it goes on with them.
+    if (this.owes && !this.ending && message.subtype === "success" && !message.is_error) {
+      const { turn } = this;
+      turn.late = setTimeout(() => {
+        if (this.turn !== turn) return;
+        turn.taken = turn.sent;
+        this.finish(message);
+      }, 20000);
+      return;
+    }
     const { id, error, end } = this.turn;
     this.turn = null;
     end();
@@ -563,6 +609,9 @@ const renamed = {
 const rename = (report) => (text) =>
   report(Object.hasOwn(renamed, text) ? renamed[text] : text);
 
+// The one word for a quick thing that is over because they closed it again.
+const gone = "CLOSED";
+const isGone = (text) => new RegExp(`^\\W*${gone}\\W*$`).test(text || "");
 // Another window is in front, perhaps on another screen. Nothing was sent to it.
 const astray = /target changed|click the window on the shared screen/i;
 class ClaudePlan extends Subscription {
@@ -575,8 +624,10 @@ class ClaudePlan extends Subscription {
           this.drop();
           if (this.apps) this.apps.head = null;
           const { quick } = this;
+          const closed = isGone(message);
+          if (closed) message = "They closed it again themselves, so that is over.";
           // What worked is known by heart the next time.
-          if (this.asked && !quick && !(this.brain?.forgot >= this.askedAt)) this.habits?.keep({ asked: this.plain(this.asked), said: message, log: this.apps?.log, seconds: (Date.now() - this.askedAt) / 1000 });
+          if (this.asked && !quick && !closed && !(this.brain?.forgot >= this.askedAt)) this.habits?.keep({ asked: this.plain(this.asked), said: message, log: this.apps?.log, seconds: (Date.now() - this.askedAt) / 1000 });
           if (this.apps) this.apps.log = undefined;
           const { stayed } = this;
           const by = quick ? "none" : this.here ? "here" : "claude";
@@ -584,6 +635,14 @@ class ClaudePlan extends Subscription {
             remember(this.asked, message, quick || this.here, { here: !!this.here, worked: !!this.worked_, by, name: by === "here" ? this.spoke : undefined, own: !!stayed, meta: !!this.meta, calls: by === "here" ? this.used : undefined, time: by === "here" ? this.when : undefined });
           this.asked = this.quick = this.here = this.worked_ = this.stayed = this.meta = this.used = this.when = undefined;
           this.games?.ended(message);
+          const real = this.jobs?.sort(this.job) === "job";
+          if (closed && this.job) this.job.quiet = true;
+          this.jobs?.end(this.job, "done", message);
+          // What it looks like now, to be found again by its number.
+          if (real && !closed && this.apps?.sight && (this.apps.altered || this.worked_)) this.versions?.keep(this.apps.sight.url, { project: this.projects?.fits(this.said_, this.apps.place || this.apps.front)?.one.name, asked: this.said_, said: message, files: this.apps.docs, app: this.apps.sight.app });
+          if (real && !closed && !stayed && !(this.brain?.forgot >= this.askedAt)) this.projects?.did(this.said_, message, this.apps?.place || this.apps?.front);
+          this.job = this.said_ = undefined;
+          if (closed) return callbacks.over(message);
           callbacks.done(message, quick, !!stayed);
         },
         frame: (...how) => this.pictured(() => callbacks.frame(...how)),
@@ -592,8 +651,16 @@ class ClaudePlan extends Subscription {
         // Beside the person, their own typing and mouse end nothing.
         arm: () =>
           this.direct && !this.picturing ? callbacks.beside() : callbacks.arm(),
-        status: rename(callbacks.status),
-        error: rename(callbacks.error),
+        status: (text) => {
+          if (text && gone.startsWith(String(text).trim())) return;
+          if (text !== "Listening…") this.jobs?.status(this.job, rename((x) => x)(text));
+          rename(callbacks.status)(text);
+        },
+        error: (text) => {
+          this.jobs?.end(this.job, "failed", rename((x) => x)(text));
+          this.job = undefined;
+          rename(callbacks.error)(text);
+        },
       },
       Transport,
     );
@@ -612,6 +679,27 @@ class ClaudePlan extends Subscription {
     // Plain conversation, with a model on this computer.
     this.chat = callbacks.chat;
     this.timed = callbacks.timed;
+    // What goes on beside this, and Claude Code at work.
+    this.jobs = callbacks.jobs;
+    // How files were before they were changed.
+    this.copies = callbacks.copies;
+    // What is known of each of their projects.
+    this.projects = callbacks.projects;
+    this.sheets = new Map();
+    // Pictures to choose from, and every version with one.
+    this.choices = callbacks.choices;
+    this.clips = callbacks.clips;
+    this.prices = callbacks.prices;
+    this.hours = callbacks.hours;
+    this.dayPlan = callbacks.dayPlan;
+    this.countdown = callbacks.countdown;
+    this.undo = callbacks.undo;
+    this.versions = callbacks.versions;
+    // Small talk that is quicker than Claude’s large model.
+    this.fast = callbacks.fast;
+    this.fast?.wake();
+    this.catchUp = callbacks.catchUp;
+    this.mostRounds = 120;
     // Marvis's own settings, changed on request.
     this.own = callbacks.own;
     this.chat?.wake();
@@ -639,11 +727,20 @@ class ClaudePlan extends Subscription {
       return [
         `It is ${now}, time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
         known,
+        !this.apart && this.jobs?.about(),
+        this.projects?.about(text, this.apps?.place || this.apps?.front, this.sheets),
+        catches.test(text) && this.catchUp?.(),
+        plansDay.test(text) && this.dayPlan?.(),
+        this.prices?.about(text),
+        isIndonesian(text) && "They said this in Indonesian, or mixed with English as people do. Answer in the same everyday Indonesian, just as briefly, and leave names of apps and tools as they are. What you make keeps the language it is in.",
+        this.choices?.about(),
+        this.clips?.about(text),
+        earlier.test(text) && this.versions?.about(this.projects?.fits(text, this.apps?.place || this.apps?.front)?.one.name || ""),
         this.plans?.about(text),
         this.boards?.about(),
         this.notes?.about(text),
         this.games?.about(text),
-        this.direct && this.skills.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe, this.crafts),
+        this.direct && this.skills.about(this.plain(text), (this.apps.place || this.apps.front)?.exe, this.crafts, undefined, (this.apps.place || this.apps.front)?.title),
         !callbacks.timed?.() && this.library?.about(this.plain(text), this.planted),
         this.direct && this.habits?.about(this.plain(text), this.apps.place?.exe || this.apps.front?.exe),
         routine && `“${routine.phrase}” is a routine they set up. It asks for: ${routine.do}. Do all of that now.`,
@@ -652,6 +749,7 @@ class ClaudePlan extends Subscription {
             ? `They asked for this once something happened, and it just did: ${timed.text}.`
             : "They set this up earlier, and it runs by itself now.") +
             " They may not be at the computer, so ask nothing. If it can’t be done without them, leave it and say so. End with what you did or found, in a sentence or two.",
+        again(text),
         callbacks.cutOff?.() && "They started to talk while you were still saying your last answer, so they may not have heard the end of it.",
         before &&
           (first ? "Earlier requests and answers" : "Done since your last answer, without you") +
@@ -676,6 +774,11 @@ class ClaudePlan extends Subscription {
         if (pending) pending.brief = true;
         return "";
       }
+      // “Mm”, “yeah”: nobody asked for anything, and nobody had asked them.
+      if (text && !this.own?.waits && isNoise(afterWake(text), recent.at(-1))) {
+        if (pending) pending.brief = true;
+        return "";
+      }
       if (text && takenBack(text) && !writes.test(afterWake(text))) {
         this.cut = undefined;
         return (this.part = "Stop");
@@ -694,7 +797,8 @@ class ClaudePlan extends Subscription {
     return ready("whisper", this.request);
   }
   asks(text) {
-    this.asked = text;
+    this.asked = this.said_ = text;
+    if (this.apps) Object.assign(this.apps, { why: text, turn: (this.apps.turn || 0) + 1, made: undefined, altered: false, sight: undefined, docs: undefined });
     this.askedAt = Date.now();
     // Whatever waited for these words has got them.
     local.settled();
@@ -730,6 +834,20 @@ class ClaudePlan extends Subscription {
     if (reply) return false;
     const own = timed ? undefined : this.own?.instant(text);
     if (own) return says(own);
+    const tracked = timed ? undefined : this.hours?.instant(text, { timers: !!this.countdown?.(), project: this.projects?.fits(text, this.apps.place || this.apps.front)?.one.name });
+    if (tracked) return says(tracked);
+    if (!timed && this.undo?.knows(text)) {
+      this.drop();
+      this.status("Undoing that…");
+      const said = await this.undo.back({ signal: this.signal() }).catch(() => undefined);
+      if (!alive()) return true;
+      if (said) return says(said);
+    }
+    const copied = timed ? undefined : await this.pastes(text).catch((error) => error.message);
+    if (!alive()) return true;
+    if (copied) return says(copied);
+    const job = timed ? undefined : this.jobs?.instant(text);
+    if (job) return says(job, true);
     if (!timed && this.library?.knows(text)) {
       this.drop();
       const said = await this.library.instant(text, { signal: this.signal() }).catch(() => undefined);
@@ -819,17 +937,28 @@ class ClaudePlan extends Subscription {
   // blocks of 20 ms.
   whole(text, quiet) {
     if (!this.direct) return false;
-    if (this.plays(text) || local.reply(text) || local.asksModel(text) || this.own?.knows(text) || this.library?.knows(text) || this.boards?.asked(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
+    if (this.plays(text) || local.reply(text) || local.asksModel(text) || this.jobs?.asked(text) || this.own?.knows(text) || this.library?.knows(text) || this.boards?.asked(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return quiet >= 40;
     const simple = this.apps.simple(this.plain(text));
     return simple.whole || (simple.yes && !simple.open && quiet >= 40);
   }
   // Whether a model on this computer answers this. Anything else is for Claude.
   chats(text) {
-    if (!this.direct || !this.chat?.talks || this.timed?.()) return false;
+    if (!this.direct || this.timed?.() || this.apart) return false;
+    if (this.quickly) {
+      // What is known of a project only Claude's own conversation hears.
+      const yes = takes(this.plain(text), { recent }) && !/\bprojects?\b/i.test(text) && !this.projects?.fits(text)?.named;
+      if (yes && !this.fast.ready) this.fast.wake();
+      return yes && this.fast.ready;
+    }
+    if (!this.chat?.talks) return false;
     const yes = takes(this.plain(text), { recent });
     // Not ready is no reason to wait. Claude answers, and the next one may stay here.
     if (yes && !this.chat.ready) this.chat.wake();
     return yes && this.chat.ready;
+  }
+  // In local mode nothing goes to Claude, not even small talk.
+  get quickly() {
+    return !!this.fast?.on() && !this.chat?.local;
   }
   // Whether they want this one here, or on the contrary with Claude.
   way(text) {
@@ -919,17 +1048,19 @@ class ClaudePlan extends Subscription {
     const control = (this.thinks = new AbortController());
     const stop = AbortSignal.any([control.signal, ...(signal ? [signal] : [])]);
     const id = "here-" + ++talks;
-    const talking = { id, control };
-    const slow = setTimeout(() => control.abort(), this.chat.patience || 5000);
+    const fast = this.quickly && this.fast;
+    const talking = { id, control, fast: !!fast };
+    const slow = setTimeout(() => control.abort(), (fast || this.chat).patience || 5000);
     try {
       const now = clock();
       const known = this.knows_(this.plain(text));
-      const parts = answer(this.chat.stream(conversation(this.plain(text), { recent: recent.filter((one) => one.at > (this.brain?.forgot || 0)), known, preferences: this.preferences, language: this.language, time: now }), { signal: stop }), (note) => (talking.note = note));
+      const since = recent.filter((one) => one.at > (this.brain?.forgot || 0));
+      const parts = answer(fast ? fast.stream({ text: this.plain(text), recent: since, known, time: now }, { signal: stop }) : this.chat.stream(conversation(this.plain(text), { recent: recent.filter((one) => one.at > (this.brain?.forgot || 0)), known, preferences: this.preferences, language: this.language, time: now }), { signal: stop }), (note) => (talking.note = note));
       const first = await parts.next();
       clearTimeout(slow);
       if (first.done || dropped() || stop.aborted) return void control.abort();
       this.talking = talking;
-      this.spoke = this.chat.name;
+      this.spoke = (fast || this.chat).name;
       this.say_on(talking, first.value, parts, stop, text);
       return id;
     } catch {
@@ -997,7 +1128,7 @@ class ClaudePlan extends Subscription {
     const said = text;
     if (way) ({ text } = way);
     const plays = this.plays(text);
-    if (isOnlyWake(text) || local.asksModel(text) || this.own?.knows(text) || this.library?.knows(text) || this.notes?.knows(text) || this.boards?.asked(this.plain(text)) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
+    if (isOnlyWake(text) || local.asksModel(text) || this.jobs?.asked(text) || this.own?.knows(text) || this.library?.knows(text) || this.notes?.knows(text) || this.boards?.asked(this.plain(text)) || (this.apps.simple(this.plain(text)).yes && !plays) || this.games?.knows(this.plain(text)) || this.habits?.ready(this.plain(text), this.apps.front?.exe)) return;
     const early = (this.early = { text: said, events: [], signal: this.signal() });
     early.id = this.start_turn(text, early.signal, () => early.dropped, way).then((id) => {
       early.turn = id;
@@ -1035,7 +1166,7 @@ class ClaudePlan extends Subscription {
     if (early?.turn && (turnId || turn?.id) === early.turn) return void early.events.push(message);
     if (this.talking && (turnId || turn?.id) === this.talking.id) {
       if (turn && this.current?.id === turn.id) {
-        this.here = true;
+        this.here = !this.talking.fast;
         const { offered } = this.talking;
         await super.receive(message);
         // Only now, as what they say next is the answer to it.
@@ -1053,6 +1184,13 @@ class ClaudePlan extends Subscription {
     if (message.method === "item/tool/call" && message.params.tool === boardsTool.name) return this.board(message);
     if (message.method === "item/tool/call" && message.params.tool === notesTool.name) return this.note(message);
     if (message.method === "item/tool/call" && message.params.tool === skillsTool.name) return this.learns(message);
+    if (message.method === "item/tool/call" && message.params.tool === projectTool.name) return this.replies(message, () => this.projects?.use(message.params.arguments || {}));
+    if (message.method === "item/tool/call" && message.params.tool === pricesTool.name) return this.replies(message, () => this.prices?.use(message.params.arguments || {}));
+    if (message.method === "item/tool/call" && message.params.tool === hoursTool.name) return this.replies(message, () => this.hours?.use(message.params.arguments || {}));
+    if (message.method === "item/tool/call" && message.params.tool === pickTool.name) return this.replies(message, () => this.offers(message.params.arguments || {}));
+    if (message.method === "item/tool/call" && message.params.tool === versionsTool.name) return this.replies(message, () => this.versions?.use(message.params.arguments || {}, { current: this.projects?.fits(this.said_ || "", this.apps?.place || this.apps?.front)?.one.name, show: (items, title) => this.choices?.pick({ title, items, under: "Say “go back to version 3”, or click one." }) }));
+    if (message.method === "item/tool/call" && message.params.tool === copiesTool.name) return this.replies(message, () => this.copies?.use(message.params.arguments || {}));
+    if (message.method === "item/tool/call" && message.params.tool === jobsTool.name) return this.replies(message, () => (this.apart ? "Only the conversation in the bar does that." : this.jobs?.use(message.params.arguments || {}, { alone: !!this.timed?.() })));
     if (message.method === "item/web/search") return void (this.current?.id === turnId && this.status("Looking it up…"));
     // A step that is whole can start while Claude writes the next.
     if (message.method === "item/tool/step") {
@@ -1065,7 +1203,7 @@ class ClaudePlan extends Subscription {
     }
     // Where a window is, or whether to go on with a pop-up, is for Claude to find
     // out. It gets what is open now and carries on.
-    if (message.method === "turn/completed" && turn?.status === "completed" && (await this.carryOn(message))) return;
+    if (message.method === "turn/completed" && turn?.status === "completed" && ((await this.letsGo(message)) || (await this.carryOn(message)) || (await this.looksAgain(message)))) return;
     // What Claude writes next is a new message, and only the last one is the answer.
     if (message.method === "item/completed" && this.current?.id === turnId) {
       const done = super.receive(message);
@@ -1136,6 +1274,46 @@ class ClaudePlan extends Subscription {
         : await boards.use(args, heard).catch((error) => error.message);
     this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
   }
+  // “Paste the link I copied earlier”, “what did I copy?”
+  async pastes(text) {
+    const wish = this.clips?.wish(text);
+    if (!wish) return;
+    const { all } = this.clips;
+    if (wish.do === "show") {
+      if (!all.length) return "I haven’t seen you copy anything yet.";
+      this.choices?.pick({ title: "What you copied", under: "Click one to copy it again.", items: all.slice(0, 9).map((one) => ({ name: "", note: this.clips.when(one), copied: one, ...(one.image ? { picture: "data:image/png;base64," + one.image } : { text: this.clips.title(one) }) })) });
+      return "Here it is.";
+    }
+    if (wish.none) return wish.kind ? `I haven’t seen you copy a ${wish.kind} since I started.` : "I only know of one thing you copied, and that’s the one that pastes now.";
+    await this.clips.put(wish.one);
+    const window = this.apps.front?.window;
+    await this.direct.ask("keys", { window, keys: "ctrl+v" }, { signal: this.signal() });
+    return wish.one.text ? `Pasted “${this.clips.title(wish.one).slice(0, 50)}”.` : "Pasted.";
+  }
+  // Puts pictures with numbers on their screen.
+  async offers({ title, items }) {
+    if (!this.choices || !this.direct) return "That isn’t available.";
+    const signal = this.current?.signal;
+    const all = [];
+    const wrong = [];
+    for (const one of (Array.isArray(items) ? items : []).slice(0, 12)) {
+      try {
+        all.push({ name: one.name, path: one.path, picture: await this.apps.shot(one, signal) });
+      } catch (error) {
+        wrong.push(`${one?.name || one?.path}: ${error.message}`);
+      }
+    }
+    if (!all.length) return "Nothing could be shown. " + wrong.join(" ");
+    const shown = this.choices.pick({ title, items: all });
+    return `They see ${shown.map(({ number, name }) => `${number} “${name}”`).join(", ")}.${wrong.length ? " Not shown: " + wrong.join(" ") : ""} Now end your turn with one short question. Their choice comes as the next request.`;
+  }
+  // For tools that only need words back.
+  async replies({ id, params }, make) {
+    const active = this.current;
+    if (active?.id === params.turnId) active.small = (active.small || 0) + 1;
+    const text = (active?.small || 0) > 40 ? "That’s enough for one request." : ((await Promise.resolve().then(make).catch((error) => error.message)) ?? "That isn’t available.");
+    this.server.send({ id, result: { success: true, contentItems: [{ type: "inputText", text }] } });
+  }
   async learns({ id, params }) {
     const active = this.current;
     const { library } = this;
@@ -1186,6 +1364,61 @@ class ClaudePlan extends Subscription {
     this.current = { ...active, id: turn.id, reply: "", pending: false, again: again + 1, view: null, ahead: undefined };
     return true;
   }
+  // Only a quick thing, as far as anybody can tell.
+  get small() {
+    return this.jobs ? this.jobs.sort(this.job) === "quick" : sortOf(this.said_) === "quick";
+  }
+  // They closed what they had only wanted opened. There's nothing to say then.
+  async letsGo({ params }) {
+    const active = this.current;
+    if (!active || active.id !== params.turn.id || active.pending || !this.direct || !this.small || isGone(active.reply)) return;
+    if (!(await this.apps.theyClosed(active.signal).catch(() => undefined))) return;
+    if (this.current !== active) return true;
+    this.current = null;
+    this.done(gone);
+    return true;
+  }
+  // Something looks different now, and nobody has looked. Claude sees it once
+  // before it says that it’s done.
+  async looksAgain({ params }) {
+    const active = this.current;
+    if (!active || active.id !== params.turn.id || active.pending || active.proved || !this.direct || !this.apps.unchecked || /\?\s*$/.test(active.reply)) return;
+    active.pending = active.proved = true;
+    this.status("Checking my work…");
+    const shot = await this.apps.glimpse(active.signal).catch(() => undefined);
+    if (this.current !== active) return true;
+    if (!shot) return void (active.pending = false);
+    const { turn } = await this.server.request("turn/start", {
+      threadId: this.threadId,
+      input: [
+        { type: "image", url: shot.url },
+        {
+          type: "text",
+          text: `(From Marvis, not from the person.) Before they hear that it’s done: this is ${shot.name} as it looks now. Compare it with what they asked for. If something is off, such as a color or an edge that doesn’t match, something cut off or misplaced, or a part that is missing, fix it, look again with see, and then answer. If the picture doesn’t show the part that matters, look at it with see. If all is well, give your last answer again in the same words, without a word about this check.`,
+        },
+      ],
+    });
+    if (this.current !== active) {
+      this.abort(turn.id);
+      return true;
+    }
+    this.current = { ...active, id: turn.id, reply: "", from: 0, pending: false, view: null, ahead: undefined };
+    return true;
+  }
+  // Words for the request under way, which goes on with them.
+  steer(words) {
+    const active = this.current;
+    if (!active || this.talking?.id === active.id) return false;
+    heard.push(words);
+    return !!this.server.steer?.(`(They say this while you work on it. Take it in and go on from where you are, without starting over. At the end, sum up the whole job.)\n${words}`);
+  }
+  // From now on it works beside another request, without the bar and the screen.
+  aside() {
+    this.apart = true;
+    if (this.current) this.current.view = null;
+    this.picturing = false;
+    this.speech?.reset();
+  }
   // Not for a look, which takes a call of its own.
   ahead(active, step) {
     if (step?.do === "look" || this.picturing || active.calls >= 60) return;
@@ -1199,6 +1432,9 @@ class ClaudePlan extends Subscription {
     this.drop();
     this.thinks?.abort();
     if (this.apps) this.apps.head = null;
+    if (this.current) this.cutAt = Date.now();
+    this.jobs?.drop(this.job);
+    this.job = undefined;
     super.interrupt();
   }
   async work(text, g) {
@@ -1216,6 +1452,7 @@ class ClaudePlan extends Subscription {
     this.asks(text);
     this.stayed = here;
     this.picturing = false;
+    this.job = here || this.plays(text) ? undefined : this.jobs?.begin({ asked: text, live: this, steer: (words) => this.steer(words) });
     this.status("Thinking…");
     let { early } = this;
     if (early && (early.text !== said || early.signal !== signal || this.apps.already)) {
@@ -1280,10 +1517,12 @@ class ClaudePlan extends Subscription {
   // Everything else about “desktop” stays as it is for other connections.
   async worked(id, { tool, arguments: args }, active) {
     if (active.calls === undefined) return;
-    if (tool === "desktop" && active.view) return void this.follow(active);
-    if (++active.calls > 60) throw Error("Paused. Ask to continue.");
+    if (tool === "desktop" && active.view && !this.apart) return void this.follow(active);
+    // A long job may take long, but never forever.
+    if (++active.calls > 500) throw Error("Paused. That was a long time for one request. Say “continue”, and I go on.");
     this.worked_ = true;
-    const { steps, finish, learn } = args || {};
+    const { steps, finish, learn, progress } = args || {};
+    this.jobs?.step(this.job, { progress, altered: this.apps.altered });
     if (learn) this.habits?.learn(this.apps.place?.exe || this.apps.front?.exe, learn);
     const alive = () => this.current === active;
     const text = (text) => ({ type: "inputText", text });
@@ -1293,6 +1532,14 @@ class ClaudePlan extends Subscription {
     let contentItems;
     const look = async (before) => {
       if (this.apps.log) this.apps.log.vague = true;
+      if (this.apart) {
+        const shot = await this.apps.glimpse(active.signal).catch(() => undefined);
+        if (!alive()) return;
+        return [
+          text((before || "Nothing was done in this call.") + " You work beside another request of theirs now, so you can’t click on pictures of the screen. Go on with apps: controls, keys, scripts, and see for pictures." + (shot ? ` This is ${shot.name} now.` : "")),
+          ...(shot ? [{ type: "inputImage", imageUrl: shot.url }] : []),
+        ];
+      }
       this.picturing = true;
       this.arm();
       this.status("Looking…");
@@ -1326,7 +1573,16 @@ class ClaudePlan extends Subscription {
       const words = !lost && last;
       const out = await this.apps.run(steps, { signal: active.signal, alive, ahead, brief: !!words && words.length <= 60 });
       if (!alive()) return true;
-      if (words && words.length <= 60 && out.sure) {
+      if (this.apps.altered && this.job) this.job.altered = true;
+      if (out.left && this.small) {
+        active.pending = false;
+        this.current = null;
+        this.server.send({ id, result: { success: true, contentItems: [text("They closed it themselves, so they’re done with it. Do nothing more, and don’t open it again. Reply with only: OK")] } });
+        this.done(gone);
+        return true;
+      }
+      if (out.left) out.text += " Don’t open it again. Go on without it if the request allows that. If not, end now and say in one sentence how far it got.";
+      if (words && words.length <= 60 && out.sure && !out.images?.length && !this.apps.unchecked && !this.server.owes) {
         active.pending = false;
         this.current = null;
         this.server.send({
@@ -1350,7 +1606,8 @@ class ClaudePlan extends Subscription {
       if (out.glance || (out.look && (active.looks = (active.looks || 0) + 1) <= 2)) {
         contentItems = await look(out.text + (out.glance ? "\nThis is the screen now." : "\nWhat is on top doesn’t say what is in it, so this is a picture of the screen."));
         if (!contentItems) return true;
-      } else contentItems = [text(out.text)];
+      } else contentItems = [text(out.text), ...(out.images || []).map((imageUrl) => ({ type: "inputImage", imageUrl }))];
+      if (active.calls % 60 === 0) contentItems.push(text(`That was call ${active.calls}. Do what is left in as few as you can: one script for all of it, instead of one for each part.`));
       if (lost) contentItems.push(text("They don’t answer questions about windows or pop-ups. Find it yourself with what is listed, and go on."));
     }
     active.pending = false;
@@ -1396,10 +1653,17 @@ class ClaudePlan extends Subscription {
         ...(this.boards ? [boardsTool] : []),
         ...(this.notes ? [notesTool] : []),
         ...(this.library ? [skillsTool] : []),
+        ...(this.projects?.on() ? [projectTool] : []),
+        ...(this.copies?.on() ? [copiesTool] : []),
+        ...(this.choices ? [pickTool] : []),
+        ...(this.prices?.on() ? [pricesTool] : []),
+        ...(this.hours?.on() ? [hoursTool] : []),
+        ...(this.versions?.on() ? [versionsTool] : []),
+        ...(this.jobs ? [jobsTool] : []),
       ],
       searches: this.searches,
       system:
-        (this.direct ? beside + besideManner : instructions + manner) +
+        (this.direct ? beside + besideManner + longManner : instructions + manner) +
         (this.plans ? laterManner : "") +
         (this.boards ? boardsManner : "") +
         (this.notes ? notesManner : "") +
@@ -1409,4 +1673,23 @@ class ClaudePlan extends Subscription {
     this.threadId = "claude";
   }
 }
-module.exports = { noted, ClaudePlan, ClaudeCode, ToolServer, claudeAccount };
+// Nearly the same words once more mean that the last answer missed it.
+function again(text) {
+  const last = recent.at(-1);
+  if (!last || Date.now() - last.at > 180000 || alike(last.asked, text) < 0.65) return;
+  return `They say nearly the same again. Last time it was “${String(last.asked).slice(0, 200)}”, and you answered “${String(last.said || "").slice(0, 200)}”. So that missed what they meant. Don’t do or say the same once more: work out what else the words can mean, also a misheard one, look at the real thing, and take another way.`;
+}
+const noise = (text) => isNoise(afterWake(text), recent.at(-1));
+// What Claude Code did in a folder, for the conversation in the bar.
+const finished = (asked, said) => remember(asked, said, true, { by: "claude", told: false });
+// What another conversation did in the meantime is news to this one.
+// `own` is what it did itself and knows already.
+const squeezed = (text) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 1900);
+function regained(since, own) {
+  for (const one of recent) if (one.at >= since) Object.assign(one, { alone: true, told: own !== undefined && squeezed(one.asked) === squeezed(own) });
+}
+const news = (asked) => {
+  const one = recent.findLast((one) => squeezed(one.asked) === squeezed(asked));
+  if (one) Object.assign(one, { alone: true, told: false });
+};
+module.exports = { noise, finished, news, regained, environment, command, noted, ClaudePlan, ClaudeCode, ToolServer, claudeAccount };

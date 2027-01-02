@@ -156,6 +156,13 @@ class PackagedServer {
   healthy(health) {
     return health?.status === "ok";
   }
+  // Ends it until somebody needs it again.
+  pause() {
+    this.url = null;
+    this.child?.stdin?.end();
+    this.child?.kill();
+    this.child = null;
+  }
   close() {
     this.closed = true;
     this.url = null;

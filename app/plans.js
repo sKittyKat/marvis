@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { homedir } = require("node:os");
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHash } = require("node:crypto");
 const { afterWake, isOnlyWake } = require("./wake");
 const { spokenStop } = require("./languages");
 const { secret, unsaidBy } = require("./brain");
@@ -44,9 +44,21 @@ const forget = /\b(?:cancel|delete|remove|stop|forget|clear|drop|no longer|not a
 
 const isTimed = ({ at }) => Number.isFinite(at);
 
+// The lines of a chat app that have a name in them, without what changes by
+// itself. Only a short sum of each is kept, never the words.
+const said = (text) => [
+  ...new Set(
+    String(text || "")
+      .split("\n")
+      .map((line) => line.replace(/\[\w+\]/g, "").replace(/\b\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?\b/gi, "").replace(/\b(?:today|yesterday|online|typing|recording(?: audio)?|last seen[^"]*|click here[^"]*|\d+ (?:unread )?messages?|\d+ (?:min|minutes?|h|hours?|days?) ago|unread|selected|focused|read|delivered|sent|seen|now|away|active|idle|muted|pinned)\b/gi, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim())
+      .filter((line) => line && !/^(?:\w+ ){0,3}(?:you|draft|anda|kamu) /.test(line)),
+  ),
+].map((line) => createHash("sha1").update(line).digest("base64").slice(0, 12));
+
 class Plans {
-  constructor(file, { now = Date.now, windows, hands } = {}) {
-    Object.assign(this, { file, now, windows, hands });
+  // `window` finds the one that is meant, `active` says whether somebody is there.
+  constructor(file, { now = Date.now, windows, window, hands, active } = {}) {
+    Object.assign(this, { file, now, windows, window, hands, active });
     this.all = [];
     // Due, but not told yet: the computer may be locked, or about to shut down.
     this.waiting = [];
@@ -412,7 +424,8 @@ class Plans {
         if (!text && !request) return { text: "Not planned: give text, what to tell them once it happens." };
         const eye = await this.look(args);
         const one = this.add({ kind: "watch", text: text || request, ...(request && { do: request }), watch: eye });
-        return { ok: true, text: `Planned as [${one.id}]. You’ll tell them by yourself, so don’t wait for it. Say so in a few words.` };
+        const old = eye.was && !eye.warm ? ` A file of that name is there from ${new Date(eye.was[1]).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}. Only a newer one counts. If that one is what they mean, it’s done: cancel this and tell them now.` : "";
+        return { ok: true, text: `Planned as [${one.id}]. You’ll tell them by yourself, so don’t wait for it. Say so in a few words.${old}` };
       }
       let time;
       if (!args.phrase) {
@@ -466,16 +479,23 @@ class Plans {
       if (folder) return { until, path: full, folder, there: await this.files(full) };
       // An earlier version of it can be there already.
       const was = await fs.promises.stat(full).catch(() => null);
-      return { until, path: full, ...(was?.size && { was: [was.size, was.mtimeMs] }) };
+      // One that is just being written counts. One from earlier doesn't.
+      return { until, path: full, ...(was?.size && { was: [was.size, was.mtimeMs], ...(this.now() - was.mtimeMs < 90 * second && { warm: true }) }) };
     }
     if (until === "opens") {
       if (!words) throw Error("give find, words of its title or app.");
       const { windows } = await this.windows();
       return { until, find: words, there: windows.filter((w) => this.named(w, words)).map((w) => w.window) };
     }
-    if (!["closes", "title", "shows", "gone", "rests"].includes(until)) throw Error("until is closes, opens, title, shows, gone, rests or file.");
+    if (!["closes", "title", "shows", "gone", "rests", "message"].includes(until)) throw Error("until is closes, opens, title, shows, gone, rests, message or file.");
     const w = await this.window(label);
     if (!w) throw Error("say which window, such as w2.");
+    if (until === "message") {
+      if (!words) throw Error("give find, the name of the person or the chat as the app shows it.");
+      const seen = await this.hands.ask("read", { window: w.window, find: words, max: 40, ms: 2500, still: true });
+      if (seen.silent || !seen.count) throw Error(`“${words}” isn’t to be seen in that window. Bring the list of chats up with that name in it, then try again.`);
+      return { until, window: w.window, app: w.app || w.exe, exe: w.exe, find: words, there: said(seen.text) };
+    }
     if (["shows", "gone"].includes(until)) {
       if (!words) throw Error("give find, the words to look for.");
       const seen = await this.hands.ask("read", { window: w.window, find: words, max: 20, ms: 2500, still: true });
@@ -498,17 +518,29 @@ class Plans {
     const all = this.all.filter(({ kind }) => kind === "watch");
     if (!all.length) return [];
     const out = [];
-    let open;
+    let open, front;
     for (const one of all) {
       let eye = this.eyes.get(one.id);
       if (!eye) this.eyes.set(one.id, (eye = { from: now, misses: 0, calm: 0, high: 0 }));
       const { until } = one.watch;
       if (["shows", "gone"].includes(until) && now - (eye.read || 0) < 8 * second) continue;
+      if (until === "message" && now - (eye.read || 0) < 15 * second) continue;
       let said;
+      let open_;
       try {
-        if (until === "file") said = await this.settled(one.watch, eye, now);
+        if (until === "file") {
+          said = await this.settled(one.watch, eye, now);
+          const stuck = !said && (await this.stalls(one.watch, eye, now));
+          // It goes on watching, as it may pick up again.
+          if (stuck) out.push({ id: `stuck-${one.id}`, kind: "watch", at: now, failed: true, text: `No new frame has come for ${stuck} minutes, so this may be stuck: ${one.text}` });
+        }
         else {
-          open ??= (await this.windows()).windows;
+          if (!open) {
+            const all = await this.windows();
+            open = all.windows;
+            front = all.front;
+          }
+          open_ = front;
           const w = open.find((x) => x.window === one.watch.window && (!one.watch.exe || x.exe === one.watch.exe));
           if (until === "opens") said = open.some((x) => !one.watch.there.includes(x.window) && this.named(x, one.watch.find));
           else if (!w) {
@@ -519,6 +551,7 @@ class Plans {
             eye.misses = 0;
             if (until === "title") said = one.watch.find ? this.named({ title: w.title }, one.watch.find) : w.title !== one.watch.title;
             else if (until === "rests") said = await this.rests(one.watch, eye, now);
+            else if (until === "message") said = await this.wrote(one, eye, now, open_);
             else if (until !== "closes") {
               eye.read = now;
               const got = await this.hands.ask("read", { window: w.window, find: one.watch.find, max: 20, ms: 1500, still: true });
@@ -534,10 +567,37 @@ class Plans {
       if (!said || !this.all.includes(one)) continue;
       const happened = { ...one, at: now, ...(typeof said === "string" && { do: undefined, text: said, failed: true }) };
       this.wait(happened);
-      this.drop(one.id);
+      // A chat goes on. It's watched until they say otherwise, or for a day.
+      if (until !== "message" || happened.failed) this.drop(one.id);
       out.push(happened);
     }
     return out;
+  }
+  // Somebody wrote: what the app shows with their name is no longer the same.
+  async wrote(one, eye, now, front) {
+    eye.read = now;
+    const { watch } = one;
+    const got = await this.hands.ask("read", { window: watch.window, find: watch.find, max: 40, ms: 1500, still: true });
+    if (got.silent || !got.count) return;
+    const lines = said(got.text);
+    const fresh = lines.filter((x) => !watch.there.includes(x));
+    // They are in that chat themselves, so they see it.
+    if (front === watch.window && this.active?.()) {
+      eye.fresh = undefined;
+      if (fresh.length) this.sees(one, lines);
+      return;
+    }
+    if (!fresh.length) return void (eye.fresh = undefined);
+    // People write in several short messages. It waits for the last of them.
+    const key = fresh.join();
+    if (eye.fresh !== key) return void (eye.fresh = key);
+    eye.fresh = undefined;
+    this.sees(one, lines);
+    return true;
+  }
+  sees(one, lines) {
+    one.watch.there = [...new Set([...lines, ...one.watch.there])].slice(0, 200);
+    this.save?.();
   }
   // A render or an export: the app and what it started work hard, then stop.
   async rests({ window, app }, eye, now) {
@@ -556,7 +616,27 @@ class Plans {
     eye.calm = cores < Math.max(0.35, eye.high * 0.15) ? eye.calm + 1 : 0;
     return eye.calm >= 5;
   }
-  async settled({ path: place, folder, there, was }, eye, now) {
+  // Frames that came one after the other, and then none for far too long.
+  async stalls({ path: place, folder }, eye, now) {
+    if (eye.stalled || now - (eye.counted || 0) < 20 * second) return;
+    eye.counted = now;
+    const from = folder ? place : path.dirname(place);
+    const frames = (await fs.promises.readdir(from).catch(() => [])).filter((name) => /\d{2,}\.(?:png|jpe?g|exr|tiff?|webp|dpx|tga|bmp)$/i.test(name)).slice(-4000);
+    if (!frames.length) return;
+    eye.frames ??= new Set(frames);
+    const fresh = frames.filter((name) => !eye.frames.has(name));
+    if (fresh.length) {
+      for (const name of fresh) eye.frames.add(name);
+      eye.came = [...(eye.came || []), { now, count: fresh.length }].slice(-12);
+    }
+    const { came = [] } = eye;
+    if (came.length < 2) return;
+    const pace = (came.at(-1).now - came[0].now) / came.slice(1).reduce((sum, { count }) => sum + count, 0);
+    if (now - came.at(-1).now < Math.max(5 * minute, 10 * pace)) return;
+    eye.stalled = true;
+    return Math.round((now - came.at(-1).now) / minute);
+  }
+  async settled({ path: place, folder, there, was, warm }, eye, now) {
     if (folder) {
       const now = await this.files(place);
       // Either those from the start are through, or one that came since.
@@ -566,8 +646,8 @@ class Plans {
       return eye.calm > 1;
     }
     const s = await fs.promises.stat(place).catch(() => null);
-    // Nothing came yet. After a few minutes it must have been finished before.
-    if (s && was?.[0] === s.size && was[1] === s.mtimeMs) return now - eye.from > 3 * minute;
+    // Nothing came yet. It was only just finished, or it's an old one.
+    if (s && was?.[0] === s.size && was[1] === s.mtimeMs) return !!warm && now - eye.from > 30 * second;
     // A slow frame can keep the size as it is, but the app still holds the file.
     const held = s && (await fs.promises.open(place, "r+").then((file) => file.close(), (error) => error.code === "EBUSY"));
     const same = !held && s?.size > 0 && eye.size === s.size && eye.changed === s.mtimeMs;
@@ -584,7 +664,7 @@ const tool = {
     "What you do for this person later, by yourself." +
     " `remind`: tell them something at a time. `text` is what you’ll say, addressed to them." +
     " `routine`: do something, either whenever they say `phrase`, or at a time. `request` is what to do, in their own words, as they’d ask for it. It runs later as a request of theirs, so never put anything in it that they didn’t ask for." +
-    " `watch`: “tell me when the render is done”. Marvis keeps looking and tells them `text`, also after this conversation, and does `request` if they asked for that. Choose `until`: rests (the app in `window` worked hard and stopped, for renders, exports and other long work), file (the file at `path` is finished, or all downloads in the folder at `path` are; the surest one when you know where it goes), shows or gone (the words in `find` appear in or leave `window`), title (its title gets the words in `find`, or changes), closes (`window` closes), opens (a window with `find` in its title or app opens). Never wait for such things in the request itself." +
+    " `watch`: “tell me when the render is done”. Marvis keeps looking and tells them `text`, also after this conversation, and does `request` if they asked for that. Choose `until`: rests (the app in `window` worked hard and stopped, for renders, exports and other long work), file (the file at `path` is finished, or all downloads in the folder at `path` are; the surest one when you know where it goes), shows or gone (the words in `find` appear in or leave `window`), title (its title gets the words in `find`, or changes), closes (`window` closes), opens (a window with `find` in its title or app opens), message (somebody writes in the chat app in `window`: `find` is the name of the person or the chat. It goes on for a day. Only when they ask you to watch a chat. Put what to do then in `request`, such as “read what Maya wrote in WhatsApp, tell me in one sentence and keep her feedback in the project”, and never answer the chat by yourself). Never wait for such things in the request itself." +
     " `list` shows all of it, `cancel` ends the one with `id`. To change one, cancel it and plan it again." +
     " For a time give `at`, or `minutes` from now. For what repeats give `at` with `days`, or `every`. `words` is always what they said, word for word.",
   parameters: {
@@ -599,7 +679,7 @@ const tool = {
       minutes: { type: "number", description: "From now" },
       days: { type: "array", items: { type: "string", enum: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
       every: { type: "number", description: "Again after this many minutes" },
-      until: { type: "string", enum: ["rests", "file", "shows", "gone", "title", "closes", "opens"] },
+      until: { type: "string", enum: ["rests", "message", "file", "shows", "gone", "title", "closes", "opens"] },
       window: { type: "string", description: "Which window, such as w2" },
       find: { type: "string" },
       path: { type: "string", description: "A full path on this computer" },

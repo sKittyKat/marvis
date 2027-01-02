@@ -83,8 +83,10 @@ class PopWindows {
     if (one.win.isDestroyed()) return;
     if (data.pinned !== undefined) this.pin(one, data.pinned);
     const rows = data.rows?.map(({ picture, ...row }) => {
-      if (picture) this.picture(one, row.key, picture);
-      return { ...row, picture: picture && one.pictures.get(row.key)?.url };
+      // A live view comes as it is, and a file is made smaller first.
+      const live = picture?.startsWith("data:image/");
+      if (picture && !live) this.picture(one, row.key, picture);
+      return { ...row, picture: live ? picture : picture && one.pictures.get(row.key)?.url };
     });
     one.send("pop:show", { ...data, ...(rows && { rows }), most: Math.round((one.placed ? screen.getDisplayMatching(one.win.getBounds()) : this.display()).workArea.height * 0.72) });
   }

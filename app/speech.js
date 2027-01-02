@@ -94,6 +94,15 @@ function finished(text) {
     !writes.test(words)
   );
 }
+// “Now I want you to change the font of the”: nobody means that as it is, so
+// there's more to come. They get a good while to find the words.
+const searching = 190;
+const halfway =
+  /(?:^|[\s,.])(?:i think|i guess|i mean|i want(?: you)?|i need(?: you)?|i(?:['’]d| would) like|i(?:['’]m| am)|kind of|sort of|let(?:['’]?s| me)|can you|could you|you know|for example|such as|change|make|put|the (?:first|second|third|last|other|next|same|new|one)|not|just|more|very|some|each|every|or something|it(?:['’]s)|that(?:['’]s)|there(?:['’]s)?|we|you|i|he|she|they)$/i;
+function dangles(text) {
+  const words = String(text ?? "").trim().replace(/[\s.,…-]+$/, "");
+  return !!words && !/[?!]$/.test(String(text).trim()) && !asks.test(words) && ((halfway.test(words) && !/^(?:\W*(?:so|and|okay|ok|hey|marvis)\W+)*(?:who|what|where|how|when|why|which|are|is|do|does|did)\b/i.test(words)) || (leadsOn.test(words) && !/\b(?:also|please|maybe|that|these|those|this|on|in|by|about|is|are|was)$/i.test(words)) || /\b(?:of|to|with|on|in|for|from|is|are) (?:the|this|that|these|those|a|an|my|your)$/i.test(words));
+}
 // Whether an AI can start on these words before the pause is over.
 const likely = (text) => {
   const words = text.trim();
@@ -217,6 +226,8 @@ class Speech {
     )
       return;
     const controller = new AbortController();
+    // Words still being said, so a quick look will do.
+    controller.signal.glance = true;
     const request = { controller };
     this.partialRequest = request;
     this.read(controller.signal)
@@ -314,7 +325,7 @@ class Speech {
     this.late = this.late.filter((late) => late !== clip);
     const { text, error } = clip.pending;
     if (!text && !error) return;
-    if (text && this.aside?.(text)) return;
+    if (text && this.aside?.(text, false, clip)) return;
     this.interject();
     this.submit(clip.audio, clip.pending);
   }
@@ -428,7 +439,8 @@ class Speech {
       if (this.room.limit > 2 * this.limit) this.settle();
       this.loud = loud ? this.loud + 1 : 0;
       if (loud) this.sound++;
-      const limit = this.recognize ? thinkingBlocks : this.pauseBlocks;
+      const { pending } = this;
+      const limit = !this.recognize ? this.pauseBlocks : pending?.settled && !pending.stale && dangles(pending.text) ? searching : thinkingBlocks;
       // Ignore brief noises in the middle of a pause. Near the end there
       // isn't time to distinguish a noise from the start of the next word,
       // so give the speaker the full pause again.
@@ -480,6 +492,7 @@ function once(text) {
 }
 module.exports = {
   once,
+  dangles,
   finished,
   writes,
   power,

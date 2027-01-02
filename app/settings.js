@@ -129,6 +129,27 @@ function aiStatus() {
 }
 // Where the sound goes. Only ChatGPT works both ways without a live
 // conversation, so only there it's a choice.
+function ears() {
+  const { here: got, on, loading, size, problem } = prefs.ears;
+  const say = attempt((name) => marvis.invoke("ears", name).then(applyPrefs));
+  if (got) return toggles(tr("Hear me better"), tr("A stronger speech model on this PC. It takes about 250 MB more memory than the small one."), on, attempt((next) => set("betterEars", next)));
+  return opens(
+    loading === undefined ? tr("Hear me better") : tr("Getting it, {part} %", { part: Math.round(loading * 100) }),
+    loading !== undefined ? tr("Press to stop. It goes on later where it stopped.") : problem ? tr(problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Press to go on.") : tr("Gets a stronger speech model once, {size} MB. It runs on this PC, and nothing you say is sent.", { size: Math.round(size / 1e6) }),
+    () => say(loading === undefined ? "get" : "cancel"),
+  );
+}
+// Indonesian too, also in the middle of an English sentence.
+function earsMore() {
+  const { here: got, on, loading, size, problem } = prefs.ears.more;
+  const say = attempt((name) => marvis.invoke("ears", name).then(applyPrefs));
+  if (got) return toggles(tr("Understand Indonesian"), tr("Also mixed with English. English stays as fast, Indonesian takes a second longer. It uses about 1 GB more memory."), on, attempt((next) => set("indonesian", next)));
+  return opens(
+    loading === undefined ? tr("Understand Indonesian") : tr("Getting it, {part} %", { part: Math.round(loading * 100) }),
+    loading !== undefined ? tr("Press to stop. It goes on later where it stopped.") : problem ? tr(problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Press to go on.") : tr("Gets a second speech model once, {size} MB. It runs on this PC, and nothing you say is sent.", { size: Math.round(size / 1e6) }),
+    () => say(loading === undefined ? "getMore" : "cancelMore"),
+  );
+}
 function hearing() {
   const computer = { computer: here() };
   if (prefs.provider !== "chatgpt")
@@ -176,6 +197,11 @@ let memory = { facts: [], requests: 0 },
   fact;
 const remembers = async (...how) => {
   memory = await marvis.invoke("memory", ...how);
+};
+let project;
+const copiesLine = () => {
+  const { count = 0, size = 0 } = memory.copies || {};
+  return count ? tr(count === 1 ? "1 file, {size}" : "{count} files, {size}", { count, size: size >= 1e9 ? (size / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(size / 1e6)) + " MB" }) : tr("None yet");
 };
 const things = (count) =>
   tr(count === 1 ? "1 thing" : "{count} things", { count });
@@ -382,6 +408,13 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
+      prefs.provider === "claude" &&
+        toggles(
+          tr("Quick small talk"),
+          tr("Claude Sonnet answers when you only talk, in about half the time. Real work stays with the model above."),
+          prefs.fastTalk,
+          attempt((on) => set("fastTalk", on)),
+        ),
       prefs.chat && prefs.provider === "claude" && section("chat", tr("Local model"), chatLine()),
       list.length > 0 && h(".lab", null, tr("Model")),
       list.length > 0 &&
@@ -598,6 +631,8 @@ const pages = {
             "The voice of Windows",
         ),
       section("language", tr("Language"), languageName(prefs.language)),
+      prefs.voice && prefs.ears?.can && ears(),
+      prefs.voice && prefs.ears?.can && prefs.ears.here && prefs.ears.on && earsMore(),
       prefs.voice &&
         toggles(
           tr("Start listening when Marvis opens"),
@@ -631,6 +666,7 @@ const pages = {
           prefs.callName,
           attempt((on) => set("callName", on)),
         ),
+      toggles(tr("Movie mode"), tr("Stays quiet while a film fills the screen and tells you afterwards. Timers still ring."), prefs.filmQuiet, attempt((on) => set("filmQuiet", on))),
       prefs.voice &&
         prefs.packagedVoice &&
         prefs.platform === "win32" &&
@@ -1121,6 +1157,11 @@ const pages = {
           tr("Games it learned"),
           memory.games.map((one) => one.name.replace(/-/g, " ")).slice(0, 4).join(", ") + (memory.games.length > 4 ? "…" : ""),
         ),
+      prefs.provider === "claude" &&
+        section("projects", tr("Projects"), memory.projects?.length ? memory.projects.map(({ name }) => name).slice(0, 4).join(", ") + (memory.projects.length > 4 ? "…" : "") : tr("None yet")),
+      prefs.provider === "claude" && toggles(tr("Remember what you copied"), tr("Say “paste the link I copied earlier”. Only in memory, never passwords or keys."), prefs.clips, attempt((on) => set("clips", on))),
+      prefs.provider === "claude" && toggles(tr("Show messages before sending"), tr("For six seconds, with a Stop button. You can also say “stop” or “send it”."), prefs.holdSend, attempt((on) => set("holdSend", on))),
+      prefs.provider === "claude" && section("copies", tr("Safety copies"), prefs.copies ? copiesLine() : tr("Off")),
       opens(tr("Show the files"), "", () =>
         marvis.invoke("memory", "show").catch(fail),
       ),
@@ -1132,6 +1173,53 @@ const pages = {
           { service: tr(serviceName(prefs.provider)) },
         ),
       ),
+    ];
+  },
+  projects() {
+    return [
+      ...(memory.projects || []).map((one) =>
+        opens(one.name, [tr(one.lines.length === 1 ? "1 thing" : "{count} things", { count: one.lines.length }), when(one.at)].join(" · "), () => {
+          project = one.id;
+          go("project");
+        }, { dir: "auto" }),
+      ),
+      tip(tr("Marvis keeps what matters for each project while you work: where its files are, its colors and fonts, what was decided, and the feedback. Say “remember for the shop project that…”, “what do you know about the shop project?”, or “go through your diary and set up my projects”.")),
+    ];
+  },
+  project() {
+    const one = memory.projects?.find(({ id }) => id === project);
+    if (!one) return [tip(tr("It’s forgotten."))];
+    let last;
+    return [
+      ...one.lines.flatMap((x) => {
+        const title = x.title !== last && h(".lab", null, tr((last = x.title)));
+        return [
+          title,
+          opens(x.text, tr("Press to take it out"), quietly(async () => {
+            await remembers("line", one.id, x.text);
+            go("project");
+          }), { dir: "auto" }),
+        ];
+      }),
+      two(
+        btn("sec", tr("Forget this project"), quietly(async () => {
+          await remembers("project", one.id);
+          go("projects");
+        })),
+      ),
+    ];
+  },
+  copies() {
+    return [
+      toggles(tr("Keep safety copies"), tr("Before Marvis changes, moves or deletes a file, it keeps how it was."), prefs.copies, attempt((on) => set("copies", on))),
+      row(tr("Kept now"), copiesLine()),
+      opens(tr("Show the folder"), "", () => marvis.invoke("memory", "copies").catch(fail)),
+      tip(tr("Say “bring back the earlier version of the banner”. They stay on {computer} for two weeks, and take 6 GB at most.", { computer: here() })),
+      memory.copies?.count > 0 &&
+        two(btn("sec", tr("Delete them all"), quietly(async () => {
+          await remembers("uncopy");
+          go("copies");
+        }))),
     ];
   },
   plans() {
@@ -1360,6 +1448,9 @@ const titles = {
   language: ["Language", "voice"],
   memory: ["Memory", "main"],
   fact: ["What Marvis knows", "memory"],
+  projects: ["Projects", "memory"],
+  project: ["Project", "projects"],
+  copies: ["Safety copies", "memory"],
   diary: ["What you asked before", "memory"],
   forget: ["Forget everything", "memory"],
   "unlearn-work": ["What it learned in your apps", "memory"],

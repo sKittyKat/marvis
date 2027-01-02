@@ -91,8 +91,15 @@ static class Hands
             answer = Map("error", "Windows couldn’t do that (" + real.GetType().Name + ": " + Clean(real.Message, 200) + ").");
         }
         answer["id"] = id;
+        var heavy = answer.ContainsKey("image");
         var said = json.Serialize(answer);
         lock (output) writer.WriteLine(said);
+        if (!heavy) return;
+        // A large picture would stay in memory long after it was sent.
+        answer = null;
+        said = null;
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect();
     }
 
     static Dictionary<string, object> Map(params object[] pairs)
@@ -125,9 +132,28 @@ static class Hands
 
     static Dictionary<string, object> Run(Dictionary<string, object> r)
     {
+        // Asked every few seconds, so this isn't work that keeps it awake.
+        switch (S(r, "op"))
+        {
+            case "copied":
+                try { return Around.Copied(r.ContainsKey("since") ? Convert.ToInt64(r["since"]) : -1, B(r, "pictures")); }
+                catch (Exception e) { throw new Problem(Clean(e.Message, 200)); }
+            case "screen":
+            {
+                var full = Around.Filling();
+                return full == IntPtr.Zero ? Map("full", false) : Map("full", true, "exe", Info(full)["exe"], "title", Info(full)["title"]);
+            }
+        }
         used = Environment.TickCount;
         switch (S(r, "op"))
         {
+            case "tabs": return Around.Tabs(Live(W(r)));
+            case "put":
+            {
+                var files = r.ContainsKey("files") ? r["files"] as IEnumerable : null;
+                try { return Around.Put(S(r, "text"), files == null ? null : files.Cast<object>().Select(one => one.ToString()), S(r, "image")); }
+                catch (Exception e) { throw new Problem(Clean(e.Message, 200)); }
+            }
             case "ready": return null;
             case "windows":
             {
@@ -149,6 +175,8 @@ static class Hands
             case "keys": return Keys(May(Live(W(r))), r);
             case "scroll": May(S(r, "ref") != null ? Get(r).Window : W(r)); return Scroll(r);
             case "blank": return Map("blank", Blank(Live(W(r))), "cores", Cores(Pid(W(r))));
+            case "picture": return Picture(r);
+            case "weight": using (var me = Process.GetCurrentProcess()) return Map("mb", (int)(me.PrivateMemorySize64 / 1000000));
             case "busy": return Map("busy", Busy(Live(W(r)), N(r, "ms", 250)));
             case "work": return Map("seconds", Worked(Pid(W(r))));
             case "mic": { var by = MicrophoneUsers(); return Map("used", by.Count > 0, "by", by); }
@@ -311,6 +339,78 @@ static class Hands
             DeleteObject(map);
             DeleteDC(dc);
         }
+    }
+    // A picture of a window, also behind others, or of an image file, and only a
+    // part of it if asked. So work can be checked up close without the screen.
+    static Dictionary<string, object> Picture(Dictionary<string, object> r)
+    {
+        var file = S(r, "file");
+        using (var all = file != null ? Opened(file) : Drawn(Live(W(r))))
+        {
+            int x = N(r, "x", 0), y = N(r, "y", 0), w = N(r, "w", 1000), h = N(r, "h", 1000), most = Math.Max(200, Math.Min(2000, N(r, "max", 1400)));
+            x = Math.Max(0, Math.Min(990, x)); y = Math.Max(0, Math.Min(990, y));
+            w = Math.Max(10, Math.Min(1000 - x, w)); h = Math.Max(10, Math.Min(1000 - y, h));
+            var part = new System.Drawing.Rectangle((int)((long)all.Width * x / 1000), (int)((long)all.Height * y / 1000), Math.Max(1, (int)((long)all.Width * w / 1000)), Math.Max(1, (int)((long)all.Height * h / 1000)));
+            // A small part comes larger, so its edges can be seen.
+            var scale = Math.Min(4.0, most / (double)Math.Max(part.Width, part.Height));
+            int tw = Math.Max(1, (int)(part.Width * scale)), th = Math.Max(1, (int)(part.Height * scale));
+            using (var made = new System.Drawing.Bitmap(tw, th, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(made))
+                {
+                    // What is clear shows as the usual light and dark squares.
+                    using (var squares = new System.Drawing.Drawing2D.HatchBrush(System.Drawing.Drawing2D.HatchStyle.LargeCheckerBoard, System.Drawing.Color.FromArgb(205, 205, 205), System.Drawing.Color.White))
+                        g.FillRectangle(squares, 0, 0, tw, th);
+                    g.InterpolationMode = scale >= 1.5 ? System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor : System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    g.DrawImage(all, new System.Drawing.Rectangle(0, 0, tw, th), part, System.Drawing.GraphicsUnit.Pixel);
+                }
+                var jpeg = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
+                using (var how = new System.Drawing.Imaging.EncoderParameters(1))
+                using (var bytes = new MemoryStream())
+                {
+                    how.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 86L);
+                    made.Save(bytes, jpeg, how);
+                    return Map("image", Convert.ToBase64String(bytes.ToArray()), "width", all.Width, "height", all.Height);
+                }
+            }
+        }
+    }
+    static System.Drawing.Bitmap Opened(string file)
+    {
+        if (!Path.IsPathRooted(file) || !File.Exists(file)) throw new Problem("There is no such file.");
+        if (new FileInfo(file).Length > 300000000) throw new Problem("That picture is too large to look at. Export a smaller copy of it first.");
+        try
+        {
+            // A copy in memory, so the file isn’t held open.
+            using (var bytes = new MemoryStream(File.ReadAllBytes(file)))
+            using (var one = System.Drawing.Image.FromStream(bytes, false, false))
+                return new System.Drawing.Bitmap(one);
+        }
+        catch (Exception) { throw new Problem("That file can’t be shown as a picture. Export it as PNG or JPG first."); }
+    }
+    static System.Drawing.Bitmap Drawn(IntPtr h)
+    {
+        RECT f;
+        GetWindowRect(h, out f);
+        int w = f.R - f.L, t = f.B - f.T;
+        if (IsIconic(h)) throw new Problem("That window is minimized, so there is nothing to see. Restore it first.");
+        if (w < 20 || t < 20 || w > 12000 || t > 12000) throw new Problem("That window can’t be pictured.");
+        System.Drawing.Bitmap made = null;
+        var one = new Thread(() =>
+        {
+            var map = new System.Drawing.Bitmap(w, t, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using (var g = System.Drawing.Graphics.FromImage(map))
+            {
+                var dc = g.GetHdc();
+                var ok = PrintWindow(h, dc, 2);
+                g.ReleaseHdc(dc);
+                if (ok) made = map;
+            }
+        }) { IsBackground = true };
+        one.Start();
+        if (!one.Join(5000) || made == null) throw new Problem("That app didn’t give a picture of its window. Use look instead.");
+        return made;
     }
     // Processor time so far, in seconds, of a program and everything it started.
     // A render often runs in programs of its own.

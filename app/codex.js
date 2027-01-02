@@ -435,7 +435,7 @@ class Subscription {
         throw Error("Paused · Duplicate or overlapping tool request.");
       (active.seen ??= new Set()).add(id);
       if (await this.worked?.(id, p, active)) return;
-      if (p.tool !== "desktop" || ++active.rounds > 20)
+      if (p.tool !== "desktop" || ++active.rounds > (this.mostRounds || 20))
         throw Error("Paused. Ask to continue.");
       const steps = p.arguments?.steps;
       // Keep the turn blocked if validation fails. Another event can

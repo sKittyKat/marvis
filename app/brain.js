@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const { sortOf, unfinished } = require("./sort");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { afterWake } = require("./wake");
@@ -219,7 +220,7 @@ class Brain {
   }
 
   // One line in the diary for each request that came through.
-  note({ asked, said, app, title, quick, here }) {
+  note({ asked, said, app, title, quick, here, sort }) {
     if (!this.on() || !asked) return;
     if (secret(asked) || secret(said || "")) return;
     const hidden = /\b(?:inprivate|incognito|private browsing)\b/i.test(title || "");
@@ -230,6 +231,7 @@ class Brain {
       ...(app && { app }),
       ...(quick && { quick }),
       ...(here && { here }),
+      ...(sort && { sort }),
       ...(title && !hidden && !secret(title) && { title: line(title, 90) }),
     };
     this.days.push(one);
@@ -407,7 +409,9 @@ class Brain {
     }
     if (what === "recall") {
       const right = (date) => (/^\d{4}-\d\d-\d\d$/.test(date || "") ? date : undefined);
-      const days = this.find(line(query, 200), { from: right(from), to: right(to) || right(from) });
+      // What is left of their work is never something they only had opened.
+      const work = unfinished.test(query || "");
+      const days = this.find(line(query, 200), { from: right(from), to: right(to) || right(from), ...(work && { count: 40 }) }).filter((one) => !work || !["quick", "talk"].includes(one.sort || sortOf(one.asked))).slice(-12);
       const facts = this.best(this.facts, ({ text }) => text, query, 6);
       return {
         ok: true,

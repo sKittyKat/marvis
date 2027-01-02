@@ -1,6 +1,7 @@
 const { whisperLanguage } = require("./languages");
 const { cleanTranscript } = require("./commands");
 const { translate } = require("./i18n");
+const { strange } = require("./ears");
 const { installedApps } = require("./apps");
 // The only configurable part of a local endpoint is its TCP port. Never follow
 // redirects, send API credentials or route local requests through a hosted fallback.
@@ -14,9 +15,12 @@ function endpoint(name, env = process.env) {
   return "http://127.0.0.1:" + port;
 }
 // The speech server packaged with Marvis. Without it, people run their own.
-let packaged = null;
-function usePackagedWhisper(server) {
+let packaged = null,
+  spelled = (text) => text;
+// `spell` puts right the names they know.
+function usePackagedWhisper(server, spell) {
   packaged = server;
+  if (spell) spelled = spell;
 }
 function canPreviewSpeech(intervalMs) {
   // The packaged server transcribes silence at startup. Use its time until
@@ -262,6 +266,8 @@ function speechWindow(audio) {
   const positions = Math.max(512, Math.ceil((audio.length - 44) / 640) + 256);
   if (positions < 1500) return String(positions);
 }
+// English said clearly is at 0.96 and more, Indonesian below 0.83.
+const unsure = 0.88;
 async function transcribe(wav, request, signal, language, tr) {
   const token = whisperLanguage(language);
   if (!token)
@@ -305,12 +311,14 @@ async function transcribe(wav, request, signal, language, tr) {
     );
   };
   const started = performance.now();
-  const res = await request(url + "/inference", {
+  const heard = (at) =>
+    request(at + "/inference", {
     method: "POST",
     body: form,
     redirect: "error",
     signal: requestSignal,
-  }).catch((error) => {
+  });
+  const res = await heard(url).catch((error) => {
     if (error.message === "fetch failed")
       throw Error(
         server
@@ -328,10 +336,23 @@ async function transcribe(wav, request, signal, language, tr) {
     throw Error("Local speech recognition failed. Check whisper-server.");
   });
   if (requestSignal.aborted) throw timeout(requestSignal.reason);
-  const text = data?.text;
+  let text = data?.text;
   if (typeof text !== "string") throw Error("Missing local transcript.");
   if (server) server.inferenceMs = performance.now() - started;
-  const trimmed = cleanTranscript(text, language);
+  // It isn't sure of its words, which is how Indonesian sounds to it. While
+  // they still talk, the other model gets ready.
+  if (data.sure < unsure && server?.both) {
+    const other = server.other();
+    if (signal?.glance) other.catch(() => {});
+    else {
+      const again = await other.then(heard).then((one) => one.json()).catch(() => undefined);
+      if (typeof again?.text === "string" && again.text.trim()) text = again.text;
+    }
+  } else if (token === "en" && server?.active && strange.test(text)) {
+    const again = await server.second.start().then(heard).then((other) => other.json()).catch(() => undefined);
+    if (typeof again?.text === "string" && again.text.trim()) text = again.text;
+  }
+  const trimmed = spelled(cleanTranscript(text, language));
   if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
   return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
     trimmed,
