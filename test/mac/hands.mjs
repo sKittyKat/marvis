@@ -44,6 +44,10 @@ const until = async (fn, ms = 15000) => {
 const find = (exe, title) => until(async () => (await ask("windows")).windows?.find((w) => w.exe === exe && (!title || w.title.includes(title))));
 const number = (text, line) => Number(text?.split("\n").find((one) => one.includes(line))?.match(/(\d+) /)?.[1]);
 
+setTimeout(() => {
+  console.log("TIMEOUT", good, bad);
+  process.exit(1);
+}, 120000).unref();
 const ready = await ask("ready");
 console.log("allowed:", JSON.stringify(ready));
 ok("it may work in other apps", ready.trusted, ready);

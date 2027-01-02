@@ -629,14 +629,19 @@ func silenced(_ pid: pid_t) -> Bool {
     return kept.with { kept.silent[pid].map { now() - $0 < 600_000 } ?? false }
 }
 // Apps made with web parts list what is in them only once somebody says that it reads them.
+func webby(_ pid: pid_t) -> Bool {
+    guard let app = NSRunningApplication(processIdentifier: pid), let at = app.bundleURL else { return false }
+    if ["chrome", "msedge", "brave", "opera", "vivaldi", "arc"].contains(exeOf(app)) { return true }
+    let parts = (try? FileManager.default.contentsOfDirectory(atPath: at.appendingPathComponent("Contents/Frameworks").path)) ?? []
+    return parts.contains { $0.hasPrefix("Electron Framework") || $0.hasPrefix("Chromium Embedded") }
+}
 func wake(_ pid: pid_t) -> Bool {
     let first = kept.with { kept.woken.insert(pid).inserted }
-    if first {
-        let app = appElement(pid)
-        put(app, "AXManualAccessibility", kCFBooleanTrue)
-        if let one = NSRunningApplication(processIdentifier: pid), ["chrome", "msedge", "brave", "opera", "vivaldi", "arc"].contains(exeOf(one)) { put(app, "AXEnhancedUserInterface", kCFBooleanTrue) }
-    }
-    return first
+    guard first, webby(pid) else { return false }
+    let app = appElement(pid)
+    put(app, "AXManualAccessibility", kCFBooleanTrue)
+    if let one = NSRunningApplication(processIdentifier: pid), ["chrome", "msedge", "brave", "opera", "vivaldi", "arc"].contains(exeOf(one)) { put(app, "AXEnhancedUserInterface", kCFBooleanTrue) }
+    return true
 }
 func outline(_ window: (number: CGWindowID, element: AXUIElement, pid: pid_t), all: Bool, named: Bool = false, limit: Double = 4500) throws -> Walk {
     if silenced(window.pid) { throw Problem(quiet) }

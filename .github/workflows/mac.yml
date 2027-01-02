@@ -1,4 +1,4 @@
-# Builds Marvis.app for Macs with an Apple chip and tries it on one.
+# Builds Marvis.app for Macs with an Apple chip and tries it on real ones.
 name: Mac
 on:
   push:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,44 +22,43 @@ jobs:
         with:
           path: backup
           key: base-3
-      - name: This Mac
-        run: |
-          sw_vers; uname -m; csrutil status; swift --version 2>&1 | head -2
-          system_profiler SPDisplaysDataType | grep -i resolution || true
-          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access" || true
-          ls /Applications | head -60
-      - name: Check the Swift part
-        id: swift
-        continue-on-error: true
-        run: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 helper/mac/hands.swift
       - name: Build
         run: node helper/mac/build.mjs out
-        env:
-          SKIP_HANDS: ${{ steps.swift.outcome == 'failure' && '1' || '' }}
-      - name: Work in other apps
-        if: steps.swift.outcome == 'success'
-        timeout-minutes: 6
-        continue-on-error: true
-        run: node test/mac/hands.mjs out/Marvis.app pictures
-      - name: First start
-        run: node test/mac/first.mjs out/Marvis.app pictures
-      - name: The whole of him
-        timeout-minutes: 5
-        continue-on-error: true
-        run: node test/mac/whole.mjs out/Marvis.app pictures
-      - name: Hearing and speaking
-        timeout-minutes: 5
-        continue-on-error: true
-        run: node test/mac/hear.mjs out/Marvis.app
       - name: Pack
-        run: ditto -c -k --keepParent out/Marvis.app Marvis-mac-arm64.zip
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: pictures
-          path: pictures
+        run: node helper/mac/image.mjs out give
       - uses: actions/upload-artifact@v6
         with:
           name: Marvis-mac-arm64
-          path: Marvis-mac-arm64.zip
+          path: give
           compression-level: 0
+  test:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [hands, whole, hear]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v6
+        with:
+          name: Marvis-mac-arm64
+          path: give
+      - name: Unpack
+        run: ditto -x -k give/*.zip out && codesign --verify --deep --strict out/Marvis.app
+      - name: Try ${{ matrix.part }}
+        timeout-minutes: 4
+        run: node test/mac/${{ matrix.part }}.mjs out/Marvis.app pictures
+      - name: The screen at the end
+        if: always()
+        timeout-minutes: 1
+        run: mkdir -p pictures; screencapture -x pictures/${{ matrix.part }}-end.png
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: pictures

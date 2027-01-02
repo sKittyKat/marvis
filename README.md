@@ -1,6 +1,6 @@
 # Marvis
 
-A voice assistant that works your Windows PC beside you. Say “Marvis”, then what you want.
+A voice assistant that works your Windows PC or your Mac beside you. Say “Marvis”, then what you want.
 
 ## What it does
 
@@ -176,6 +176,24 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 
 `node install.mjs --undo` puts the original back exactly as it was. `node install.mjs --to build` makes a copy to try and leaves the installed one alone.
 
+## Marvis on a Mac
+
+For Macs with an Apple chip (M1 or newer) and macOS 14 or later. It's new, and tested on GitHub's Macs rather than on many people's.
+
+1. Get the newest `.dmg` from [Releases](https://github.com/sKittyKat/marvis/releases), open it and drag Marvis onto Applications.
+2. Open it. macOS says that it can't check who made it, as Marvis has no paid certificate from Apple. Press Done, open System Settings, Privacy & Security, scroll down and press **Open Anyway**. That's needed once for each new version.
+3. Allow what it asks for: Accessibility, to work in your apps, Screen Recording, to look at how something looks, and the microphone. After an update macOS may want them again.
+4. For Claude, install [Claude Code](https://claude.com/claude-code) and sign in.
+
+What's different there:
+
+- **Keys** are the Mac's own: Cmd instead of Ctrl. Control+Space opens Marvis.
+- **Apps** are worked through macOS Accessibility, with the menus at the top of the screen included, and through AppleScript where an app has it. The Adobe apps go through their own scripting as on Windows, which I couldn't try on a Mac yet.
+- **Not there yet:** the glass look, playing games, and the local models for small talk and local mode.
+- **Updates:** it tells you about a new version, and you put it in yourself.
+
+To build it yourself, on a Mac with Xcode's command line tools: `node helper/mac/build.mjs out`.
+
 ## Good to know
 
 - While it answers and for about nine seconds after, anything said near the microphone can count as a request.
@@ -234,7 +252,8 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 | `app/motion.js` | how the bar moves |
 | `app/tokens.css`, `app/ui.css` | how it looks, light and dark |
 | `app/pane.js`, `app/glass.js`, `helper/glass` | the glass behind its windows |
-| `install.mjs`, `helper/program.cs`, `helper/windows.ps1`, `helper/remove.ps1` | installing and removing |
+| `app/on-mac.js`, `helper/mac`, `test/mac` | everything that is only for the Mac, and its tests |
+| `install.mjs`, `helper/asar.mjs`, `helper/program.cs`, `helper/windows.ps1`, `helper/remove.ps1` | installing and removing |
 
 ## Licence
 
