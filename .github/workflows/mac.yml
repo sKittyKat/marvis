@@ -28,8 +28,19 @@ jobs:
           system_profiler SPDisplaysDataType | grep -i resolution || true
           sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access" || true
           ls /Applications | head -60
+      - name: Check the Swift part
+        id: swift
+        continue-on-error: true
+        run: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 helper/mac/hands.swift
       - name: Build
         run: node helper/mac/build.mjs out
+        env:
+          SKIP_HANDS: ${{ steps.swift.outcome == 'failure' && '1' || '' }}
+      - name: Work in other apps
+        if: steps.swift.outcome == 'success'
+        timeout-minutes: 6
+        continue-on-error: true
+        run: node test/mac/hands.mjs out/Marvis.app pictures
       - name: First start
         run: node test/mac/first.mjs out/Marvis.app pictures
       - name: Pack

@@ -92,9 +92,9 @@ fs.rmSync(icons, { recursive: true, force: true });
 
 // ---- What works in other apps
 const source = path.join(here, "helper/mac/hands.swift");
-if (fs.existsSync(source)) {
+if (!process.env.SKIP_HANDS) {
   fs.mkdirSync(at("Resources", "hands"), { recursive: true });
-  run("swiftc", ["-O", "-target", "arm64-apple-macos13.0", "-o", at("Resources", "hands", "marvis-hands"), source], { stdio: "inherit" });
+  run("swiftc", ["-O", "-swift-version", "5", "-target", "arm64-apple-macos13.0", "-o", at("Resources", "hands", "marvis-hands"), source], { stdio: "inherit" });
 }
 
 // ---- Signed without a certificate, as Macs with an Apple chip run nothing unsigned

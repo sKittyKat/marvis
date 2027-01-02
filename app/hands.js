@@ -10,13 +10,13 @@ class Hands {
   // The program that runs now, and who waits for its answers.
   link = { waiting: new Map() };
   constructor({
-    file = join(process.resourcesPath || "", "hands", "marvis-hands.exe"),
+    file = join(process.resourcesPath || "", "hands", process.platform === "win32" ? "marvis-hands.exe" : "marvis-hands"),
     start = spawn,
   } = {}) {
     Object.assign(this, { file, start });
   }
   get available() {
-    return process.platform === "win32" && existsSync(this.file);
+    return (process.platform === "win32" || process.platform === "darwin") && existsSync(this.file);
   }
   // The first read of a kind loads parts of Windows. Get that over with.
   warm() {
