@@ -1,0 +1,52 @@
+# 1
+ο / η / το | ο for masculine words (-ος, -ης, -ας), η for feminine (-α, -η), το for neuter (-ο, -ι, -μα) | the | {Η} πόρτα είναι ανοιχτή. | The door is open. | Ο ; Το ; Οι
+είμαι | είμαι, είσαι, είναι, είμαστε, είστε, είναι. The word for I or you is left out. | to be | {Είμαι} από την Αθήνα. | I'm from Athens. | Είσαι ; Είναι ; Έχω
+έχω | έχω, έχεις, έχει, έχουμε, έχετε, έχουν | to have | {Έχουμε} δύο παιδιά. | We have two children. | Έχω ; Έχετε ; Είμαστε
+verbs in -ω | -ω, -εις, -ει, -ουμε, -ετε, -ουν | present of verbs like δουλεύω | Η Μαρία {δουλεύει} σε τράπεζα. | Maria works in a bank. | δουλεύω ; δουλεύουν ; δουλεύεις
+δεν | δεν goes right before the verb. όχι is only the answer “no”. | not, don't, doesn't | {Δεν πίνω} καφέ το βράδυ. | I don't drink coffee in the evening. | Όχι πίνω ; Πίνω δεν ; Μην πίνω
+adjective endings | -ος, -η or -α, -ο like the noun, also after είναι | describing things | Η θάλασσα είναι {κρύα} σήμερα. | The sea is cold today. | κρύος ; κρύο ; κρύες
+plural: οι, τα | -ος to -οι, -α and -η to -ες, -ο to -α, -ι to -ια. The article is οι or τα. | more than one | Τα {βιβλία} είναι στο τραπέζι. | The books are on the table. | βιβλίο ; βιβλίοι ; βιβλίες
+μου, σου, του, της | after the noun, and the article stays in front: το σπίτι μου | my, your, his, her | {Το σπίτι μου} είναι μικρό. | My house is small. | Μου σπίτι ; Το μου σπίτι ; Μου το σπίτι
+τον, την, το (object) | masculine words lose their -ς as the object: ο Γιάννης, τον Γιάννη. Names keep the article. | the object (accusative) | Ξέρω {τον Γιάννη} από το σχολείο. | I know Giannis from school. | ο Γιάννης ; του Γιάννη ; τον Γιάννης
+στον, στην, στο | σε + article become one word: στον, στη(ν), στο, στους, στις, στα | to the, in the, at the | Σήμερα πάμε {στην} παραλία. | We're going to the beach today. | στο ; στον ; στις
+υπάρχει / υπάρχουν | υπάρχει for one thing, υπάρχουν for more. People also say έχει. | there is, there are | Εδώ κοντά {υπάρχει} ένα φαρμακείο. | There is a pharmacy near here. | υπάρχουν ; υπάρχω ; είμαι
+μου αρέσει / μου αρέσουν | αρέσει for one thing, αρέσουν for several. The thing liked is the subject. | I like | {Μου αρέσουν} οι γάτες. | I like cats. | Μου αρέσει ; Εγώ αρέσω ; Μου αρέσω
+πού, πότε, ποιος, τι | with an accent they ask. They can also stand inside a sentence. | where, when, who, what | Ξέρω {πού} μένει η Άννα. | I know where Anna lives. | πότε ; ποιος ; τι
+# 2
+θέλω να | Greek has no infinitive: να + verb, and the verb shows the person | to want to | Θέλω {να φάω} κάτι. | I want to eat something. | φάω ; να φάει ; ότι φάω
+πρέπει να | πρέπει never changes, only the verb after να does | must, to have to | {Πρέπει να φύγω} τώρα. | I have to leave now. | Πρέπει φύγω ; Πρέπω να φύγω ; Πρέπει θα φύγω
+-σα (αόριστος) | the stress moves back to the third syllable from the end. Short verbs add ε-: έγραψα. | did (finished past) | Χθες {αγόρασα} ένα βιβλίο. | I bought a book yesterday. | αγοράζω ; αγόραζα ; αγοράσω
+πήγα, είδα, έφαγα | irregular past to learn by heart: πάω πήγα, βλέπω είδα, τρώω έφαγα, έρχομαι ήρθα | went, saw, ate, came | Το Σάββατο {πήγαμε} στο θέατρο. | We went to the theatre on Saturday. | πάμε ; πήγαν ; θα πάμε
+θα + verb | θα + the short stem for one action: θα γράψω. With the present stem for a habit: θα γράφω. | will | Αύριο {θα πάρω} το τρένο. | I'll take the train tomorrow. | θα πήρα ; να παίρνω ; πήρα
+έπαιζα (παρατατικός) | the present stem with past endings: -α, -ες, -ε, -αμε, -ατε, -αν. For habits. | used to do, was doing | Όταν ήμουν μικρός, {έπαιζα} κάθε μέρα στον δρόμο. | When I was little, I used to play in the street every day. | έπαιξα ; παίζω ; θα παίξω
+έρχομαι, κοιμάμαι | -ομαι, -εσαι, -εται, -όμαστε, -εστε, -ονται. Many of them are not passive at all. | verbs in -μαι | Ο Νίκος {έρχεται} στις οχτώ. | Nikos is coming at eight. | έρχει ; έρχομαι ; έρχονται
+τον, την, το (pronouns) | right before the verb, after δεν, θα and να. They match the thing they stand for. | him, her, it | Ψάχνω το κινητό μου και δεν {το} βρίσκω. | I'm looking for my phone and I can't find it. | τον ; την ; του
+μου, του, της (to someone) | the same words as my, his, her, but right before the verb | to me, to him, to her | Η γιαγιά μου είναι μακριά και {της} γράφω συχνά. | My grandmother is far away and I often write to her. | του ; αυτή ; τους
+του πατέρα (genitive) | του for masculine and neuter, της for feminine: του φίλου, της Άννας, του πατέρα | of the, …'s | Το αυτοκίνητο {του πατέρα} μου είναι παλιό. | My father's car is old. | ο πατέρας ; τον πατέρα ; του πατέρας
+πιο … από | πιο + adjective + από + accusative. Irregular: καλύτερος, χειρότερος, μεγαλύτερος. | more … than | Το τρένο είναι {πιο γρήγορο από} το λεωφορείο. | The train is faster than the bus. | πιο γρήγορο που ; πολύ γρήγορο από ; πιο γρήγορο σαν
+Άνοιξε! Ανοίξτε! | -ε to one friend, -τε to more people or politely. Irregular: έλα, πες, δες, πάρε. | telling someone to do something | {Άνοιξε} το παράθυρο, σε παρακαλώ. | Please open the window. | Ανοίγει ; Άνοιξα ; Ανοίξω
+μην | μη(ν) + verb for what someone must not do. δεν only says what is not so. | don't … | {Μην} ανησυχείς, όλα θα πάνε καλά. | Don't worry, everything will be all right. | Δεν ; Όχι ; Ούτε
+# 3
+ότι / πως | ότι or πως + a fact, να + something wished or possible | that | Νομίζω {ότι} έχεις δίκιο. | I think that you're right. | να ; που ; αν
+που | one word without an accent for people and things, and it never changes | who, which, that | Η γυναίκα {που} μένει δίπλα είναι γιατρός. | The woman who lives next door is a doctor. | ποια ; ότι ; πως
+κουρασμένος, ανοιγμένος | -μένος, -μένη, -μένο agree like any adjective | tired, opened, done | Σήμερα είμαι πολύ {κουρασμένος}. | I'm very tired today. | κούραση ; κουράζω ; κουρασμένοι
+να διαβάζω / να διαβάσω | the present stem for something again and again, the short stem for one time | doing often or doing once | Θέλω να {διαβάζω} λίγο κάθε μέρα. | I want to read a little every day. | διαβάσω ; διάβασα ; διαβάζει
+έχω + -ει | έχω + one form in -ει that never changes: έχω δει, έχω γράψει, έχω φάει | have done | {Έχω δει} αυτή την ταινία δύο φορές. | I have seen this film twice. | Έχω είδα ; Είμαι δει ; Έχω βλέπω
+είχα + -ει | είχα, είχες, είχε… + the same form in -ει | had done | Όταν φτάσαμε, το πλοίο {είχε φύγει}. | When we arrived, the ship had left. | έχει φύγει ; είχε έφυγε ; ήταν φύγει
+όταν + short stem | for what is still to come, όταν + the short stem, without θα | when (in the future) | Πάρε με τηλέφωνο όταν {φτάσεις} σπίτι. | Call me when you get home. | θα φτάσεις ; έφτασες ; να φτάσεις
+αν + short stem | αν + the short stem, without θα. The other half takes θα. | if (it may well happen) | Αν {βρέξει}, θα μείνουμε σπίτι. | If it rains, we'll stay at home. | θα βρέξει ; να βρέξει ; βρέχοντας
+-θηκα, -στηκα (passive) | -θηκα, -θηκες, -θηκε… in the past. The doer comes with από. | was done | Το σπίτι {χτίστηκε} το 1930. | The house was built in 1930. | έχτισε ; χτίστηκα ; χτίσει
+θα + παρατατικός | θα + the past of the present stem: θα ήθελα, θα έκανα, θα μιλούσα | would | Στη θέση σου {θα μιλούσα} μαζί της. | In your place I would talk to her. | θα μιλήσω ; θα μίλησα ; να μιλούσα
+# 4
+πριν | πριν + the short stem, with or without να, and no δεν | before | Πριν {φύγεις}, κλείσε τα φώτα. | Before you leave, turn off the lights. | έφυγες ; φεύγοντας ; θα φύγεις
+κάνω κάποιον να | με κάνει να + a verb that shows who does it | to make someone do | Η ταινία με έκανε {να γελάσω}. | The film made me laugh. | γελάσω ; να γελάσει ; ότι γελάω
+αν και / παρόλο που | both are followed by a full sentence. παρά needs a noun. | although | {Αν και} βρέχει, θα βγούμε. | Although it's raining, we'll go out. | Παρά ; Όμως ; Ώστε
+-οντας / -ώντας | the present stem + -οντας, or -ώντας when it is stressed. It never changes. | doing, by doing | Ο μικρός έφυγε {τρέχοντας} από το σχολείο. | The little boy left the school running. | τρέχει ; να τρέχει ; έτρεχε
+όσο … τόσο | όσο + comparative, τόσο + comparative | the more … the more | Όσο περισσότερο διαβάζω, {τόσο περισσότερα} μαθαίνω. | The more I read, the more I learn. | όσο περισσότερα ; πόσο περισσότερα ; όπως περισσότερα
+ο οποίος, του οποίου | ο οποίος, η οποία, το οποίο agree with the noun. του οποίου, της οποίας mean whose. | who, which, whose | Ο συγγραφέας {του οποίου} διάβασα το βιβλίο είναι Κύπριος. | The writer whose book I read is Cypriot. | ο οποίος ; τον οποίο ; ποιου
+αν ήξερα, θα είχα … | αν + past of the present stem, or είχα + -ει, then θα είχα + -ει | if … had done | Αν το {ήξερα}, θα είχα έρθει νωρίτερα. | If I had known, I would have come earlier. | ξέρω ; ξέρει ; θα ήξερα
+# 5
+μακάρι να | μακάρι να + past form for a wish that is not true | if only, I wish | Μακάρι να {ήμουν} πιο νέος. | I wish I were younger. | είμαι ; ήταν ; θα ήμουν
+ό,τι κι αν | question word with ό- + κι αν + the short stem: όπου κι αν, όποιος κι αν | whatever, wherever, whoever | {Ό,τι κι αν} γίνει, θα είμαι δίπλα σου. | Whatever happens, I'll be by your side. | Όπου κι αν ; Κάτι κι αν ; Ό,τι αν κι
+εκτός αν | εκτός αν or εκτός κι αν + the short stem, with no extra δεν | unless | Θα πάμε με τα πόδια, {εκτός αν} βρέξει. | We'll walk unless it rains. | αν και ; ώστε ; έστω
+λόγω + genitive | λόγω + genitive, mostly in the news and in writing. επειδή takes a full sentence. | because of | Η πτήση ακυρώθηκε {λόγω του καιρού}. | The flight was cancelled because of the weather. | λόγω τον καιρό ; λόγω ο καιρός ; επειδή του καιρού

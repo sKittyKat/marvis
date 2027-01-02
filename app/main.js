@@ -104,6 +104,7 @@ const { sortOf, corrects } = require("./sort");
 const { Copies } = require("./copies");
 const { Projects, kinds: projectKinds } = require("./projects");
 const { Choices } = require("./choices");
+const { Study } = require("./study/study");
 const { Versions } = require("./versions");
 const { Clips } = require("./clips");
 const { Undo } = require("./undo");
@@ -397,7 +398,7 @@ function speakable(words) {
   }
   return out.length ? out : undefined;
 }
-const warmVoice = () => ownVoice() && speaker.ready().catch(() => {});
+const warmVoice = () => ownVoice() && (Object.hasOwn(worldVoices, chosenVoice()) ? world.warm() : speaker.ready().catch(() => {}));
 function aloud(text) {
   const { words } = forEar(text, aloudFor(request?.text));
   const by = speakable(words);
@@ -469,6 +470,27 @@ async function say(text, brief = false, { after, part } = {}) {
   })();
   return mine.over;
 }
+// A word of a lesson, said by the voice that is at home in that language. It
+// isn't an answer, so nothing of it is shown in the bar.
+async function pronounce(words, code, slow) {
+  const lang = code === "sh" ? "hr" : code;
+  if (!words || !lessonVoice(code) || theirCall || ignoring) return;
+  const id = ++saidLast;
+  speaking?.stopped.abort();
+  const stopped = new AbortController();
+  const mine = (speaking = { id, brief: true, stopped });
+  over.says(words);
+  ui("say", { id, words, brief: true, own: true });
+  try {
+    for await (const sound of world.say(words, lang, sidOf(chosenVoice()), stopped.signal, slow ? 0.62 : 0.9)) ui("sound", { id, sound, rate: 44100 });
+  } catch (error) {
+    if (!stopped.signal.aborted) console.warn("The word wasn't said.", error.message);
+  } finally {
+    if (!stopped.signal.aborted) ui("sound", { id });
+    if (speaking === mine) speaking = null;
+  }
+}
+const lessonVoice = (code) => !!world?.active && world.speaks(code === "sh" ? "hr" : code);
 // A request that takes longer gets a word meanwhile, as people do.
 let meantime;
 function acknowledge(request) {
@@ -583,7 +605,7 @@ let library, shelf;
 // and small talk with a quicker model.
 let projects, copies, fast;
 // Messages before they go out, pictures to choose from, and every version.
-let choices, versions, clips, undo, prices, hours;
+let choices, versions, clips, undo, prices, hours, study;
 // “Remember that …”, “remind me …”, “set a timer” and the like, without an AI.
 function remembers(text) {
   // What runs by itself was planned already. And “use the local model” isn't
@@ -3097,6 +3119,7 @@ async function followedStep(action, { hand, atApp }) {
 function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
   speaker?.forget();
+  world?.forget();
   games?.over(live?.current?.reply);
   told = undefined;
   browser.cancel();
@@ -3238,6 +3261,7 @@ function finish(message, kind = "done") {
     const { words: sound, own } = aloud(words);
     const by = own && sound && speakable(sound);
     if (by?.length === 1 && by[0].by === "own") speaker.prepare(sound);
+    else if (by?.length === 1) world.prepare(by[0].text, by[0].lang, sidOf(chosenVoice()));
     else if (by) world.warm();
   }
   setTimeout(() => {
@@ -4494,7 +4518,7 @@ function connect() {
     ...(mode === "claude" && { brain, habits, plans, library, searches: config.web !== false, fetch: (url, options) => net.fetch(url, options) }),
     ...(mode === "claude" && !windowOnly.active && games?.engine.available && { games }),
     ...(mode === "claude" && chatModel && { chat: chatModel }),
-    ...(mode === "claude" && { own, jobs, copies, projects, choices, versions, clips, undo, prices, hours, fast, catchUp, dayPlan, countdown: () => plans.all.some(({ kind }) => kind === "timer") }),
+    ...(mode === "claude" && { own, jobs, copies, projects, choices, versions, clips, undo, prices, hours, study, fast, catchUp, dayPlan, countdown: () => plans.all.some(({ kind }) => kind === "timer") }),
     ...(mode === "claude" && !windowOnly.active && boards && { boards, notes }),
     // Set when this request runs by itself.
     timed: () => request?.timed,
@@ -4575,6 +4599,13 @@ function connect() {
         request = { text, quiet: true, game: true };
         acted = true;
         return tr("Done");
+      }
+      // “Next”, an answer, or “I want to study Japanese”. None of it needs the AI.
+      const lesson = study?.instant(afterWake(text));
+      if (lesson) {
+        request = { text, quiet: !lesson.trim() };
+        acted = true;
+        return lesson.trim() || tr("Done");
       }
       rememberRequest(text);
       acted = false;
@@ -4949,7 +4980,7 @@ function startGames() {
 let boards, notes, pops;
 const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 function startPops() {
-  if (!windows || waylandOnly) return;
+  if (linux || waylandOnly) return;
   pops = new PopWindows({
     display: () => (bar && !bar.isDestroyed() && bar.isVisible() ? screen.getDisplayMatching(bar.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())),
     aside: () => !!visibility?.parked,
@@ -5027,6 +5058,23 @@ function startPops() {
         return run(text);
       }).catch((error) => stop(error.message));
     },
+  });
+}
+// Lessons. What they know is kept beside everything else he remembers.
+function startStudy() {
+  if (!pops) return;
+  study = new Study({
+    folder: path.join(app.getPath("userData"), "brain", "study"),
+    make: ({ closed, act }) => pops.make({ page: "study/page", width: 420, closed, act, saved: () => config.studyPlace, moved: ({ right, top }) => write({ ...config, studyPlace: { right, top } }) }),
+    say: pronounce,
+    hush: () => speaking?.brief && speaking.stopped.abort(),
+    speaks: lessonVoice,
+    warm: () => world?.warm(),
+    sounds: () => config.voice !== false,
+    claude: () => new ClaudeCode(),
+    mayAsk: () => provider() === "claude" && config.localMode !== true,
+    maySearch: () => config.web !== false,
+    open: (url) => shell.openExternal(url),
   });
 }
 function tellGame(words) {
@@ -5889,6 +5937,13 @@ ipcMain.on("command", (event, input, editor) => {
     const words = ignore(aside);
     return void (busy || end("done", words));
   }
+  // “Next”, an answer, or “I want to study Japanese”.
+  const lesson = !busy && study?.instant(input);
+  if (lesson) {
+    if (!lesson.trim()) return end("done", tr("Done"));
+    end("reply", tr(lesson));
+    return void say(tr(lesson), true);
+  }
   // Typed while it works: that goes on too.
   if (goesApart(input) && !spokenStop(input)) setAside();
   rememberRequest(input);
@@ -6226,6 +6281,7 @@ else
     });
     startGames();
     startPops();
+    startStudy();
     startChat();
     plans.changed = () => {
       if (barReady) refreshSettings();
@@ -6441,6 +6497,7 @@ else
   });
 // Before the windows are asked to close, as closing a note puts it away.
 app.on("before-quit", () => {
+  study?.save(true);
   pops?.end();
   jobs.close();
   fast?.close();

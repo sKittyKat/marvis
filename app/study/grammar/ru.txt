@@ -1,0 +1,55 @@
+# 1
+мой, моя, моё, мои | the word for “my” takes the gender of the thing: мой дом, моя книга, моё окно | my | Это {моя} книга. | This is my book. | мой ; моё ; мои
+новый, новая, новое | the adjective takes the gender of its noun: -ый, -ая, -ое, and -ые for more than one | adjective endings | Это {новый} дом. | This is a new house. | новая ; новое ; новые
+-ы / -и | most nouns take -ы for more than one, but -и after г, к, х, ж, ш, щ, ч and for -ь, -я | plural of nouns | На столе {книги}. | There are books on the table. | книгы ; книга ; книгам
+читать: читаю, читаешь | verb stem + -ю, -ешь, -ет, -ем, -ете, -ют | present tense, first group | Мы {читаем} газету. | We are reading a newspaper. | читаете ; читают ; читать
+говорить: говорю, говоришь | verb stem + -ю, -ишь, -ит, -им, -ите, -ят | present tense, second group | Ты {говоришь} по-русски? | Do you speak Russian? | говорю ; говорит ; говорят
+не | не + verb. Нет is the answer “no”, or “there isn't” | not, don't | Я {не} понимаю вопрос. | I don't understand the question. | нет ; ни ; нету
+где / куда | где for where something is, куда for where someone is going | where / where to | {Куда} ты идёшь? | Where are you going? | Где ; Откуда ; Кто
+в, на + -е | в or на + noun in the prepositional case, usually -е, for where something is | in, at, on (where) | Я живу в {Москве}. | I live in Moscow. | Москву ; Москва ; Москвы
+-у / -ю (object) | the thing acted on is in the accusative: -а becomes -у, -я becomes -ю | object of the verb | Я читаю {книгу}. | I'm reading a book. | книга ; книге ; книгой
+в, на + -у | в or на + noun in the accusative, for where someone is going | to (a place) | Мы идём в {школу}. | We are walking to school. | школе ; школа ; школы
+у меня есть | у + person in the genitive + есть + thing | I have | У {меня} есть брат. | I have a brother. | я ; мне ; мной
+нет + genitive | нет + noun in the genitive: -а becomes -ы, others take -а or -я | there is no, not have | У меня нет {машины}. | I don't have a car. | машина ; машину ; машине
+-л, -ла, -ло, -ли | the past takes the gender of the subject, not the person | past tense | Вчера она {была} дома. | She was at home yesterday. | был ; было ; были
+мне нравится | the person is in the dative, and what is liked is the subject | I like | {Мне} нравится этот город. | I like this city. | Я ; Меня ; Мной
+два, три, четыре + -а / -ы | after 2, 3 and 4 the noun is in the genitive singular | two, three, four of something | У него два {брата}. | He has two brothers. | брат ; братья ; братьев
+
+# 2
+genitive for “of” | the owner comes second, in the genitive case | 's, of | Это дом {моего брата}. | This is my brother's house. | мой брат ; моему брату ; моим братом
+dative: маме, брату | the one who gets something: -а becomes -е, masculine nouns take -у | to, for (someone) | Я подарил {маме} цветы. | I gave Mum flowers. | мама ; маму ; мамой
+с + instrumental | с + noun in the instrumental: -ом, -ем, or -ой, -ей for feminine | with | Я пью чай с {молоком}. | I drink tea with milk. | молоко ; молока ; молоке
+из + genitive | из + place in the genitive, if you would say в for being there | from, out of | Он приехал {из} Москвы. | He came from Moscow. | от ; в ; к
+много + genitive plural | много, мало, сколько, and five or more + genitive plural | many, a lot of | В парке много {людей}. | There are a lot of people in the park. | люди ; людям ; людьми
+буду + infinitive | буду, будешь, будет … + imperfective infinitive | will (be doing) | Завтра я {буду работать} дома. | I will be working at home tomorrow. | буду работаю ; будет работать ; буду поработать
+imperfective past | imperfective verb, for what lasted or was repeated | was doing, did (for a while) | Вчера я весь вечер {читал}. | I read all evening yesterday. | прочитал ; прочитаю ; читаю
+perfective future | perfective verb with present-tense endings, never with буду | will do (and finish) | Завтра я {напишу} ему письмо. | Tomorrow I will write him a letter. | написал ; буду написать ; напишет
+идти / ходить | идти for one trip under way, ходить for trips made again and again | go (on foot) | Она часто {ходит} в театр. | She often goes to the theatre. | идёт ; шла ; ходят
+-ся | verb + -ся (-сь after a vowel), when the action stays with the subject | reflexive verbs | Магазин {открывается} в девять. | The shop opens at nine. | открывает ; открываться ; открываются
+-йте / -ите | verb stem + -й or -и, and + -те to be polite | do … (request) | {Откройте} окно, пожалуйста. | Open the window, please. | Открыть ; Открываете ; Откроет
+мне надо | person in the dative + надо + infinitive | have to, need to | Мне {надо} купить хлеб. | I need to buy bread. | нужен ; нужна ; должен
+-ее / больше, чем | adjective + -ее (some are irregular) + чем | more … than | Москва {больше}, чем Петербург. | Moscow is bigger than Petersburg. | большая ; большой ; самая большая
+
+# 3
+который | gender comes from the noun before it, case from its own job in its part of the sentence | which, who, that | Это книга, о {которой} я говорил. | This is the book I was talking about. | которая ; которую ; которым
+свой | свой + noun, when the owner is the subject of the sentence | one's own | Он любит {свою} работу. | He loves his job. | свой ; своей ; своё
+никто, ничего, никогда | никто, никого, ничего … + не + verb, and не always stays | nobody, nothing, never | Я здесь {никого} не знаю. | I don't know anyone here. | никто ; никому ; ничего
+-нибудь | question word + -нибудь, for any one at all, mostly in questions | anyone, anything | Мне {кто-нибудь} звонил? | Did anyone call me? | никто ; кого-нибудь ; некого
+не + imperative | не + imperfective imperative, even where you'd use the perfective without не | don't | Не {открывай} окно, мне холодно. | Don't open the window, I'm cold. | открой ; открыть ; открыл
+за + time | за + length of time + perfective verb, for how long it took to finish | (done) within a time | Он прочитал роман {за} два дня. | It took him two days to read the novel. | на ; к ; под
+вы-, в-, при-, у- | the prefix on a verb of motion gives the direction: вы- out, в- in, при- arrive, у- leave | go out, in, arrive, leave | Он {вышел} из дома в восемь. | He left the house at eight. | вошёл ; дошёл ; зашёл
+хочу, чтобы | хотеть, чтобы + someone + past form, whatever the time | want someone to do | Мама хочет, чтобы я {учился} лучше. | Mum wants me to do better at school. | учусь ; учиться ; буду учиться
+если бы … бы | если бы + past, past + бы, for something that isn't so | if … would … | Если бы у меня было время, я {пошёл бы} с тобой. | If I had time, I would go with you. | пойду ; пошёл ; пойти бы
+построен, открыт, сделан | short form in -н or -т, agreeing with the subject | is done, was done (passive) | Этот дом {построен} в прошлом веке. | This house was built in the last century. | построил ; построенный ; строит
+-я (читая) | imperfective stem + -я, for two things one person does at the same time | while doing | Он завтракал, {читая} газету. | He had breakfast while reading the paper. | читает ; читающий ; прочитав
+
+# 4
+-в (закончив) | perfective stem + -в, for what the subject had finished first | having done | {Закончив} работу, он пошёл домой. | Having finished work, he went home. | Закончил ; Закончена ; Законченный
+-ущий / -ющий | stem + -ущ-, -ющ-, -ащ-, -ящ- + adjective ending, instead of который + verb | who is doing | Студенты, {живущие} в общежитии, организовали концерт. | The students living in the dormitory put on a concert. | живут ; живущих ; живущими
+-нный / -тый | perfective stem + -нн- or -т- + adjective ending, and the doer in the instrumental | (which was) done | Письмо, {написанное} дедом, хранится в музее. | The letter written by my grandfather is kept in a museum. | написано ; написавшее ; написанный
+чем …, тем … | чем + comparative, тем + comparative | the more … the more … | Чем больше читаешь, {тем} больше знаешь. | The more you read, the more you know. | чем ; то ; так
+несмотря на | несмотря на + accusative | in spite of | Несмотря на {дождь}, матч состоялся. | The match went ahead in spite of the rain. | дождя ; дождём ; дождю
+мне не спится | person in the dative + не + verb in -ся, 3rd person, with no clear cause | just can't (sleep, work …) | Мне сегодня не {спится}. | I just can't get to sleep tonight. | спит ; сплю ; спаться
+некуда, негде, некого | person in the dative + не- word + infinitive | there is nowhere, nobody to … | Мне {некуда} идти. | I have nowhere to go. | никуда ; негде ; нигде
+добиться + genitive | some verbs take the genitive: добиться, достичь, бояться, избегать | achieve, be afraid of, avoid | Он добился {успеха}. | He achieved success. | успех ; успеху ; успехом
+боюсь, как бы не | бояться, как бы + subject + не + past form | be afraid that (it may happen) | Боюсь, как бы он не {опоздал}. | I'm afraid he may be late. | опоздает ; опоздать ; опаздывает

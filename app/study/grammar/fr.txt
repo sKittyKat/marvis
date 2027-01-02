@@ -1,0 +1,72 @@
+# 1
+le / la / les | le for masculine words, la for feminine ones, les for all plurals. Both become l' before a vowel. | the | {La} porte est ouverte. | The door is open. | Le ; Les ; Un
+un / une / des | un before a masculine word, une before a feminine one, des before a plural | a, an, some | J'ai {une} question. | I have a question. | un ; de ; des
+être | je suis, tu es, il est, nous sommes, vous êtes, ils sont | to be | Nous {sommes} en retard. | We are late. | avons ; êtes ; sont
+avoir | j'ai, tu as, il a, nous avons, vous avez, ils ont. Also for age, hunger, thirst and cold. | to have | Ma fille {a} six ans. | My daughter is six years old. | est ; ai ; as
+verbs in -er | -e, -es, -e, -ons, -ez, -ent. The -ent is written but not heard. | present of verbs like parler | Vous {parlez} très bien français. | You speak French very well. | parle ; parler ; parlons
+ne … pas | ne before the verb and pas after it. ne is n' before a vowel. | not | Je {ne mange pas} de viande. | I don't eat meat. | ne pas mange ; mange ne pas ; ne mange
+il y a | one form for one thing and for many | there is, there are | {Il y a} un marché sur la place. | There is a market on the square. | Il a ; Ils ont ; Il y est
+adjective endings | -e for feminine, -s for plural, -es for both. Most adjectives come after the noun. | describing things | Elle porte une robe {verte}. | She is wearing a green dress. | vert ; verts ; vertes
+mon / ma / mes | agrees with the thing, not with the owner. mon also before a feminine word with a vowel: mon amie. | my | {Ma} sœur travaille à Paris. | My sister works in Paris. | Mon ; Mes ; Moi
+au / aux | à + le becomes au and à + les becomes aux. À la and à l' stay as they are. | to the, at the | Ce soir, on va {au} cinéma. | We're going to the cinema tonight. | à le ; à la ; en
+du / de la | du (masculine), de la (feminine), de l' (before a vowel) for an amount you don't count | some | Je voudrais {du} fromage. | I'd like some cheese. | de ; de la ; des
+pas de | after a negative, un, une, du, de la and des all become de | no, not any | Il n'y a pas {de} lait dans le frigo. | There is no milk in the fridge. | du ; le ; un
+est-ce que | put it in front of a normal sentence and nothing else changes | makes a yes or no question | {Est-ce que} tu aimes le café ? | Do you like coffee? | Est-ce ; Est-ce qui ; Que
+pouvoir, vouloir + infinitive | je peux, tu peux, il peut, nous pouvons, vous pouvez, ils peuvent, then the basic verb | can, to want to | Tu {peux} venir avec nous. | You can come with us. | peut ; pouvez ; pouvoir
+aller + infinitive | je vais, tu vas, il va, nous allons, vous allez, ils vont + the basic verb, no à | to be going to | Nous {allons manger} dans dix minutes. | We're going to eat in ten minutes. | allons à manger ; allons mangeons ; allons mangé
+à, en, au + place | à + town, en + feminine country, au + masculine country, aux + plural one | in, to (towns and countries) | Elle travaille {au} Canada. | She works in Canada. | en ; à ; dans
+je me lève | me, te, se, nous, vous, se before the verb, for what you do to yourself | to get up, to wash, and so on | Je {me lève} à sept heures. | I get up at seven. | lève ; se lève ; me lever
+# 2
+passé composé with avoir | ai, as, a, avons, avez, ont + participle: -er becomes -é, -ir -i, many -re -u | did, have done | Hier, nous {avons mangé} au restaurant. | Yesterday we ate at a restaurant. | avons manger ; sommes mangé ; mangeons
+passé composé with être | aller, venir, partir, naître… and all se verbs take être. The participle agrees with the person. | went, came, left | Elle {est partie} à midi. | She left at noon. | a parti ; est parti ; a partie
+pris, mis, vu, fait | irregular participles to learn by heart: prendre pris, mettre mis, voir vu, faire fait, lire lu | taken, put, seen, done | J'ai {pris} le train de huit heures. | I took the eight o'clock train. | prendu ; prenu ; prendre
+imparfait: je jouais | the nous form without -ons + -ais, -ais, -ait, -ions, -iez, -aient | used to do, was doing | Quand j'étais petit, je {jouais} dans la rue. | When I was little, I used to play in the street. | joue ; jouerai ; jouait
+imparfait or passé composé | imparfait for what was going on, passé composé for what happened then | was doing when … happened | {Je dormais} quand tu as appelé. | I was sleeping when you called. | J'ai dormi ; Je dors ; J'avais dormi
+le, la, les (pronouns) | right before the verb, in the negative too: je ne le vois pas | him, her, it, them | Je cherche mes clés et je ne {les} trouve pas. | I'm looking for my keys and I can't find them. | leur ; la ; elles
+lui / leur | for a person after à: parler à, téléphoner à, donner à. lui is both him and her. | to him, to her, to them | Je {lui} téléphone tous les dimanches. | I phone her every Sunday. | la ; elle ; leur
+y | stands for à, en, dans or chez + a place, and goes before the verb | there | J'aime cette piscine, nous {y} allons deux fois par semaine. | I like this pool, we go there twice a week. | en ; la ; lui
+en | stands for de + a thing, or for the noun after a number | of it, of them, some | Il a deux enfants et nous {en} avons trois. | He has two children and we have three. | y ; les ; leur
+ne … plus, jamais, rien | they take the place of pas, so never add pas as well | no longer, never, nothing | Mon père {ne fume plus}. | My father doesn't smoke any more. | ne fume jamais ; ne fume pas plus ; ne plus fume
+plus … que | plus, moins or aussi + adjective + que | more, less, as … than | Le train est {plus rapide que} le bus. | The train is faster than the bus. | plus rapide de ; plus rapide comme ; plus vite que
+mieux / meilleur | mieux goes with a verb, meilleur with a noun. Never plus bien or plus bon. | better | Elle chante {mieux} que moi. | She sings better than me. | meilleur ; meilleure ; plus bien
+depuis | present tense + depuis + a length of time or a date. Not pendant, which is for the finished past. | for, since (and still going on) | J'habite ici {depuis} dix ans. | I have lived here for ten years. | pendant ; il y a ; pour
+qui / que | qui is followed by its verb, que by a person who does something | who, which, that | Voici l'ami {qui} m'a aidé. | This is the friend who helped me. | que ; dont ; lequel
+futur simple: je parlerai | infinitive + -ai, -as, -a, -ons, -ez, -ont. Irregular: serai, aurai, irai, ferai, viendrai. | will | Demain, il {fera} beau. | The weather will be nice tomorrow. | faira ; ferait ; faisait
+# 3
+plus-que-parfait | avais or étais (the imparfait of avoir or être) + participle | had done | Quand je suis arrivé, le train {était parti}. | When I arrived, the train had left. | est parti ; avait parti ; a été parti
+conditionnel: je parlerais | the stem of the future + the endings of the imparfait | would | À ta place, je {parlerais} à mon chef. | In your place, I would talk to my boss. | parlerai ; parlais ; parlerait
+si + présent | the present after si, never the future. The other half takes the future or a command. | if (it may well happen) | Si tu {veux}, on ira à la plage. | If you want, we'll go to the beach. | voudras ; voudrais ; veuilles
+si + imparfait | the imparfait after si, then the conditionnel. Never -rais after si. | if I had … (but I don't) | Si j'{avais} le temps, j'apprendrais le piano. | If I had the time, I would learn the piano. | aurais ; ai ; aurai
+il faut que + subjonctif | the ils form without -ent + -e, -es, -e, -ions, -iez, -ent. Also after vouloir que. | must, it is necessary that | Il faut que tu {viennes} ce soir. | You have to come tonight. | viens ; viendras ; venir
+venir de + infinitive | venir in the present + de + infinitive | to have just done | Je {viens de finir} mon rapport. | I have just finished my report. | viens finir ; viens à finir ; viens de fini
+je le lui donne | me, te, nous, vous come before le, la, les, and those before lui, leur | it to him, to her, to them | Paul voulait ce livre, je {le lui} ai donné hier. | Paul wanted this book, I gave it to him yesterday. | lui le ; le leur ; la lui
+ce qui / ce que | ce qui is followed by its verb, ce que by a person | what, the thing that | Je ne comprends pas {ce que} tu dis. | I don't understand what you're saying. | ce qui ; que ; quoi
+dont | stands for de + a thing or person: avoir besoin de, parler de, être fier de | of which, of whom, whose | C'est le livre {dont} j'ai besoin. | That's the book I need. | que ; lequel ; où
+celui / celle | celui, celle, ceux, celles + de, qui, que, -ci or -là, never alone | the one, the ones | Ma voiture est plus vieille que {celle} de Paul. | My car is older than Paul's. | celui ; cela ; la
+en + -ant | the nous form without -ons + -ant. Both things are done by the same person. | while doing, by doing | Il écoute la radio {en travaillant}. | He listens to the radio while working. | en travailler ; pendant travaillant ; à travailler
+ne pas + infinitive | both halves stand together in front of the infinitive | not to do | Essaie de {ne pas oublier} ton passeport. | Try not to forget your passport. | n'oublier pas ; pas n'oublier ; ne oublier pas
+être + participle + par | être in the tense you need + a participle that agrees with the subject | to be done (by) | Ce château {a été construit} en 1650. | This castle was built in 1650. | a construit ; a été construite ; est été construit
+ne … que | ne before the verb, que before the thing it limits. It is not a negative. | only | Il {ne reste que} deux places. | There are only two seats left. | ne reste pas ; ne que reste ; ne reste seulement
+# 4
+bien que + subjonctif | bien que and quoique always take the subjunctive | although | Bien qu'il {soit} malade, il travaille. | Although he is ill, he is working. | est ; sera ; être
+pour que + subjonctif | pour + infinitive for the same person, pour que + subjunctive for another one | so that | Parle plus fort pour que tout le monde t'{entende}. | Speak louder so that everyone can hear you. | entend ; entendra ; entendre
+avant de + infinitive | avant de + infinitive for the same person, avant que + subjunctive for another one | before doing | Éteins la lumière avant de {sortir}. | Turn off the light before going out. | sors ; sortant ; sortes
+après avoir / être + participle | après never takes the simple infinitive here | after doing | Après {avoir fini} son travail, elle est rentrée. | After finishing her work, she went home. | finir ; finissant ; être fini
+sois / ait + participle | avoir or être in the subjunctive + participle, after a feeling about the past | (that) someone has done | Je suis content que tu {sois venu}. | I'm glad that you came. | es venu ; aies venu ; étais venu
+réussir à, décider de | learn each verb with à or de: commencer à, apprendre à, but essayer de, décider de | verbs with à or de | Elle a réussi {à} trouver un appartement. | She managed to find a flat. | de ; pour ; en
+faire + infinitive | the two verbs stay together and the participle fait never changes | to have something done | J'{ai fait réparer} ma voiture au garage. | I had my car repaired at the garage. | ai réparé ; ai fait réparée ; ai eu réparé
+les fleurs que tu as offertes | with avoir, the participle agrees only with an object that comes before it | agreement of the participle | Les fleurs que tu m'as {offertes} sont magnifiques. | The flowers you gave me are beautiful. | offert ; offerts ; offrir
+preposition + lequel | lequel, laquelle, lesquels, lesquelles after a preposition, for things | which | C'est la raison pour {laquelle} je suis venu. | That is the reason why I came. | lequel ; quoi ; que
+il a dit que + -rait | “will” in the words that were said becomes the conditionnel | said that … would | Il a dit qu'il {viendrait} le lendemain. | He said that he would come the next day. | viendra ; vient ; vienne
+n'importe + question word | n'importe qui, quoi, où, quand, comment, quel | any … at all | Tu peux m'appeler {n'importe quand}. | You can call me any time. | n'importe où ; n'importe quoi ; quand n'importe
+si + plus-que-parfait | si + avais or étais + participle, then aurais or serais + participle | if … had done | Si j'avais su, je {serais venu} plus tôt. | If I had known, I would have come earlier. | serai venu ; aurais venu ; étais venu
+# 5
+à moins que + subjonctif | always with the subjunctive, and careful French adds ne, which is not a negative | unless | Nous irons à pied, à moins qu'il {ne pleuve}. | We'll walk unless it rains. | pleut ; pleuvra ; ne pleut
+quoi que + subjonctif | written as two words. Quoique in one word means although. | whatever (someone does) | {Quoi que} tu fasses, je te soutiendrai. | Whatever you do, I'll support you. | Quel que ; Ce que ; Quoi qui
+quel que soit | quel agrees with the noun that follows and stands apart from que | whatever … may be | {Quelle que soit} ta décision, je la respecterai. | Whatever your decision is, I'll respect it. | Quel que soit ; Quoi que soit ; Quelque soit
+sans que + subjonctif | sans + infinitive for the same person, sans que + subjunctive for another one | without someone doing | Il est sorti sans que personne ne le {voie}. | He went out without anyone seeing him. | voit ; verra ; voir
+à peine … que | à peine at the start turns verb and subject round, and the second half begins with que | hardly … when | À peine {était-il arrivé} que le téléphone a sonné. | He had hardly arrived when the phone rang. | était arrivé-il ; avait-il arrivé ; était-il arriver
+ayant + participle | ayant or étant + participle, for what was finished before. Mostly in writing. | having done | {Ayant raté} son train, elle est arrivée en retard. | Having missed her train, she arrived late. | Avoir raté ; Étant raté ; Ayant ratant
+aurait + participle (news) | the conditionnel reports something that nobody has confirmed yet | reportedly, is said to have | Selon la presse, le ministre {aurait démissionné}. | According to the press, the minister has reportedly resigned. | serait démissionné ; ait démissionné ; aurait démission
+passé simple | -a, -èrent for -er verbs, -it, -irent or -ut, -urent for others. Only in books and speeches. | did (in stories) | Le roi {mourut} sans enfants. | The king died without children. | mourit ; mourra ; meurut
+d'autant plus que | d'autant plus que + a reason that makes it even stronger | all the more so because | Je suis déçu, {d'autant plus que} tu avais promis. | I'm disappointed, all the more so because you had promised. | autant plus que ; d'autant que plus ; tant plus que

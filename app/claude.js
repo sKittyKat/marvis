@@ -39,6 +39,7 @@ const { copiesTool } = require("./copies");
 const { sortOf, isNoise, alike } = require("./sort");
 const { projectTool } = require("./projects");
 const { pickTool } = require("./choices");
+const { studyTool } = require("./study/study");
 const { versionsTool } = require("./versions");
 const { pricesTool } = require("./prices");
 const { hoursTool } = require("./hours");
@@ -695,6 +696,8 @@ class ClaudePlan extends Subscription {
     this.sheets = new Map();
     // Pictures to choose from, and every version with one.
     this.choices = callbacks.choices;
+    // Lessons, in a window of their own.
+    this.study = callbacks.study;
     this.clips = callbacks.clips;
     this.prices = callbacks.prices;
     this.hours = callbacks.hours;
@@ -741,6 +744,7 @@ class ClaudePlan extends Subscription {
         this.prices?.about(text),
         inTheirs(text),
         this.choices?.about(),
+        this.study?.about(),
         this.clips?.about(text),
         earlier.test(text) && this.versions?.about(this.projects?.fits(text, this.apps?.place || this.apps?.front)?.one.name || ""),
         this.plans?.about(text),
@@ -839,6 +843,8 @@ class ClaudePlan extends Subscription {
     if (reply === "no") return says("Then it stays here.");
     if (reply === "switch" && this.chat?.local) this.own?.change("localMode", false);
     if (reply) return false;
+    const lesson = timed ? undefined : this.study?.instant(text);
+    if (lesson) return says(lesson.trim() || "Okay.", true);
     const own = timed ? undefined : this.own?.instant(text);
     if (own) return says(own);
     const tracked = timed ? undefined : this.hours?.instant(text, { timers: !!this.countdown?.(), project: this.projects?.fits(text, this.apps.place || this.apps.front)?.one.name });
@@ -1196,6 +1202,7 @@ class ClaudePlan extends Subscription {
     if (message.method === "item/tool/call" && message.params.tool === hoursTool.name) return this.replies(message, () => this.hours?.use(message.params.arguments || {}));
     if (message.method === "item/tool/call" && message.params.tool === pickTool.name) return this.replies(message, () => this.offers(message.params.arguments || {}));
     if (message.method === "item/tool/call" && message.params.tool === versionsTool.name) return this.replies(message, () => this.versions?.use(message.params.arguments || {}, { current: this.projects?.fits(this.said_ || "", this.apps?.place || this.apps?.front)?.one.name, show: (items, title) => this.choices?.pick({ title, items, under: "Say “go back to version 3”, or click one." }) }));
+    if (message.method === "item/tool/call" && message.params.tool === studyTool.name) return this.replies(message, () => this.study?.use(message.params.arguments || {}));
     if (message.method === "item/tool/call" && message.params.tool === copiesTool.name) return this.replies(message, () => this.copies?.use(message.params.arguments || {}));
     if (message.method === "item/tool/call" && message.params.tool === jobsTool.name) return this.replies(message, () => (this.apart ? "Only the conversation in the bar does that." : this.jobs?.use(message.params.arguments || {}, { alone: !!this.timed?.() })));
     if (message.method === "item/web/search") return void (this.current?.id === turnId && this.status("Looking it up…"));
@@ -1663,6 +1670,7 @@ class ClaudePlan extends Subscription {
         ...(this.projects?.on() ? [projectTool] : []),
         ...(this.copies?.on() ? [copiesTool] : []),
         ...(this.choices ? [pickTool] : []),
+        ...(this.study ? [studyTool] : []),
         ...(this.prices?.on() ? [pricesTool] : []),
         ...(this.hours?.on() ? [hoursTool] : []),
         ...(this.versions?.on() ? [versionsTool] : []),

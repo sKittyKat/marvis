@@ -194,8 +194,56 @@ class World {
     this.child = this.ready = undefined;
     child?.kill();
   }
+  // Makes the sound already while it's still too early to speak. If something
+  // else is said instead, nobody ever hears it.
+  prepare(text, lang, sid) {
+    const key = [text, lang, sid].join("|");
+    if (this.early?.key === key) return;
+    this.forget();
+    const stopped = new AbortController();
+    const early = (this.early = { key, stopped, sounds: [] });
+    (async () => {
+      try {
+        for await (const sound of this.fresh(text, lang, sid, stopped.signal)) {
+          early.sounds.push(sound);
+          early.next?.();
+        }
+      } catch (error) {
+        early.error = error;
+      }
+      early.done = true;
+      early.next?.();
+    })();
+  }
+  forget() {
+    this.early?.stopped.abort();
+    this.early = undefined;
+  }
+  async *say(text, lang, sid, stopped, speed) {
+    if (speed) return yield* this.fresh(text, lang, sid, stopped, speed);
+    const { early } = this;
+    if (early?.key !== [text, lang, sid].join("|") || early.error) {
+      this.forget();
+      return yield* this.fresh(text, lang, sid, stopped);
+    }
+    this.early = undefined;
+    const stop = () => early.stopped.abort();
+    stopped.addEventListener("abort", stop, { once: true });
+    if (stopped.aborted) stop();
+    try {
+      for (let i = 0; ; ) {
+        if (i < early.sounds.length) yield early.sounds[i++];
+        else if (early.error) throw early.error;
+        else if (early.done) return;
+        else await new Promise((resolve) => (early.next = resolve));
+      }
+    } finally {
+      stopped.removeEventListener("abort", stop);
+      stop();
+    }
+  }
   // The sound of the words, piece by piece, as soon as each is made.
-  async *say(text, lang, sid, stopped) {
+  async *fresh(text, lang, sid, stopped, speed) {
     const id = this.next++;
     const heard = [];
     let wake;
@@ -214,7 +262,7 @@ class World {
     stopped.addEventListener("abort", stop, { once: true });
     try {
       stopped.throwIfAborted();
-      child.postMessage({ id, text: spoken(text, lang), lang, sid });
+      child.postMessage({ id, text: spoken(text, lang), lang, sid, speed });
       for (;;) {
         if (!heard.length) await new Promise((resolve) => (wake = resolve));
         const message = heard.shift();

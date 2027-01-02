@@ -1,0 +1,55 @@
+# 1
+noun + saya | thing + owner, with nothing between them | my, your, his | {Rumah saya} dekat dari sini. | My house is near here. | Saya rumah ; Rumah punya ; Rumahnya saya
+noun + ini / itu | ini and itu come after the noun | this / that | {Buku ini} bagus sekali. | This book is very good. | Buku itu ; Buku yang ; Buku adalah
+noun + adjective | the adjective comes after its noun | describing things | Mereka tinggal di {rumah besar}. | They live in a big house. | besar rumah ; rumah adalah besar ; besar yang rumah
+tidak | tidak + verb or adjective | not, don't | Saya {tidak} minum kopi. | I don't drink coffee. | bukan ; jangan ; belum
+bukan | bukan + noun | not (a teacher, a cat …) | Dia {bukan} guru. | She is not a teacher. | tidak ; jangan ; tanpa
+ada | ada + thing, often with di + place | there is, there are | {Ada} dua kamar di rumah ini. | There are two rooms in this house. | Adalah ; Punya ; Di
+di, ke, dari | di for being in a place, ke for going to it, dari for coming from it | at, to, from | Ibu pergi {ke} pasar. | Mum went to the market. | di ; dari ; pada
+Apakah | Apakah + sentence, and nothing else changes | makes a yes/no question | {Apakah} Anda orang Indonesia? | Are you Indonesian? | Siapa ; Mana ; Kapan
+di mana | di mana for where something is, ke mana for where someone is going | where | {Di mana} Anda tinggal? | Where do you live? | Ke mana ; Dari mana ; Kapan
+kita / kami | kita includes the person you're talking to, kami leaves them out | we | Ayo, {kita} makan bersama! | Come on, let's eat together! | kami ; mereka ; saya
+sudah | sudah + verb, as the verb itself never changes for time | already, have done | Saya {sudah} makan. | I have already eaten. | belum ; akan ; sedang
+belum | belum + verb | not yet | Dia {belum} menikah. | He isn't married yet. | sudah ; jangan ; bukan
+akan | akan + verb | will | Besok kami {akan} pergi ke Bandung. | Tomorrow we will go to Bandung. | sudah ; telah ; pernah
+jangan | jangan + verb | don't (do that) | {Jangan} buka pintu itu! | Don't open that door! | Tidak ; Bukan ; Belum
+word said twice | noun-noun, but not after a number or banyak | plural | {Anak-anak} bermain di taman. | The children are playing in the park. | Beranak ; Anakan ; Anak-anakan
+
+# 2
+sedang | sedang + verb | be doing right now | Ayah {sedang} tidur. | Dad is sleeping. | sudah ; belum ; akan
+pernah | pernah + verb, and belum pernah for never | have (ever) done | Saya {pernah} pergi ke Bali. | I have been to Bali before. | akan ; belum ; sedang
+orang, ekor, buah | number + counting word + noun: orang for people, ekor for animals, buah for things | counting things | Saya punya dua {ekor} kucing. | I have two cats. | orang ; buah ; lembar
+ber- | ber- + root, mostly for verbs with no object | do, have, be (-ing) | Mereka {bermain} bola di lapangan. | They play football on the field. | dimainkan ; permainan ; pemain
+me- (active) | me- + root, when the subject does something to an object | do something to something | Ibu {memasak} nasi di dapur. | Mum is cooking rice in the kitchen. | dimasak ; termasak ; masakan
+meny-, men-, mem-, meng- | the sound after me- changes: tulis gives menulis, sapu gives menyapu | me- before different sounds | Dia {menulis} surat. | He is writing a letter. | mentulis ; ditulis ; penulis
+di- (passive) | di- + root + oleh + who does it. Written as one word, unlike di for a place | be done (by) | Surat ini {ditulis} oleh Budi. | This letter was written by Budi. | menulis ; penulis ; bertulis
+yang | noun + yang + description | who, which, that | Orang {yang} memakai topi itu paman saya. | The person wearing the hat is my uncle. | siapa ; apa ; dengan
+boleh | boleh + verb, and tidak boleh for what is forbidden | may, be allowed to | Di sini tidak {boleh} merokok. | You are not allowed to smoke here. | harus ; mau ; perlu
+lebih … daripada | lebih + adjective + daripada | more … than | Jakarta {lebih} besar daripada Bandung. | Jakarta is bigger than Bandung. | paling ; sangat ; sama
+paling | paling + adjective, or ter- + adjective | the most, -est | Gunung ini {paling tinggi} di Jawa. | This mountain is the highest in Java. | lebih tinggi ; sangat tinggi ; tinggi sekali
+karena | result + karena + reason | because | Saya tidak datang {karena} sakit. | I didn't come because I was ill. | tetapi ; supaya ; jadi
+kalau | kalau + condition, then the result | if, when | {Kalau} hujan, kami tidak pergi. | If it rains, we won't go. | Supaya ; Tetapi ; Atau
+
+# 3
+pe- (person) | pe- or pen- + root | the one who does it | Kakek saya seorang {petani}. | My grandfather is a farmer. | bertani ; pertanian ; tanian
+ke- … -an (noun) | ke- + adjective or root + -an | -ness, -ity, -th | Merokok merusak {kesehatan}. | Smoking damages your health. | sehat ; menyehatkan ; penyehat
+pe- … -an | pem-, pen- or peng- + root + -an | the act of doing | {Pembangunan} jembatan itu selesai tahun lalu. | The building of that bridge was finished last year. | Pembangun ; Membangun ; Terbangun
+-i | me- + root + -i, when the object is a place or person the action goes to | do … to, at (someone) | Kami akan {mengunjungi} nenek besok. | We will visit Grandma tomorrow. | berkunjung ; dikunjungi ; kunjungan
+-kan (for someone) | root + -kan + person + thing | do something for someone | Tolong {ambilkan} saya segelas air. | Please get me a glass of water. | mengambil ; diambil ; terambil
+ter- (by accident) | ter- + root, for something nobody meant to do | accidentally | Maaf, bukumu {terbawa} oleh saya kemarin. | Sorry, I took your book by accident yesterday. | membawa ; bawaan ; berbawa
+ke- … -an (bad luck) | ke- + root + -an, for something unpleasant that happens to you | be caught, hit by | Dia {kehujanan} di jalan. | He got caught in the rain on the way. | hujan ; menghujani ; penghujan
+object + saya + root | thing + saya, kamu or kami + bare verb, without me- or di- | (that book) I have read | Buku itu sudah saya {baca}. | I have already read that book. | membaca ; dibaca ; bacaan
+sejak | sejak + the moment it began | since | Saya tinggal di sini {sejak} tahun 2015. | I have lived here since 2015. | selama ; sampai ; ketika
+supaya / agar | action + supaya or agar + aim | so that | Bicaralah pelan {supaya} bayi tidak bangun. | Speak quietly so that the baby doesn't wake up. | karena ; meskipun ; sejak
+meskipun | meskipun + fact, then tetap + what happens all the same | although | {Meskipun} hujan, mereka tetap bermain. | Although it was raining, they kept on playing. | Karena ; Supaya ; Sehingga
+
+# 4
+me- … -kan (make) | me- + adjective or root + -kan | make someone feel, cause to | Berita itu {mengejutkan} semua orang. | The news surprised everyone. | terkejut ; dikejutkan ; kejutan
+memper- | memper- + root, often with -i or -kan | make (more) so | Pemerintah akan {memperbaiki} jalan itu. | The government will repair that road. | membaik ; berbaik ; diperbaiki
+ber- … -an | ber- + root + -an | do to each other | Mereka {bersalaman} sebelum pulang. | They shook hands with each other before going home. | disalami ; menyalami ; penyalaman
+se- … -nya | se- + adjective + -nya | as … as possible | Datanglah {secepatnya}. | Come as soon as possible. | tercepat ; percepat ; kecepatan
+question word + pun | kapan, siapa, apa or di mana + pun, written apart | any, -ever | Saya siap membantu {kapan pun}. | I'm ready to help at any time. | kapan-kapan ; kapankah ; sekapan
+sehingga | cause + sehingga + result | so (that), with the result that | Ombaknya besar {sehingga} kami tidak berani berenang. | The waves were so big that we didn't dare to swim. | supaya ; meskipun ; sejak
+semakin … semakin … | semakin + first change, semakin + second change | the more … the more … | Semakin banyak kamu membaca, {semakin} luas pengetahuanmu. | The more you read, the wider your knowledge. | banyak ; paling ; sangat
+tidak hanya … tetapi juga | tidak hanya + first point, tetapi juga + second point | not only … but also … | Dia tidak hanya pintar, {tetapi juga} rajin. | He is not only clever but also hard-working. | atau juga ; karena juga ; supaya juga
+seandainya | seandainya + something that isn't so, then akan + result | if (only), supposing | {Seandainya} saya kaya, saya akan keliling dunia. | If I were rich, I would travel around the world. | Walaupun ; Sehingga ; Sejak

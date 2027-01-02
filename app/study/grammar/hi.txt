@@ -1,0 +1,55 @@
+# 1
+हूँ, है, हो, हैं | the verb comes last: मैं … हूँ, वह … है, तुम … हो, हम and आप … हैं | am, is, are | मैं छात्र {हूँ}। | I am a student. | है ; हैं ; हो
+बड़ा, बड़ी, बड़े | the adjective ends in -ा for masculine, -ी for feminine, -े for masculine plural | adjective endings | यह {बड़ा} घर है। | This is a big house. | बड़ी ; बड़े ; बड़ों
+मेरा, मेरी, मेरे | the word for “my” takes the gender of the thing or person, not of the speaker | my | {मेरी} बहन डॉक्टर है। | My sister is a doctor. | मेरा ; मुझे ; मैं
+का, की, के | owner + का, की or के + thing, and it agrees with the thing | 's, of | यह राम {की} किताब है। | This is Ram's book. | का ; के ; को
+plural of nouns | लड़का becomes लड़के, लड़की becomes लड़कियाँ, किताब becomes किताबें | more than one | मेज़ पर दो {किताबें} हैं। | There are two books on the table. | किताब ; किताबों ; किताबी
+में, पर | place + में or पर, after the noun and not before it | in, at, on | बच्चे स्कूल {में} हैं। | The children are at school. | को ; से ; का
+-ा to -े before में, पर, को | a masculine noun in -ा changes to -े before a word like में, पर or को | noun before a postposition | {कमरे} में कोई नहीं है। | There is nobody in the room. | कमरा ; कमरों ; कमरी
+मेरे पास … है | person + के पास (मेरे पास) + thing + है | I have (a thing) | {मेरे पास} एक गाड़ी है। | I have a car. | मुझे ; मैं ; मुझमें
+मुझे … चाहिए | the person takes को (मुझे, आपको) + thing + चाहिए | I need, I want | {मुझे} पानी चाहिए। | I need some water. | मैं ; मेरा ; मैंने
+क्या at the start | क्या + sentence, and nothing else changes | makes a yes/no question | {क्या} आप हिंदी बोलते हैं? | Do you speak Hindi? | कौन ; कैसे ; कहाँ
+कहाँ, कब, कैसे | the question word stands right before the verb | where, when, how | आप {कहाँ} रहते हैं? | Where do you live? | क्या ; कब ; कौन
+-ता है, -ती है | stem + -ता, -ती or -ते + है, for what someone does regularly | does (every day) | मेरी माँ हर दिन दूध {पीती है}। | My mother drinks milk every day. | पीता है ; पीते हैं ; पीती हूँ
+नहीं | नहीं goes right before the verb, and है is often left out | not, don't | मैं मांस {नहीं} खाता। | I don't eat meat. | मत ; बिना ; कोई
+रहा है, रही है | stem + रहा, रही or रहे + है | be doing right now | बच्चा कमरे में {सो रहा है}। | The child is sleeping in the room. | सो रही है ; सो रहे हैं ; सोना है
+-इए | stem + -इए, for someone you call आप | please do … | कृपया यहाँ {बैठिए}। | Please sit here. | बैठता ; बैठा ; बैठकर
+
+# 2
+था, थी, थे | like है but for the past, and it agrees with the subject | was, were | कल मौसम अच्छा {था}। | The weather was good yesterday. | है ; थी ; थे
+past: गया, गई, गए | stem + -ा, -ी or -े, agreeing with the subject when there is no object | went, came, sat … | सीता कल दिल्ली {गई}। | Sita went to Delhi yesterday. | गया ; गए ; जाती
+ने | subject + ने when a verb with an object is in the past | marks the doer in the past | {मैंने} दो आम खाए। | I ate two mangoes. | मैं ; मुझे ; मुझको
+verb agrees with the object | after ने the verb takes the gender and number of the object, not of the doer | (he) ate, read, bought … | राम ने दो रोटियाँ {खाईं}। | Ram ate two rotis. | खाया ; खाए ; खाई
+-ता था | stem + -ता, -ती or -ते + था, थी or थे | used to | मैं बचपन में यहाँ {खेलता था}। | I used to play here as a child. | खेलता हूँ ; खेलूँगा ; खेलना था
+-एगा, -एँगे | stem + -ऊँगा, -एगा, -ओगे, -एँगे, ending in -ी for women | will | हम अगले हफ़्ते {आएँगे}। | We will come next week. | आएगा ; आए ; आते थे
+सकना | stem + सकता हूँ, सकती है … | can, be able to | मैं तैर {सकता हूँ}। | I can swim. | चाहता हूँ ; सकना है ; सकते हैं
+-ना चाहना | infinitive in -ना + चाहता हूँ | want to | मैं हिंदी {सीखना} चाहता हूँ। | I want to learn Hindi. | सीख ; सीखता ; सीखने
+मुझे … -ना है | person with को (मुझे) + infinitive in -ना + है | have to, be going to | मुझे अब घर {जाना है}। | I have to go home now. | जाता है ; जाना हूँ ; जाता हूँ
+से … (comparing) | A + B + से + adjective, and the adjective doesn't change | more … than | राम श्याम {से} लंबा है। | Ram is taller than Shyam. | को ; में ; का
+मुझे … लगना | the feeling is the subject: मुझे ठंड, भूख or डर + लगना | feel (cold, hungry, afraid) | मुझे ठंड {लग} रही है। | I'm feeling cold. | कर ; दे ; चल
+मत | मत + command | don't | यहाँ शोर {मत} करो। | Don't make noise here. | बिना ; कोई ; क्या
+-कर | stem + -कर, for what the same person did first | having done, and then | वह {नहाकर} स्कूल गया। | He had a bath and then went to school. | नहाना ; नहाता ; नहाया
+
+# 3
+ने … -ा है | subject + ने + past form + है | have done | क्या आपने ताजमहल {देखा है}? | Have you seen the Taj Mahal? | देखी है ; देखते हैं ; देखेंगे
+चुकना | stem + चुका, चुकी or चुके + हूँ, है … and no ने | have already done | मैं खाना {खा चुका} हूँ। | I have already eaten. | खाया चुका ; खाने चुका ; खा रहा
+-ने लगना | verb in -ने + लगा, लगी or लगे | start to | अचानक बारिश {होने} लगी। | Suddenly it started to rain. | होना ; होती ; हो
+stem + देना / लेना | stem + देना when it's done for someone else, लेना for yourself | do (for someone, for oneself) | मेरे लिए दरवाज़ा {खोल दो}। | Open the door for me. | खोल लो ; खोल जाओ ; खोल पड़ो
+जब … तब … | जब + clause + तब or तो + clause. कब is only for questions | when | {जब} मैं घर पहुँचा, तब बारिश हो रही थी। | When I got home, it was raining. | कब ; अब ; अगर
+अगर … तो … | अगर + condition + तो + result, and तो stays | if … then … | अगर बारिश हुई, {तो} हम नहीं जाएँगे। | If it rains, we won't go. | क्योंकि ; लेकिन ; ताकि
+जो … वह … | जो + noun + clause, then वह + the main part | the one who, which | {जो} लड़का वहाँ खड़ा है, वह मेरा भाई है। | The boy who is standing there is my brother. | कौन ; जिस ; किस
+जिस + postposition | जो becomes जिस (जिन for many) before a noun with में, को, से … | in which, to whom | {जिस} घर में मैं रहता हूँ, वह पुराना है। | The house I live in is old. | जो ; किस ; जिन
+चाहना कि + -ए, -ओ | चाहना कि + person + stem with -ऊँ, -ए, -ओ or -एँ | want someone to do | मैं चाहता हूँ कि तुम यहाँ {रहो}। | I want you to stay here. | रहते हो ; रहना ; रहोगे
+-ा जाना (passive) | past form + जाता है, गया …, agreeing with the thing | is done, was done | यहाँ हिंदी {बोली जाती है}। | Hindi is spoken here. | बोलती है ; बोला जाता है ; बोल जाती है
+-ाना, -लाना | a longer stem for making it happen: खाना eat, खिलाना feed | make or help someone do | माँ बच्चे को खाना {खिलाती है}। | The mother feeds the child. | खाती है ; खिलती है ; खाता है
+
+# 4
+अगर … -ता, तो … -ता | both parts take -ता, -ती or -ते, with no है or था | if … had …, would have … | अगर तुम आते, तो मुझे ख़ुशी {होती}। | If you had come, I would have been happy. | होगी ; हुई ; होनी
+होगा (guess) | past form or -ता form + होगा, होगी or होंगे | must (be, have) | वह अब तक घर पहुँच गया {होगा}। | He must have got home by now. | होगी ; होना ; थी
+-वाना | verb with -वा-, and the person who does the work takes से | have something done | मैंने दर्ज़ी से कुर्ता {सिलवाया}। | I had the tailor sew me a kurta. | सिया ; सिला ; सीता
+मुझसे नहीं … जाता | person + से + नहीं + past form + जाता | just can't (bear to) | मुझसे इतना तीखा खाना नहीं {खाया जाता}। | I just can't eat food this spicy. | खाता ; खा सकता ; खाना जाता
+हुआ, हुई, हुए | past form + हुआ, like an adjective before the noun | (lying, written, broken) … | मेज़ पर {रखी हुई} किताब मेरी है। | The book lying on the table is mine. | रखती हुई ; रखा हुआ ; रखकर
+जैसे ही | जैसे ही + clause, then what happens at once | as soon as | {जैसे ही} ट्रेन रुकी, लोग उतरने लगे। | As soon as the train stopped, people began to get off. | हालाँकि ; चाहे ; ताकि
+ताकि | ताकि + clause with -ए, -ओ or -एँ, and न for not | so that | धीरे बोलो ताकि बच्चा न {जागे}। | Speak softly so that the child doesn't wake up. | जागता है ; जागना ; जागा
+के बावजूद | noun + के बावजूद | in spite of | बारिश {के बावजूद} मैच हुआ। | The match took place in spite of the rain. | के कारण ; के बिना ; के बजाय
+न केवल … बल्कि … भी | न केवल + first point, बल्कि + second point + भी | not only … but also … | वह न केवल गाता है, {बल्कि} नाचता भी है। | He not only sings but also dances. | क्योंकि ; ताकि ; वरना

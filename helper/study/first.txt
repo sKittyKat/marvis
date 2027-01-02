@@ -1,0 +1,81 @@
+hello|goodbye|yes|no|please|thank you|sorry|I|you
+yue|你好=nei5 hou2|再見=zoi3 gin3|係=hai6|唔係=m4 hai6|唔該=m4 goi1|多謝=do1 ze6|對唔住=deoi3 m4 zyu6|我=ngo5|你=nei5
+es|hola|adiós|sí|no|por favor|gracias|perdón|yo|tú
+fr|bonjour|au revoir|oui|non|s'il vous plaît|merci|pardon|je|tu
+de|hallo|tschüss|ja|nein|bitte|danke|Entschuldigung|ich|du
+it|ciao|arrivederci|sì|no|per favore|grazie|scusa|io|tu
+pt|olá|tchau|sim|não|por favor|obrigado|desculpe|eu|você
+nl|hallo|tot ziens|ja|nee|alstublieft|dank je|sorry|ik|jij
+en|hello|goodbye|yes|no|please|thank you|sorry|I|you
+id|halo|sampai jumpa|ya|tidak|tolong|terima kasih|maaf|saya|kamu
+ms|helo|selamat tinggal|ya|tidak|tolong|terima kasih|maaf|saya|awak
+tl|kumusta|paalam|oo|hindi|pakiusap|salamat|paumanhin|ako|ikaw
+vi|xin chào|tạm biệt|vâng|không|làm ơn|cảm ơn|xin lỗi|tôi|bạn
+th|สวัสดี=sà-wàt-dii|ลาก่อน=laa gɔ̀ɔn|ใช่=châi|ไม่=mâi|กรุณา=gà-rú-naa|ขอบคุณ=kɔ̀ɔp-kun|ขอโทษ=kɔ̌ɔ-tôot|ฉัน=chǎn|คุณ=kun
+km|សួស្តី=suostei|លាហើយ=lea haey|បាទ=baat|ទេ=tee|សូម=soum|អរគុណ=arkoun|សុំទោស=som tous|ខ្ញុំ=khnhom|អ្នក=neak
+lo|ສະບາຍດີ=sabaidi|ລາກ່ອນ=la kon|ແມ່ນ=maen|ບໍ່=bo|ກະລຸນາ=kaluna|ຂອບໃຈ=khop chai|ຂໍໂທດ=kho thot|ຂ້ອຍ=khoi|ເຈົ້າ=chao
+my|မင်္ဂလာပါ=mingalaba|နှုတ်ဆက်ပါတယ်=hnoutsetpadeh|ဟုတ်ကဲ့=houtkeh|မဟုတ်ဘူး=mahoutbu|ကျေးဇူးပြုပြီး=kyezupyupyi|ကျေးဇူးတင်ပါတယ်=kyezutinpadeh|တောင်းပန်ပါတယ်=taungbanpadeh|ကျွန်တော်=kyundaw|ခင်ဗျား=khamya
+ru|привет=privét|до свидания=do svidánija|да=da|нет=net|пожалуйста=požálujsta|спасибо=spasíbo|извините=izviníte|я=ja|ты=ty
+uk|привіт=pryvít|до побачення=do pobáčennja|так=tak|ні=ni|будь ласка=bud láska|дякую=djákuju|вибачте=výbačte|я=ja|ти=ty
+be|прывітанне=pryvitánnje|да пабачэння=da pabačénnja|так=tak|не=nje|калі ласка=kalí láska|дзякуй=dzjákuj|прабачце=prabáčce|я=ja|ты=ty
+bg|здравей=zdravéj|довиждане=dovíždane|да=da|не=ne|моля=mólja|благодаря=blagodarjá|съжалявам=sǎžaljávam|аз=az|ти=ti
+mk|здраво=zdravo|довидување=doviduvanje|да=da|не=ne|те молам=te molam|благодарам=blagodaram|извини=izvini|јас=jas|ти=ti
+mn|сайн байна уу=sain baina uu|баяртай=bayartai|тийм=tiim|үгүй=ügüi|гуйя=guiya|баярлалаа=bayarlalaa|уучлаарай=uuchlaarai|би=bi|чи=chi
+kk|сәлем=sälem|сау бол=sau bol|иә=iä|жоқ=joq|өтінемін=ötinemin|рақмет=raqmet|кешіріңіз=keşiriñiz|мен=men|сен=sen
+ky|салам=salam|жакшы кал=jakşı kal|ооба=ooba|жок=jok|суранам=suranam|рахмат=rahmat|кечиресиз=keçiresiz|мен=men|сен=sen
+tg|салом=salom|хайр=xayr|ҳа=ha|не=ne|лутфан=lutfan|раҳмат=rahmat|бубахшед=bubaxşed|ман=man|ту=tu
+pl|cześć|do widzenia|tak|nie|proszę|dziękuję|przepraszam|ja|ty
+cs|ahoj|na shledanou|ano|ne|prosím|děkuji|promiňte|já|ty
+sk|ahoj|dovidenia|áno|nie|prosím|ďakujem|prepáčte|ja|ty
+sl|živjo|nasvidenje|da|ne|prosim|hvala|oprostite|jaz|ti
+sh|bok|doviđenja|da|ne|molim|hvala|oprostite|ja|ti
+hu|szia|viszontlátásra|igen|nem|kérem|köszönöm|bocsánat|én|te
+ro|salut|la revedere|da|nu|te rog|mulțumesc|scuze|eu|tu
+sq|përshëndetje|mirupafshim|po|jo|të lutem|faleminderit|më fal|unë|ti
+el|γεια σου=yia sou|αντίο=adío|ναι=ne|όχι=óchi|παρακαλώ=parakaló|ευχαριστώ=efcharistó|συγγνώμη=signómi|εγώ=egó|εσύ=esí
+la|salve|vale|ita|non|quaeso|gratias tibi ago|ignosce|ego|tu
+ca|hola|adeu|sí|no|si us plau|gràcies|perdó|jo|tu
+gl|ola|adeus|si|non|por favor|grazas|perdón|eu|ti
+eu|kaixo|agur|bai|ez|mesedez|eskerrik asko|barkatu|ni|zu
+oc|bonjorn|al reveire|òc|non|se vos plai|mercés|perdon|ieu|tu
+ast|hola|adiós|sí|non|por favor|gracies|perdona|yo|tu
+sv|hej|hej då|ja|nej|snälla|tack|förlåt|jag|du
+nb|hei|ha det|ja|nei|vær så snill|takk|unnskyld|jeg|du
+nn|hei|ha det|ja|nei|ver så snill|takk|orsak|eg|du
+da|hej|farvel|ja|nej|vær så venlig|tak|undskyld|jeg|du
+is|halló|bless|já|nei|gjörðu svo vel|takk|fyrirgefðu|ég|þú
+fo|hey|farvæl|ja|nei|ger so væl|takk|orsaka|eg|tú
+fi|hei|näkemiin|kyllä|ei|ole hyvä|kiitos|anteeksi|minä|sinä
+et|tere|head aega|jah|ei|palun|aitäh|vabandust|mina|sina
+lv|sveiki|uz redzēšanos|jā|nē|lūdzu|paldies|atvainojiet|es|tu
+lt|labas|viso gero|taip|ne|prašau|ačiū|atsiprašau|aš|tu
+ga|dia duit|slán|sea|ní hea|le do thoil|go raibh maith agat|tá brón orm|mé|tú
+gd|halò|mar sin leat|tha|chan eil|mas e do thoil e|tapadh leat|tha mi duilich|mi|thu
+cy|helo|hwyl fawr|ie|na|os gwelwch yn dda|diolch|mae'n ddrwg gen i|fi|ti
+af|hallo|totsiens|ja|nee|asseblief|dankie|jammer|ek|jy
+lb|moien|äddi|jo|nee|wann ech gelift|merci|pardon|ech|du
+yi|שלום=sholem|זײַ געזונט=zay gezunt|יאָ=yo|נײן=neyn|ביטע=bite|אַ דאַנק=a dank|אַנטשולדיקט=antshuldikt|איך=ikh|דו=du
+tr|merhaba|hoşça kal|evet|hayır|lütfen|teşekkür ederim|özür dilerim|ben|sen
+az|salam|sağ ol|bəli|xeyr|zəhmət olmasa|təşəkkür edirəm|bağışlayın|mən|sən
+uz|salom|xayr|ha|yoʻq|iltimos|rahmat|kechirasiz|men|sen
+tk|salam|hoş gal|hawa|ýok|haýyş edýärin|sag boluň|bagyşlaň|men|sen
+ar|مَرْحَبًا=marḥaban|مَعَ السَّلَامَة=maʿa s-salāma|نَعَم=naʿam|لَا=lā|مِنْ فَضْلِك=min faḍlik|شُكْرًا=shukran|آسِف=ʾāsif|أَنَا=ʾanā|أَنْتَ=ʾanta
+fa|سلام=salâm|خداحافظ=xodâhâfez|بله=bale|نه=na|لطفاً=lotfan|ممنون=mamnun|ببخشید=bebaxšid|من=man|تو=to
+ur|سلام=salām|خدا حافظ=xudā hāfiz|ہاں=hā̃|نہیں=nahī̃|براہ کرم=barāh-e karam|شکریہ=śukriya|معاف کیجیے=muāf kījiye|میں=ma͠i|آپ=āp
+ps|سلام=salām|په مخه دې ښه=pə məxa de xa|هو=ho|نه=na|مهرباني=mehrabāni|مننه=manana|بخښنه=baxəna|زه=zə|ته=tə
+ug|سالام=salam|خەير خوش=xeyr xosh|ھەئە=he'e|ياق=yaq|مەرھەمەت=merhemet|رەھمەت=rehmet|كەچۈرۈڭ=kechürüng|مەن=men|سەن=sen
+he|שלום=shalom|להתראות=lehitra'ot|כן=ken|לא=lo|בבקשה=bevakasha|תודה=toda|סליחה=slikha|אני=ani|אתה=ata
+hi|नमस्ते=namaste|अलविदा=alvidā|हाँ=hā̃|नहीं=nahī̃|कृपया=kṛpyā|धन्यवाद=dhanyavād|माफ़ कीजिए=māf kījie|मैं=ma͠i|तुम=tum
+mr|नमस्कार=namaskār|निरोप=nirop|हो=ho|नाही=nāhī|कृपया=kṛpayā|धन्यवाद=dhanyavād|माफ करा=māph karā|मी=mī|तू=tū
+sa|नमस्ते=namaste|पुनर्मिलामः=punarmilāmaḥ|आम्=ām|न=na|कृपया=kṛpayā|धन्यवादः=dhanyavādaḥ|क्षम्यताम्=kṣamyatām|अहम्=aham|त्वम्=tvam
+bn|নমস্কার=nomoskar|বিদায়=biday|হ্যাঁ=hæ̃|না=na|দয়া করে=dôya kore|ধন্যবাদ=dhonnobad|দুঃখিত=dukkhito|আমি=ami|তুমি=tumi
+ta|வணக்கம்=vaṇakkam|போய் வருகிறேன்=pōy varukiṟēṉ|ஆம்=ām|இல்லை=illai|தயவுசெய்து=tayavuceytu|நன்றி=naṉṟi|மன்னிக்கவும்=maṉṉikkavum|நான்=nāṉ|நீ=nī
+te|నమస్కారం=namaskāraṁ|వెళ్ళొస్తాను=veḷḷostānu|అవును=avunu|కాదు=kādu|దయచేసి=dayacēsi|ధన్యవాదాలు=dhanyavādālu|క్షమించండి=kṣamin̄caṇḍi|నేను=nēnu|నువ్వు=nuvvu
+ml|നമസ്കാരം=namaskāraṁ|വിട=viṭa|അതെ=ate|ഇല്ല=illa|ദയവായി=dayavāyi|നന്ദി=nandi|ക്ഷമിക്കണം=kṣamikkaṇaṁ|ഞാൻ=ñāṉ|നീ=nī
+ka|გამარჯობა=gamarjoba|ნახვამდის=nakhvamdis|დიახ=diakh|არა=ara|გთხოვთ=gtkhovt|გმადლობთ=gmadlobt|ბოდიში=bodishi|მე=me|შენ=shen
+hy|բարև=barev|ցտեսություն=ts'tesut'yun|այո=ayo|ոչ=voch'|խնդրում եմ=khndrum em|շնորհակալություն=shnorhakalut'yun|ներողություն=neroghut'yun|ես=yes|դու=du
+sw|habari|kwaheri|ndiyo|hapana|tafadhali|asante|samahani|mimi|wewe
+mi|kia ora|haere rā|āe|kāo|tēnā koa|ngā mihi|aroha mai|ahau|koe
+mt|bonġu|saħħa|iva|le|jekk jogħġbok|grazzi|skużani|jien|int
+kmr|silav|bi xatirê te|erê|na|ji kerema xwe|spas|bibore|ez|tu
+eo|saluton|ĝis revido|jes|ne|bonvolu|dankon|pardonu|mi|vi

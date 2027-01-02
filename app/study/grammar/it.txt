@@ -1,0 +1,70 @@
+# 1
+il / la | il for masculine words, la for feminine ones. Both become l' before a vowel. | the | Dov'è {la} stazione? | Where is the station? | il ; le ; lo
+lo / gli | for masculine words that begin with z, gn, ps or s + consonant. The plural is gli. | the (before z, s + consonant) | {Lo} zaino è sotto il tavolo. | The rucksack is under the table. | Il ; La ; Gli
+i / le + plural | -o becomes -i, -a becomes -e, -e becomes -i. The article is i, gli or le. | the (more than one) | {I libri} sono sul tavolo. | The books are on the table. | Le libri ; I libro ; Gli libri
+un / uno / una | un for most masculine words, uno before z or s + consonant, una for feminine words | a, an | Vorrei {un} caffè, per favore. | I'd like a coffee, please. | uno ; una ; un'
+essere | sono, sei, è, siamo, siete, sono | to be | Noi {siamo} di Roma. | We are from Rome. | siete ; abbiamo ; sono
+avere | ho, hai, ha, abbiamo, avete, hanno. Also for age, hunger, thirst and being right. | to have | {Ho} fame, mangiamo qualcosa. | I'm hungry, let's eat something. | Sono ; Sto ; Ha
+verbs in -are | -o, -i, -a, -iamo, -ate, -ano | present of verbs like parlare | Loro {parlano} tre lingue. | They speak three languages. | parlono ; parlate ; parla
+verbs in -ere / -ire | -o, -i, -e, -iamo, -ono. You plural is -ete with -ere and -ite with -ire. | present of verbs like vivere, dormire | Mio fratello {vive} a Milano. | My brother lives in Milan. | viva ; vivono ; vivi
+non + verb | non goes right before the verb. no is only the answer “no”. | not, don't, doesn't | Marco {non mangia} carne. | Marco doesn't eat meat. | mangia non ; non mangiare ; no mangia
+c'è / ci sono | c'è for one thing, ci sono for more | there is, there are | In frigo {ci sono} due uova. | There are two eggs in the fridge. | c'è ; sono ci ; ci è
+adjective endings | -o, -a, -i, -e like the noun. Adjectives in -e only change to -i. | describing things | La macchina {rossa} è di Giulia. | The red car is Giulia's. | rosso ; rosse ; rossi
+il mio / la mia | article + possessive. Without the article for one close relative: mia madre. | my | {La mia} casa è piccola. | My house is small. | Il mio ; La mio ; Le mie
+al, del, nel, sul | a, di, da, in, su join with the article: a + il = al, di + il = del, in + il = nel | to the, of the, in the, on the | Domenica andiamo {al} mare. | We're going to the seaside on Sunday. | a il ; nel ; dal
+mi piace / mi piacciono | piace for one thing or a verb, piacciono for several | I like | {Mi piacciono} i gatti. | I like cats. | Mi piace ; Io piaccio ; Mi piaccio
+dovere, potere, volere | devo, posso, voglio + infinitive, with nothing in between | must, can, to want to | Oggi {devo lavorare} fino a tardi. | I have to work late today. | devo lavoro ; devo a lavorare ; devo di lavorare
+mi alzo | mi, ti, si, ci, vi, si before the verb, for what you do to yourself | to get up, to wash, and so on | La mattina {mi alzo} alle sette. | I get up at seven in the morning. | alzo ; si alzo ; mi alzare
+# 2
+passato prossimo with avere | ho, hai, ha, abbiamo, avete, hanno + participle: -ato, -uto, -ito | did, have done | Ieri {ho comprato} un paio di scarpe. | I bought a pair of shoes yesterday. | sono comprato ; ho comprare ; compro
+passato prossimo with essere | verbs of going, staying and changing take essere. The participle agrees with the person. | went, came, stayed | Maria {è andata} a casa. | Maria went home. | ha andato ; è andato ; ha andata
+fatto, letto, preso | irregular participles to learn by heart: fare fatto, leggere letto, prendere preso, dire detto | done, read, taken | Hai {letto} il giornale? | Have you read the paper? | leggiuto ; leggere ; leggito
+imperfetto: andavo | -avo, -avi, -ava, -avamo, -avate, -avano, or the same with -e- or -i-. For habits and descriptions. | used to do | Da bambino {andavo} al mare ogni estate. | As a child I used to go to the seaside every summer. | vado ; andrò ; andavi
+imperfetto or passato prossimo | imperfetto for what was going on, passato prossimo for what happened then | was doing when … happened | {Dormivo} quando hai chiamato. | I was sleeping when you called. | Ho dormito ; Dormo ; Dormirò
+stare + -ando / -endo | stare, never essere, + -ando for -are verbs and -endo for the others | to be doing right now | {Sto cucinando}, ti richiamo dopo. | I'm cooking, I'll call you back later. | Sono cucinando ; Sto cucinare ; Sto cucinato
+lo, la, li, le | before the verb, or joined to an infinitive: vederlo. They match the thing they stand for. | him, her, it, them | Cerco le chiavi ma non {le} trovo. | I'm looking for the keys but I can't find them. | li ; gli ; la
+gli / le (to someone) | gli for a man, le for a woman. In speech gli is also used for more people. | to him, to her | È il compleanno di Luca e {gli} regalo un libro. | It's Luca's birthday and I'm giving him a book. | lo ; le ; lui
+ci (place) | stands for a or in + a place, and goes before the verb | there | Roma è bellissima, {ci} vado ogni anno. | Rome is beautiful, I go there every year. | ne ; la ; gli
+ne | stands for di + a thing, or for the noun after a number | of it, of them | Ho visto le mele e {ne} ho prese tre. | I saw the apples and took three of them. | le ; ci ; li
+in / a + place | a + town, in + country, region or big island | in, to (towns and countries) | Mia sorella vive {in} Francia. | My sister lives in France. | a ; da ; nella
+più … di | più or meno + adjective + di before a noun or a person, che between two adjectives or verbs | more … than | Anna è {più alta di} me. | Anna is taller than me. | più alta come ; più alta da ; più alto di
+da + time | present tense + da + a length of time or a date. Not per. | for, since (and still going on) | Abito qui {da} cinque anni. | I have lived here for five years. | per ; fa ; di
+futuro: parlerò | -erò, -erai, -erà, -eremo, -erete, -eranno. Irregular: sarò, avrò, andrò, farò, verrò. | will | Domani {pioverà} tutto il giorno. | It will rain all day tomorrow. | pioverebbe ; pioveva ; pioverò
+non + infinitive | to one friend: -are verbs end in -a, others in -i. With non, use the infinitive. | don't … | Luca, {non correre}! | Luca, don't run! | non corri ; non corre ; non correndo
+# 3
+trapassato prossimo | avevo or ero + participle | had done | Quando siamo arrivati, il treno {era già partito}. | When we arrived, the train had already left. | aveva già partito ; è già partito ; era già partire
+condizionale: parlerei | the stem of the future + -ei, -esti, -ebbe, -emmo, -este, -ebbero | would | Al tuo posto {parlerei} con lui. | In your place I would talk to him. | parlerò ; parlo ; parlerebbe
+te lo, me lo | mi, ti, ci, vi become me, te, ce, ve before lo, la, li, le, ne | it to me, it to you | Ho finito il libro e domani {te lo} porto. | I've finished the book and I'll bring it to you tomorrow. | ti lo ; lo ti ; te li
+glielo | gli and le both become glie- and join with lo, la, li, le, ne | it to him, it to her | Se vedo Anna, {glielo} dico. | If I see Anna, I'll tell her. | le lo ; lo gli ; gliele
+le ho spedite | with avere, the participle agrees with lo, la, li, le in front of it | agreement after lo, la, li, le | Ho scritto le lettere e le ho già {spedite}. | I've written the letters and I've already sent them. | spedito ; spediti ; spedire
+preposition + cui | che without a preposition, cui after one: a cui, di cui, con cui, in cui | whom, which | La ragazza {con cui} parlavo è mia cugina. | The girl I was talking to is my cousin. | con che ; con quale ; cui con
+stare per + infinitive | stare + per + infinitive | to be about to | Il treno {sta per partire}. | The train is about to leave. | sta partire ; sta a partire ; sta per partendo
+prima di + infinitive | di + infinitive when both halves have the same person | before doing | Prima di {uscire}, chiudi le finestre. | Before going out, close the windows. | esci ; uscendo ; uscito
+ci vuole / ci vogliono | ci vuole for one thing or hour, ci vogliono for more | it takes | {Ci vogliono} due ore per arrivare a Napoli. | It takes two hours to get to Naples. | Ci vuole ; Si vogliono ; Vogliono
+si mangia | si + verb in the he form, or the they form if the thing is plural | one does, people do | In Italia {si mangia} bene. | People eat well in Italy. | mangia ; si mangiano ; si mangiare
+qualche | always followed by the singular, though it means several | some, a few | Ho {qualche amico} a Torino. | I have a few friends in Turin. | qualche amici ; alcuni amico ; qualcuno amici
+se + present | present or future after se, never the subjunctive or -rei for things that may well happen | if (it may well happen) | Se {piove}, restiamo a casa. | If it rains, we'll stay at home. | piova ; pioverebbe ; piovendo
+voglio che + congiuntivo | -are verbs take -i, -i, -i, -iamo, -iate, -ino, the others -a, -a, -a, -iamo, -iate, -ano | to want someone to | Voglio che tu {venga} con me. | I want you to come with me. | vieni ; verrai ; venire
+penso che + congiuntivo | after penso, credo, mi sembra + che. Essere: sia, sia, sia, siamo, siate, siano. | I think that | Penso che {sia} una buona idea. | I think it's a good idea. | siano ; essere ; stia
+# 4
+se avessi … | se + past subjunctive (-assi, -essi, -issi), then the condizionale. Never -rei after se. | if I had … (but I don't) | Se {avessi} più tempo, viaggerei di più. | If I had more time, I would travel more. | avrei ; avevo ; abbia
+pensavo che + -sse | after a past verb, the subjunctive goes into the past too: fosse, avesse, facesse | I thought that | Pensavo che l'esame {fosse} più facile. | I thought the exam was easier. | sia ; fossi ; essere
+sebbene, benché | always with the subjunctive. Anche se, with the same meaning, takes the normal form. | although | Sebbene {sia} stanco, continua a lavorare. | Although he is tired, he keeps on working. | è ; sarebbe ; essere
+perché + congiuntivo | with the subjunctive, perché means so that. With the normal form it means because. | so that | Te lo dico perché tu lo {sappia}. | I'm telling you so that you know. | sai ; saprai ; sapere
+prima che + congiuntivo | prima che + subjunctive when the two halves have different subjects | before | Torniamo a casa prima che {faccia} buio. | Let's go home before it gets dark. | fa ; farà ; fare
+sia / abbia + participle | abbia or sia + participle, after a feeling or an opinion about the past | (that) someone has done | Sono felice che tu {sia venuto}. | I'm happy that you came. | abbia venuto ; sia venire ; sia venendo
+essere + participle + da | essere in the tense you need + a participle that agrees with the subject | to be done (by) | Il ponte {è stato costruito} nel 1920. | The bridge was built in 1920. | ha costruito ; ha stato costruito ; è stato costruire
+fare + infinitive | the two verbs stay together: far riparare, far vedere | to have something done | {Ho fatto riparare} la macchina dal meccanico. | I had the car repaired by the mechanic. | Ho riparato ; Ho fatto riparata ; Ho avuto riparare
+passato remoto | -ai, -asti, -ò, -ammo, -aste, -arono. Often irregular: fece, disse, nacque. In books and the south. | did (long ago, in stories) | Dante {nacque} a Firenze nel 1265. | Dante was born in Florence in 1265. | nascé ; nacqui ; nascette
+disse che + sarebbe venuto | “will” in the words that were said becomes avrei or sarei + participle | said that … would | Mi disse che {sarebbe venuto} il giorno dopo. | He told me that he would come the next day. | verrebbe ; sia venuto ; avrebbe venuto
+se avessi + participle | se + avessi or fossi + participle, then avrei or sarei + participle | if … had done | Se l'{avessi saputo}, sarei venuto prima. | If I had known, I would have come earlier. | avrei saputo ; ho saputo ; abbia saputo
+# 5
+farcela | ce la + fare: ce la faccio, ce la fai, ce l'ho fatta | to manage, to cope | Non {ce la faccio} più! | I can't take any more! | ci la faccio ; la ce faccio ; ce la fa
+come se + -sse | always the past subjunctive, also when you talk about now | as if | Parla come se {fosse} il capo. | He talks as if he were the boss. | è ; sia ; sarebbe
+magari + -sse | magari + past subjunctive for a wish that is not true | if only | Magari {avessi} il tuo coraggio! | If only I had your courage! | avrei ; ho ; avrò
+il cui / la cui | the article agrees with the thing that is owned, not with the owner | whose | Ecco l'autore {il cui} romanzo ha vinto il premio. | Here is the author whose novel won the prize. | la cui ; di cui ; di chi
+andare + participle | va or vanno + a participle that agrees: a rule or an instruction | must be done | Questa medicina {va presa} dopo i pasti. | This medicine must be taken after meals. | va preso ; va prendere ; è andata presa
+qualunque cosa + congiuntivo | qualunque, chiunque and ovunque are followed by the subjunctive | whatever, whoever, wherever | Qualunque cosa {succeda}, io sarò qui. | Whatever happens, I'll be here. | succedere ; succederebbe ; succedendo
+a meno che non | with the subjunctive. The non is part of the phrase and is not a negative. | unless | Andiamo a piedi, a meno che non {piova}. | We'll walk unless it rains. | piove ; pioverà ; piovere
+pur + -ando / -endo | pur + gerund, when both halves have the same person. Mostly in writing. | although | {Pur sapendo} la verità, non disse nulla. | Although he knew the truth, he said nothing. | Pur sapere ; Sebbene sapendo ; Pur saputo
+finita la cena | the participle comes first and agrees with its noun | once … is done | {Finita la cena}, siamo andati a ballare. | Once dinner was over, we went dancing. | Finite la cena ; Finire la cena ; Finisce la cena

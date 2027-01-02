@@ -1,0 +1,55 @@
+# 1
+là | A + là + B, only before a noun | to be (A is B) | Tôi {là} sinh viên. | I am a student. | có ; ở ; rất
+rất + adjective | subject + (rất) + adjective, with no là | to be (very) … | Cà phê này {rất ngon}. | This coffee is very good. | là ngon ; nhiều ngon ; được ngon
+không phải là | không phải là + noun | is not (a …) | Anh ấy {không phải là} bác sĩ. | He is not a doctor. | không có ; không ở ; đừng là
+không | không + verb or adjective | not, don't | Tôi {không} ăn thịt. | I don't eat meat. | đừng ; chưa ; gì
+có … không? | subject + có + verb … + không | makes a yes/no question | Bạn có nói tiếng Anh {không}? | Do you speak English? | gì ; chưa ; ai
+con, cái (classifiers) | number + classifier + noun: con for animals, cái for things | counting things | Tôi có hai {con} mèo. | I have two cats. | cái ; quyển ; người
+noun + adjective | classifier + noun + adjective, and the adjective comes last | describing things | Đó là một {ngôi nhà lớn}. | That is a big house. | lớn ngôi nhà ; ngôi lớn nhà ; nhà ngôi lớn
+này, đó, kia | classifier + noun + này, đó or kia, and the pointing word comes last | this, that, that over there | {Quyển sách này} rất hay. | This book is very good. | Này quyển sách ; Quyển này sách ; Này sách quyển
+của | thing + của + owner | of, 's | Đây là xe {của} tôi. | This is my car. | là ; ở ; với
+ở | verb + ở + place | in, at | Chị tôi làm việc {ở} bệnh viện. | My older sister works at a hospital. | đến ; từ ; là
+ở đâu | the question word stays at the end, where the answer would be | where | Bạn sống {ở đâu}? | Where do you live? | khi nào ; với ai ; cái gì
+đang | đang + verb | be doing right now | Em bé {đang} ngủ. | The baby is sleeping. | sẽ ; đã ; đừng
+đã | đã + verb, and it can be left out when the time is clear | did, have done | Hôm qua tôi {đã} gặp anh ấy. | I met him yesterday. | sẽ ; sắp ; đừng
+sẽ | sẽ + verb | will | Ngày mai tôi {sẽ} đi Hà Nội. | I will go to Hanoi tomorrow. | đã ; vừa ; từng
+muốn | muốn + verb or noun | want (to) | Tôi {muốn} uống nước. | I want to drink some water. | phải ; biết ; đã
+
+# 2
+quyển, chiếc, tờ | each kind of thing has its own classifier: quyển for books, tờ for sheets, chiếc for single items | more classifiers | Cô ấy mua ba {quyển} sách. | She bought three books. | con ; chiếc ; người
+… chưa? | sentence + chưa | (have you …) yet? | Bạn ăn cơm {chưa}? | Have you eaten yet? | gì ; ai ; nào
+chưa + verb | chưa + verb | not yet | Anh ấy {chưa} kết hôn. | He isn't married yet. | đừng ; sẽ ; đang
+rồi | sentence + rồi | already | Tôi ăn cơm {rồi}. | I have already eaten. | chưa ; nhé ; à
+phải | phải + verb | have to, must | Ngày mai tôi {phải} đi làm sớm. | I have to go to work early tomorrow. | được ; đừng ; từng
+có thể | có thể + verb, often with được at the end | can, be able to | Tôi {có thể} giúp bạn. | I can help you. | có lẽ ; vừa mới ; đừng
+đừng | đừng + verb | don't (do that) | {Đừng} nói chuyện trong thư viện. | Don't talk in the library. | Chưa ; Chẳng ; Vẫn
+cho | verb + cho + person | for, to (someone) | Mẹ mua {cho} tôi một chiếc áo. | Mum bought me a shirt. | với ; bằng ; ở
+bằng | verb + bằng + vehicle, tool or material | by, with, made of | Tôi đi làm {bằng} xe buýt. | I go to work by bus. | với ; từ ; ở
+hơn | A + adjective + hơn + B | more … than | Hôm nay nóng {hơn} hôm qua. | Today is hotter than yesterday. | nhất ; bằng ; rất
+nhất | adjective + nhất | the most, -est | Đây là món {ngon nhất} ở đây. | This is the best dish here. | nhất ngon ; ngon hơn ; rất ngon
+vì … nên … | vì + reason + nên + result, and both are kept | because (… so …) | Vì trời mưa {nên} tôi ở nhà. | Because it was raining, I stayed at home. | nhưng ; để ; hoặc
+nếu … thì … | nếu + condition + thì + result | if … (then) … | {Nếu} trời mưa thì chúng tôi ở nhà. | If it rains, we'll stay at home. | Tuy ; Để ; Bởi
+
+# 3
+nhé | sentence + nhé, to suggest something in a friendly way | shall we? all right? | Mai mình đi xem phim {nhé}? | Shall we go and see a film tomorrow? | rồi ; chưa ; đâu
+verb + được | verb + được, and không + verb + được for can't | can, manage to | Đêm qua tôi không ngủ {được}. | I couldn't sleep last night. | bị ; có ; thể
+ra, vào, lên, xuống | verb + ra, vào, lên or xuống + place | out, in, up, down | Bọn trẻ chạy {ra} ngoài sân. | The children ran out into the yard. | vào ; lên ; về
+được (passive) | subject + được + (who does it) + verb, for something good | be done (good for you) | Cô ấy {được} thầy giáo khen. | She was praised by the teacher. | bị ; phải ; làm
+bị | subject + bị + (who does it) + verb, for something bad | be done (bad for you) | Anh ấy {bị} chó cắn. | He was bitten by a dog. | được ; phải ; làm
+để | action + để + aim | in order to | Tôi học tiếng Việt {để} nói chuyện với bà. | I'm learning Vietnamese to talk with my grandmother. | vì ; nhưng ; nên
+mà (relative) | noun + mà + subject + verb | which, that, whom | Quyển sách {mà} tôi đang đọc rất hay. | The book that I'm reading is very good. | là ; để ; nên
+ai cũng | question word + cũng: ai cũng, gì cũng, đâu cũng | everyone, everything, everywhere | Ở đây {ai cũng} biết anh ấy. | Everyone here knows him. | cũng ai ; mọi ai ; các ai
+vừa … vừa … | vừa + verb + vừa + verb | both at the same time | Cô ấy vừa nấu ăn {vừa} nghe nhạc. | She cooks and listens to music at the same time. | nhưng ; càng ; hoặc
+càng … càng … | càng + verb or adjective + càng + adjective | the more … the more … | Càng học tôi {càng} thích. | The more I study, the more I like it. | hơn ; rất ; nhất
+tuy … nhưng … | tuy + fact + nhưng + what happens all the same | although (… but …) | Tuy mệt {nhưng} anh ấy vẫn làm việc. | Although he was tired, he still worked. | nên ; thì ; hoặc
+
+# 4
+việc + verb | việc + verb, to make the action a noun | doing, the act of | {Việc} học ngoại ngữ cần nhiều thời gian. | Learning a foreign language takes a lot of time. | Con ; Chiếc ; Điều
+ngay cả … cũng | ngay cả + the surprising one + cũng + verb | even | {Ngay cả} trẻ con cũng hiểu điều đó. | Even children understand that. | Ngay khi ; Chỉ có ; Nhờ có
+dù … vẫn … | dù + fact, subject + vẫn + verb | even though, even if | {Dù} trời mưa to, trận đấu vẫn diễn ra. | Even though it was raining hard, the match still went ahead. | Vì ; Nhờ ; Để
+không những … mà còn … | không những + first point + mà còn + second point | not only … but also … | Cô ấy không những thông minh {mà còn} chăm chỉ. | She is not only clever but also hard-working. | nhưng mà ; hay là ; cho nên
+mới | condition + mới + result, only then does it work | only then, only if | Anh phải học chăm {mới} thi đỗ được. | You have to study hard, only then can you pass the exam. | vẫn ; đã ; cũng
+miễn là | result + miễn là + condition | as long as | Con có thể đi chơi, {miễn là} về nhà trước mười giờ. | You can go out as long as you're home before ten. | mặc dù ; cho nên ; nhờ có
+đáng lẽ | đáng lẽ + subject + phải + verb, for what wasn't done | should have | {Đáng lẽ} anh phải gọi cho tôi trước. | You should have called me first. | Miễn là ; Nhờ có ; Mặc dù
+giá mà | giá mà + something that isn't so | if only | {Giá mà} tôi biết sớm hơn! | If only I had known earlier! | Miễn là ; Mặc dù ; Cho nên
+huống chi | the stronger one can't + huống chi + the weaker one | let alone | Người lớn còn không nhấc nổi, {huống chi} trẻ con. | Even adults can't lift it, let alone children. | miễn là ; giá mà ; cho nên

@@ -1,6 +1,6 @@
 # Marvis
 
-A voice assistant that works your Windows PC or your Mac beside you. Say “Marvis”, then what you want.
+A voice assistant that works your Windows PC beside you. A Mac version is being worked on. Say “Marvis”, then what you want.
 
 ## What it does
 
@@ -15,6 +15,7 @@ A voice assistant that works your Windows PC or your Mac beside you. Say “Marv
 - **Knows when you're in a call.** While Discord, Teams, Zoom, WhatsApp, a browser or another call app uses the microphone, only what starts with “Marvis” counts, so your call doesn't disturb its work. You can turn that off in Settings, under Voice.
 - **Lets you talk over it.** Start to speak while it answers and it goes quiet, listens, and hears you from your first word. “Mm-hmm” or “okay” doesn't stop it. When it isn't listening for a follow-up, only “Marvis” or “stop” does. It tells your voice from its own on your computer.
 - **Remembers.** Tell it “remember that my sister is Maya”, or “when I say the usual, I mean open Spotify”. It also picks up lasting things you mention, and keeps a diary of what you asked and what came of it, so “do that again” or “the file from yesterday” makes sense. See [What it remembers](#what-it-remembers).
+- **Teaches you languages.** “I want to study Japanese now” opens a small window that teaches, quizzes, and checks what you write by hand, in 83 languages. See [Study mode](#study-mode).
 - **Reminds you and speaks up by itself.** “Remind me at 3 to call Maya”, “set a timer for ten minutes”, “wake me up at 7”, “tell me when the render is done”. When the time comes it opens with a soft sound and says it. See [What it does by itself](#what-it-does-by-itself).
 - **Learns routines by voice.** “When I say start work, open Figma, Chrome and Spotify.” From then on “Marvis, start work” does it all. Or by the clock: “every weekday at 9, open my mail”.
 - **Shows what you ask for in a window of its own.** “Show me the progress of my Blender renders”, “show my CPU and graphics usage in a pop-up”, “show the free space of every drive”. The pop-up stays on the screen and keeps itself up to date. See [Pop-ups and notes](#pop-ups-and-notes).
@@ -142,6 +143,20 @@ The files aren't encrypted. Anyone who can use your Windows account can read the
 - **Not in it:** Chinese, Thai, Malay and many others. For those, Windows speaks, if it has a voice for them.
 - **Its licence:** the model may be used and passed on, also in business, but not for harm, such as pretending to be somebody else. It comes with its own [terms](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE) (OpenRAIL-M).
 
+## Study mode
+
+Say “I want to study Japanese now”, “quiz me on N3 kanji”, “teach me hangul” or “aku mau belajar bahasa Korea”. A small window opens within a second and starts to teach, or finds your level with a dozen questions first.
+
+- **You write by hand.** Kana, kanji, Chinese characters and Hangul are shown stroke by stroke, and you write over them. Then you write them from memory with the mouse, a pen or a finger. Marvis looks at every stroke, its order and its direction, and says what is off: “The third stroke is missing”, “That looks like 土”. A whole word gets a square for each character.
+- **Japanese from N5 to N1:** hiragana, katakana, 2,400 kanji with their readings and parts, 8,000 words and 651 grammar lessons. **Korean from TOPIK 1 to 6:** Hangul, 9,900 words and 267 lessons. **Chinese from HSK 1 to 9:** 2,900 characters, 10,900 words and 147 lessons.
+- **80 more languages** with up to 7,800 words each and their alphabets, from Spanish and Arabic to Georgian and Swahili. 17 of them come with grammar lessons. For the others, and for languages that aren't there, Claude writes lessons in the background and Marvis keeps them.
+- **It follows you.** What you know well comes back after weeks, what you missed after a few questions. The better it goes, the more new things come, and the harder they're asked: first picking the meaning, later listening, typing, writing and putting sentences in order. Say “too easy” or “too hard” to change the level.
+- **It looks up how the language is best learned.** Once for each language, on the web, with its sources under “How you learn”. Without a connection or Claude, it uses a plan of its own.
+- **It reads everything aloud**, with the voice for other languages.
+- **Your voice works too:** “next”, “I don't know”, “say it again”, “slower”, “number two”, or the answer itself. “Stop studying” closes it. “Add these words to my Japanese lessons” puts in words of yours.
+
+All of it is built in, 5 MB in all, and works without a connection. What you learned is in `brain\study`. The sources of the words and strokes, with their licences, are in [SOURCES.md](app/study/data/SOURCES.md).
+
 ## What it learns
 
 Marvis gets quicker at what you do often, from what it has done itself. This is a small memory of its own, not a trained model, and it stays on your computer in `%APPDATA%\Marvis\brain`.
@@ -186,9 +201,9 @@ Marvis is then in `%LOCALAPPDATA%\Programs\Marvis`, with its settings and models
 
 ## Marvis on a Mac
 
-For Macs with an Apple chip (M1 or newer) and macOS 14 or later. It's new, and tested on GitHub's Macs rather than on many people's.
+For Macs with an Apple chip (M1 or newer) and macOS 14 or later. It's still being worked on, and tested only on GitHub's Macs. There is no ready download yet, so you build it yourself.
 
-1. Get the newest `.dmg` from [Releases](https://github.com/sKittyKat/marvis/releases), open it and drag Marvis onto Applications.
+1. On a Mac with Xcode's command line tools and Node, run `node helper/mac/build.mjs out` in a copy of this repository, and drag Marvis from `out` onto Applications.
 2. Open it. macOS says that it can't check who made it, as Marvis has no paid certificate from Apple. Press Done, open System Settings, Privacy & Security, scroll down and press **Open Anyway**. That's needed once for each new version.
 3. Allow what it asks for: Accessibility, to work in your apps, Screen Recording, to look at how something looks, and the microphone. After an update macOS may want them again.
 4. For Claude, install [Claude Code](https://claude.com/claude-code) and sign in.
@@ -199,8 +214,6 @@ What's different there:
 - **Apps** are worked through macOS Accessibility, with the menus at the top of the screen included, and through AppleScript where an app has it. The Adobe apps go through their own scripting as on Windows, which I couldn't try on a Mac yet.
 - **Not there yet:** the glass look, playing games, and the local models for small talk and local mode.
 - **Updates:** it tells you about a new version, and you put it in yourself.
-
-To build it yourself, on a Mac with Xcode's command line tools: `node helper/mac/build.mjs out`.
 
 ## Good to know
 
@@ -243,6 +256,8 @@ To build it yourself, on a Mac with Xcode's command line tools: `node helper/mac
 | `app/talk.js`, `app/hotkey.js` | push to talk, and the shortcuts |
 | `app/ears.js`, `app/ears-host.js` | the stronger speech models, and names |
 | `app/world.js`, `app/world-host.js` | the voice for other languages, and which language something is |
+| `app/study` | study mode: what to teach and ask (`session.js`), writing by hand (`strokes.js`, `glyphs.js`, `ink.js`), when to ask again (`memory.js`), lessons and words |
+| `helper/study`, `test/study.mjs` | making the learning data, and learners who test it |
 | `app/jobs.js` | what runs beside the conversation, and Claude Code jobs |
 | `app/sort.js` | what is a job, a quick thing, a question or talk |
 | `app/copies.js` | files as they were |
@@ -266,7 +281,7 @@ To build it yourself, on a Mac with Xcode's command line tools: `node helper/mac
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). It names the people whose code Marvis is made from. Marvis isn't made or endorsed by them, or by Anthropic.
+MIT, see [LICENSE](LICENSE). The words and strokes for studying keep their own open licences, see [SOURCES.md](app/study/data/SOURCES.md). It names the people whose code Marvis is made from. Marvis isn't made or endorsed by them, or by Anthropic.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0, free for use that isn't commercial.
 

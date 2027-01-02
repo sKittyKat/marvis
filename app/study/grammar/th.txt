@@ -1,0 +1,56 @@
+# 1
+ครับ / ค่ะ | at the end of a sentence: ครับ when a man speaks, ค่ะ when a woman speaks | makes it polite | ผมชื่อสมชาย{ครับ} | My name is Somchai. (a man, politely) | ค่ะ ; คะ ; ไหม
+เป็น | A + เป็น + noun, for what someone is | to be (a teacher, a friend …) | เขา{เป็น}ครู | He is a teacher. | อยู่ ; มี ; ได้
+adjective without เป็น | subject + adjective, with no เป็น, and มาก comes after it | to be (tasty, big …) | อาหารนี้{อร่อยมาก} | This food is very tasty. | เป็นอร่อย ; มากอร่อย ; อยู่อร่อย
+ไม่ | ไม่ + verb or adjective | not, don't | ผม{ไม่}กินเนื้อ | I don't eat beef. | ไม่ใช่ ; อย่า ; ไม่มี
+ไม่ใช่ | ไม่ใช่ + noun, and เป็น drops out | is not (a …) | เธอ{ไม่ใช่}หมอ | She is not a doctor. | ไม่ ; อย่า ; ไม่มี
+ไหม | sentence + ไหม, and nothing else changes | makes a yes/no question | คุณหิว{ไหม} | Are you hungry? | อะไร ; ใคร ; เท่าไร
+มี | owner + มี + thing | to have, there is | ฉัน{มี}น้องสาวสองคน | I have two younger sisters. | เป็น ; อยู่ ; คือ
+ของ | thing + ของ + owner | of, 's | นี่คือรถ{ของ}ผม | This is my car. | ที่ ; กับ ; ใน
+noun + adjective | the adjective comes after its noun | describing things | เขามี{รถใหม่} | He has a new car. | ใหม่รถ ; รถเป็นใหม่ ; ใหม่ของรถ
+อยู่ที่ | person or thing + อยู่ที่ + place | to be somewhere | แม่{อยู่ที่}บ้าน | Mum is at home. | เป็นที่ ; คือที่ ; มีที่
+ที่ไหน | the question word stays at the end, where the answer would be | where | ห้องน้ำอยู่{ที่ไหน} | Where is the toilet? | เมื่อไร ; อะไร ; ใคร
+ตัว, คน, เล่ม (classifiers) | each kind of thing has its own counting word: ตัว for animals, คน for people, เล่ม for books | counting words | เขามีหมาสอง{ตัว} | He has two dogs. | คน ; เล่ม ; คัน
+noun + number + classifier | noun + number + counting word, and the number never comes first | two coffees, three cars | ขอ{กาแฟสองแก้ว}ครับ | Two cups of coffee, please. | สองกาแฟ ; สองแก้วกาแฟ ; แก้วสองกาแฟ
+นี้, นั้น | noun + counting word + นี้ or นั้น | this, that | {หนังสือเล่มนี้}สนุกมาก | This book is great fun. | นี้หนังสือ ; หนังสือนี้เล่ม ; เล่มหนังสือนี้
+จะ | จะ + verb | will, going to | พรุ่งนี้ฉัน{จะ}ไปเชียงใหม่ | I will go to Chiang Mai tomorrow. | เคย ; กำลัง ; เพิ่ง
+
+# 2
+อยาก | อยาก + verb, but อยากได้ + thing | want to | ฉัน{อยาก}กินข้าวผัด | I want to eat fried rice. | เอา ; เคย ; อยู่
+กำลัง | กำลัง + verb, often with อยู่ at the end | be doing right now | เด็กๆ {กำลัง}เล่นอยู่ในสวน | The children are playing in the garden. | เคย ; จะ ; อย่า
+แล้ว | sentence + แล้ว | already, done | ผมกินข้าว{แล้ว} | I have already eaten. | อยู่ ; ไหม ; ที่ไหน
+ยังไม่ | ยังไม่ + verb | not yet | เขา{ยังไม่}มา | He hasn't come yet. | ไม่ยัง ; แล้วไม่ ; อย่า
+ไม่ได้ + verb | ไม่ได้ + verb, for something that didn't happen | didn't | เมื่อวานผม{ไม่ได้}ไปทำงาน | I didn't go to work yesterday. | ไม่ใช่ ; อย่า ; ไม่มี
+ได้ | verb + object + ได้, at the end and not before the verb | can, be able to | คุณพูดภาษาไทย{ได้}ไหม | Can you speak Thai? | อยาก ; ต้อง ; อย่า
+ต้อง | ต้อง + verb | have to, must | พรุ่งนี้ฉัน{ต้อง}ตื่นเช้า | I have to get up early tomorrow. | เคย ; เพิ่ง ; กำลัง
+อย่า | อย่า + verb | don't (do that) | {อย่า}ลืมเอาร่มมา | Don't forget to bring an umbrella. | ไม่ ; ไม่ใช่ ; ไม่ได้
+เคย | เคย + verb | have (ever) done, used to | คุณ{เคย}ไปภูเก็ตไหม | Have you ever been to Phuket? | กำลัง ; จะ ; เพิ่ง
+กว่า | A + adjective + กว่า + B | more … than | วันนี้ร้อน{กว่า}เมื่อวาน | Today is hotter than yesterday. | ที่สุด ; มาก ; เท่า
+ที่สุด | adjective + ที่สุด | the most, -est | เขาสูง{ที่สุด}ในห้อง | He is the tallest in the class. | กว่า ; เกินไป ; เท่ากัน
+เพราะ | result + เพราะ + reason | because | เขาไม่มา{เพราะ}ไม่สบาย | He didn't come because he was ill. | แต่ ; ถ้า ; หรือ
+ถ้า | ถ้า + condition, then the result, often with ก็ | if | {ถ้า}ฝนตก เราจะไม่ไป | If it rains, we won't go. | เพื่อ ; หรือ ; จน
+
+# 3
+เถอะ | sentence + เถอะ, often after กัน | let's, come on | ไปกินข้าวกัน{เถอะ} | Let's go and eat. | แล้ว ; หรือยัง ; อยู่
+เพิ่ง | เพิ่ง + verb | have just done | ฉัน{เพิ่ง}กลับมาถึงบ้าน | I have just got home. | เคย ; ยังไม่ ; จะ
+verb + ไป / มา | มา when it moves towards the speaker, ไป when it moves away | (go, walk) away / towards | เขาเดินเข้า{มา}หาฉัน | He walked up to me. | ไป ; อยู่ ; ให้
+verb + ไม่ + result | verb + ไม่ + the result that fails: หาไม่เจอ, ฟังไม่เข้าใจ | can't manage to | ผมหากุญแจไม่{เจอ} | I can't find the key. | ได้ยิน ; หลับ ; อิ่ม
+ให้ (for someone) | verb + thing + ให้ + person | for, to (someone) | แม่ซื้อเสื้อ{ให้}ฉัน | Mum bought me a shirt. | กับ ; จาก ; ที่
+ให้ (let) | person + ให้ + person + verb | let, have someone do | แม่ไม่{ให้}ฉันออกไปเล่น | Mum doesn't let me go out to play. | ได้ ; ต้อง ; ถูก
+ที่ (relative) | noun + ที่ + description | who, which, that | คน{ที่}ยืนอยู่ตรงนั้นเป็นพี่ชายผม | The person standing there is my older brother. | ว่า ; ของ ; ใคร
+ว่า | verb of saying or thinking + ว่า + sentence | that (he said that …) | เขาบอก{ว่า}จะมาพรุ่งนี้ | He said that he would come tomorrow. | ที่ ; ให้ ; เพื่อ
+ถูก (passive) | subject + ถูก + (who does it) + verb, mostly for something bad | be done (by) | เขา{ถูก}หมากัด | He was bitten by a dog. | ทำ ; ให้ ; ได้
+น่า- | น่า + verb makes an adjective: กลัว fear, น่ากลัว scary | -ful, -ing, -able | หนังเรื่องนี้{น่ากลัว}มาก | This film is very scary. | กลัว ; ขี้กลัว ; ความกลัว
+ทั้ง … และ … | ทั้ง + first + และ + second | both … and … | เขาพูดได้{ทั้ง}ไทยและอังกฤษ | He can speak both Thai and English. | หรือ ; เพราะ ; กว่า
+ถึงแม้ … แต่ … ก็ | ถึงแม้ + fact, แต่ + subject + ก็ + verb | although | {ถึงแม้}ฝนจะตก แต่เขาก็มา | Although it was raining, he still came. | เพราะ ; ถ้า ; เพื่อ
+
+# 4
+การ- | การ + verb, for an activity as a noun | -ing (an activity) | {การเดิน}ดีต่อสุขภาพ | Walking is good for your health. | ความเดิน ; ผู้เดิน ; คนเดิน
+ความ- | ความ + adjective or a verb of feeling | -ness, -ity (an idea, a feeling) | {ความสุข}สำคัญกว่าเงิน | Happiness is more important than money. | การสุข ; ที่สุข ; สุขภาพ
+ทำให้ | cause + ทำให้ + person + what they do or feel | make, cause to | ข่าวนี้{ทำให้}ทุกคนตกใจ | This news shocked everyone. | ถูก ; ทำไม ; ได้รับ
+จน | cause + จน + how far it went | so … that | เขาเหนื่อย{จน}หลับไป | He was so tired that he fell asleep. | แต่ ; ถ้า ; แม้
+จนกว่า | จนกว่า + subject + จะ + verb | until | รออยู่ที่นี่{จนกว่า}ฉันจะกลับมา | Wait here until I come back. | เพราะว่า ; ถึงแม้ ; ตั้งแต่
+แม้แต่ … ก็ | แม้แต่ + the surprising one + ก็ + verb | even | {แม้แต่}เด็กก็เข้าใจ | Even a child understands. | เพียงแต่ ; เว้นแต่ ; นอกจาก
+แทนที่จะ | what happens + แทนที่จะ + what should have happened | instead of | เขานอน{แทนที่จะ}ทำการบ้าน | He slept instead of doing his homework. | เพื่อที่จะ ; ก่อนที่จะ ; จนกว่าจะ
+ยิ่ง … ยิ่ง … | ยิ่ง + verb or adjective + ยิ่ง + verb or adjective | the more … the more … | ยิ่งเรียน{ยิ่ง}สนุก | The more I study, the more fun it is. | กว่า ; มาก ; ที่สุด
+ไม่เพียงแต่ … แต่ยัง … | ไม่เพียงแต่ + first point + แต่ยัง + second point + ด้วย | not only … but also … | เขาไม่เพียงแต่ร้องเพลงได้ {แต่ยัง}เต้นเก่งด้วย | He can not only sing but also dance well. | เพราะว่า ; หรือว่า ; จนกว่า

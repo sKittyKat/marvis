@@ -1,0 +1,51 @@
+# 1
+być | jestem, jesteś, jest, jesteśmy, jesteście, są. The word for I or you is left out. | to be | {Jestem} z Warszawy. | I'm from Warsaw. | Jest ; Jesteś ; Są
+dobry / dobra / dobre | words in -a are feminine, in -o and -e neuter, in a consonant mostly masculine. Adjectives follow. | gender | To jest {dobra} kawa. | This is good coffee. | dobry ; dobre ; dobrą
+to jest / to są | to never changes. jest for one thing, są for more. | this is, these are | {To są} moje dzieci. | These are my children. | To jest ; Te są ; Ci są
+mój / moja / moje | mój with masculine words, moja with feminine ones, moje with neuter ones and most plurals | my | {Moja} siostra jest lekarką. | My sister is a doctor. | Mój ; Moje ; Moją
+mam, masz, ma | -m, -sz, nothing, -my, -cie, -ją: mam, masz, ma, mamy, macie, mają | to have, and verbs like czytać | {Mam} dwa koty. | I have two cats. | Masz ; Ma ; Mieć
+mówię, mówisz, mówi | -ę, -isz, -i, -imy, -icie, -ią, or -ę, -esz, -e, -emy, -ecie, -ą | present of verbs like mówić | Ona {mówi} po polsku. | She speaks Polish. | mówię ; mówią ; mówić
+nie + verb | nie goes right before the verb | not, don't, doesn't | {Nie rozumiem} tego słowa. | I don't understand this word. | Rozumiem nie ; Nie rozumieć ; Nie rozumie
+czy …? | put czy in front of a normal sentence and nothing else changes | makes a yes or no question | {Czy} masz samochód? | Do you have a car? | Kto ; Który ; Że
+-ę (accusative) | feminine words change -a to -ę when they are the object. Words for things in -o or a consonant don't. | the object | Czytam ciekawą {książkę}. | I'm reading an interesting book. | książka ; książki ; książką
+nie mam + genitive | after a negative the object takes the genitive: -u or -a for masculine, -y or -i for feminine | not to have, no … | Nie mam {czasu}. | I don't have time. | czas ; czasem ; czasowi
+w, na + locative | w or na + locative for where something is: w domu, w szkole, na stole | in, on, at | Mieszkam {w Krakowie}. | I live in Kraków. | w Kraków ; w Krakowa ; do Krakowa
+do + genitive | do + genitive for where you are going | to (a place) | Idę {do sklepu}. | I'm going to the shop. | do sklep ; do sklepie ; w sklepie
+chcę, mogę, muszę | the second verb stays in its basic form, in -ć | to want to, can, must | Chcę {kupić} bilet. | I want to buy a ticket. | kupię ; kupuję ; kupiłem
+# 2
+byłem / byłam | -łem, -łeś, -ł for a man, -łam, -łaś, -ła for a woman | the past | Wczoraj {byłam} w kinie. | I was at the cinema yesterday. (a woman speaking) | byłem ; jestem ; była
+czytać / przeczytać | the imperfective verb for doing or a habit, the perfective one for a finished result | two verbs for one action | Wczoraj {przeczytałem} całą książkę do końca. | Yesterday I read the whole book to the end. | czytam ; przeczytam ; czytać
+będę + infinitive | będę, będziesz, będzie, będziemy, będziecie, będą + an imperfective verb | will be doing | Jutro {będę pracować} w domu. | I'll be working at home tomorrow. | będę popracować ; jestem pracować ; będę pracuję
+zadzwonię, zrobię | a perfective verb with present endings means the future. Never with będę. | will do (once, to the end) | {Zadzwonię} do ciebie jutro. | I'll call you tomorrow. | Zadzwoniłem ; Będę zadzwonić ; Zadzwonić
+się | się never changes: nazywam się, nazywasz się, nazywamy się | verbs with oneself | Jak {się nazywasz}? | What's your name? | nazywasz ; się nazywam ; cię nazywasz
+być + instrumental | after być, what someone is takes the instrumental: -em for masculine, -ą for feminine | to be a … | Mój brat jest {studentem}. | My brother is a student. | student ; studenta ; studentowi
+z + instrumental | -em for masculine and neuter words, -ą for feminine ones, -ami for the plural | with | Idę na spacer z {psem}. | I'm going for a walk with the dog. | pies ; psa ; psu
+znam tego pana | for men and animals the accusative is the same as the genitive | the object, when it's alive | Znam {tego pana}. | I know that man. | ten pan ; temu panu ; tym panem
+dwa, trzy, cztery | 2, 3, 4 and numbers ending in them, but not 12 to 14, take the plural | two, three, four | Na stole są dwa {jabłka}. | There are two apples on the table. | jabłek ; jabłko ; jabłkami
+pięć + genitive plural | from 5 on, and after dużo, the genitive plural: pięć książek, dużo ludzi | five or more | Mam pięć {książek} o Polsce. | I have five books about Poland. | książki ; książka ; książkami
+podoba mi się | mi, ci, mu, jej, nam, wam, im. The thing liked is the subject. | I like (how it looks) | {Podoba mi się} to miasto. | I like this city. | Podobam się ; Podoba mnie się ; Podoba się mną
+-szy niż | -szy or -ejszy + niż, or od + genitive. Irregular: lepszy, gorszy, większy, mniejszy. | more … than | Pociąg jest {szybszy niż} autobus. | The train is faster than the bus. | szybki niż ; szybszy od ; szybciej niż
+# 3
+chodzić / iść | iść for one trip now, chodzić for habits. By vehicle: jechać and jeździć. | to go | {Chodzę} na basen dwa razy w tygodniu. | I go to the swimming pool twice a week. | Idę ; Poszedłem ; Iść
+od + genitive | present tense + od + genitive | for, since (and still going on) | Mieszkam tu {od} trzech lat. | I have lived here for three years. | przez ; na ; dla
+o + locative | o + locative after mówić, rozmawiać, myśleć, marzyć | about | Rozmawiamy o {pracy}. | We're talking about work. | praca ; pracę ; pracą
+swój | points back to the subject. jego and jej mean somebody else's. | one's own | Anna bardzo lubi {swoją} pracę. | Anna likes her job very much. | swoja ; swój ; swojej
+oni byli / one były | groups with at least one man take -li, all other groups take -ły | they (men) and they (others) | Moi bracia {byli} w pracy. | My brothers were at work. | były ; było ; był
+który | gender from the noun before, case from its job in its own half. Always after a comma. | who, which, that | To jest film, {który} bardzo lubię. | This is a film that I like a lot. | która ; które ; którym
+Zamknij! Czekaj! | -j, -ij or just the stem. To more people add -cie: Zamknijcie! | telling someone to do something | {Zamknij} okno, proszę. | Please close the window. | Zamyka ; Zamknąłeś ; Zamknę
+jeśli + future | both halves take the future in Polish, not only the second one | if (it may well happen) | Jeśli {będzie} padać, zostaniemy w domu. | If it rains, we'll stay at home. | był ; być ; będę
+chciałbym / chciałabym | past form + -bym, -byś, -by. A man says chciałbym, a woman chciałabym. | would like to | {Chciałbym} zarezerwować stolik. | I would like to book a table. | Chciałby ; Chciałbyś ; Chcieć
+żeby + past form | żebym, żebyś, żeby + past form, when another person is to do it | to want someone to | Chcę, żebyś {przyszedł} na moje urodziny. | I want you to come to my birthday party. | przyjdziesz ; przyjść ; przychodzisz
+# 4
+chociaż / mimo że | both are followed by a full sentence. mimo alone needs a noun. | although | {Chociaż} pada, idziemy na spacer. | Although it's raining, we're going for a walk. | Mimo ; Jednak ; Ponieważ
+im … tym | im + comparative, tym + comparative | the more … the more | Im więcej czytam, {tym więcej} rozumiem. | The more I read, the more I understand. | im więcej ; niż więcej ; tak więcej
+gdybym miał … | gdyby + the personal ending + past form, then past form + -bym | if I had … (but I don't) | {Gdybym miał} czas, uczyłbym się więcej. | If I had time, I would study more. | Jeśli mam ; Gdyby mam ; Gdy miałem
+został + participle | być for a state, zostać for one finished event. The participle agrees with the subject. | was done | Most {został zbudowany} w 1950 roku. | The bridge was built in 1950. | został zbudowana ; został zbudować ; zbudował
+zbudowano, zrobiono | -no or -to, never changes, and nobody is named as the doer. The object stays an object. | it was done (by someone) | W tym miejscu {zbudowano} nową szkołę. | A new school was built in this place. | zbudowana ; zbudowany ; zbudować
+idąc, czytając | the they form + -c. Both things are done by the same person. | while doing | {Idąc} do pracy, spotkałem sąsiada. | Walking to work, I met a neighbour. | Idący ; Iść ; Idą
+pięciu studentów | for groups of men: dwóch, trzech, czterech, pięciu + genitive, and the verb in the it form | numbers with men | Na egzamin przyszło {pięciu} studentów. | Five students came to the exam. | pięć ; piąty ; pięcioma
+# 5
+chyba że | takes the normal tense, here the future, with no extra nie | unless | Pójdziemy pieszo, {chyba że} będzie padać. | We'll walk unless it rains. | jeśli ; chociaż ; żeby
+oby + past form | oby + past form for something still to come | let's hope | Oby jutro {było} ciepło! | Let's hope it's warm tomorrow! | jest ; być ; będzie
+-kolwiek | add -kolwiek to a question word: ktokolwiek, cokolwiek, gdziekolwiek, kiedykolwiek | whoever, whatever, wherever | {Cokolwiek} się stanie, będę przy tobie. | Whatever happens, I'll be by your side. | Ktokolwiek ; Coś ; Nic
+przeczytawszy | the he form of a perfective verb without -ł + -wszy. Only in writing. | having done | {Przeczytawszy} list, wyszedł bez słowa. | Having read the letter, he left without a word. | Przeczytany ; Przeczytać ; Przeczytaną

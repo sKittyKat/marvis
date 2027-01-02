@@ -1,0 +1,54 @@
+# 1
+-lar / -ler | -lar after a, ı, o, u and -ler after e, i, ö, ü. This is vowel harmony | plural | {Çocuklar} bahçede oynuyor. | The children are playing in the garden. | Çocukler ; Çocuğlar ; Çocuk
+-im, -sin, -iz (to be) | noun or adjective + ending for the person, and no ending for he or she | am, are, is | Ben {öğretmenim}. | I am a teacher. | öğretmensin ; öğretmeniz ; öğretmenler
+değil | noun or adjective + değil | not (with nouns and adjectives) | Bugün hava soğuk {değil}. | The weather isn't cold today. | yok ; hayır ; var
+mi, mı, mu, mü | a word of its own after what you ask about, and it follows the last vowel | makes a yes/no question | Bu senin araban {mı}? | Is this your car? | mi ; mu ; mü
+var / yok | thing + var or yok, at the end | there is / there isn't | Buzdolabında süt {yok}. | There is no milk in the fridge. | değil ; var ; hayır
+-de, -da, -te, -ta | place + -de or -da, and -te or -ta after a hard sound like k, p, t, ş | in, at, on | Annem şu an {evde}. | My mum is at home right now. | evda ; eve ; evi
+-e / -a | place or person + -e or -a, with y after a vowel | to | Yarın {okula} gidiyorum. | I'm going to school tomorrow. | okulda ; okulu ; okuldan
+-den, -dan | place + -den or -dan, and -ten or -tan after a hard sound | from | Ben {İstanbul'dan} geliyorum. | I'm coming from Istanbul. | İstanbul'da ; İstanbul'a ; İstanbul'u
+-im, -in, -i (my, your, his) | thing + ending for the owner, and benim or senin can be left out | my, your, his, her | Benim {babam} doktor. | My father is a doctor. | baban ; babası ; babamız
+-in … -i | owner + -in or -nin, thing + -i or -si, and both endings are needed | Ali's (car) | Ali'nin {arabası} çok hızlı. | Ali's car is very fast. | araban ; arabam ; arabayı
+…-im var | thing with the owner's ending + var. After a number the noun stays singular | I have | İki {kedim} var. | I have two cats. | kedilerim ; kedimi ; kedin
+-i, -ı, -u, -ü (object) | the object takes -i when you mean a certain one, with y after a vowel | the (object of a verb) | {Kapıyı} kapat, lütfen. | Close the door, please. | Kapı ; Kapıda ; Kapıya
+-iyor | verb stem + -iyor + ending for the person | be doing, do | Şu an kitap {okuyorum}. | I'm reading a book right now. | okuyorsun ; okuyor ; okumak
+-miyor | verb stem + -mi, -mı, -mu or -mü + -yor + ending for the person | not be doing, don't | Seni {anlamıyorum}. | I don't understand you. | anlamayorum ; anlamiyorum ; anlıyorum değil
+-di | verb stem + -di, -dı, -du, -dü (-ti after a hard sound) + ending for the person | did | Dün sinemaya {gittik}. | We went to the cinema yesterday. | gidiyoruz ; gittim ; gideceğiz
+
+# 2
+-ir, -er | verb stem + -r, -er or -ir + ending, for habits and general facts | do (usually, always) | Her sabah kahve {içerim}. | I drink coffee every morning. | içirim ; içersin ; içmek
+-mez | verb stem + -mez or -maz, but -mem for I and -meyiz for we | don't (as a rule) | Babam et {yemez}. | My dad doesn't eat meat. | yemer ; yer değil ; yemem
+-ecek, -acak | verb stem + -ecek or -acak + ending, and k turns into ğ before a vowel | will, be going to | Yarın seni {arayacağım}. | I will call you tomorrow. | aradım ; arayacaksın ; arayacakım
+-mek istemek | verb in -mek or -mak + istiyorum | want to | Soğuk su {içmek} istiyorum. | I want to drink cold water. | içme ; içiyorum ; içer
+-ebilmek | verb stem + -ebil or -abil + tense. In a question mi comes before the person | can, may | Buraya {oturabilir miyim}? | May I sit here? | oturabilirim mi ; oturabilir misin ; oturmak mıyım
+-meli, -malı | verb stem + -meli or -malı + ending for the person | should, must | Daha çok {çalışmalısın}. | You should work harder. | çalışmalıyım ; çalışırsın ; çalıştın
+-elim, -alım | verb stem + -elim or -alım | let's | Hadi, parka {gidelim}! | Come on, let's go to the park! | gidersin ; gitmek ; gideyim
+ile, -le | noun + ile, or + -le or -la as an ending | with, by | İşe {otobüsle} gidiyorum. | I go to work by bus. | otobüste ; otobüsü ; otobüsten
+için (person) | noun + için, but ben, sen, o, biz, siz become benim, senin, onun, bizim, sizin | for | Bu hediye {senin için}. | This present is for you. | sen için ; sana için ; seni için
+-den daha | A + B with -den or -dan + (daha) + adjective | more … than | Ablam {benden} uzun. | My older sister is taller than me. | bana ; bende ; beni
+en | en + adjective | the most, -est | İstanbul, Türkiye'nin {en} büyük şehridir. | Istanbul is the biggest city in Turkey. | daha ; çok ; pek
+-den önce / sonra | noun with -den or -dan + önce or sonra | before / after | Yemekten {sonra} dişlerini fırçala. | Brush your teeth after the meal. | önce ; için ; kadar
+-ip, -ıp, -up, -üp | first verb + -ip, and only the last verb takes the tense and the person | and (do one thing, then another) | Eve {gidip} uyuyacağım. | I'll go home and sleep. | gitip ; gidiyor ; gitmek
+
+# 3
+-en, -an | verb stem + -en or -an, before the noun that does the action | who, which (is doing) | Kapıda {bekleyen} adam amcam. | The man waiting at the door is my uncle. | beklediği ; bekler ; bekliyor
+-diği, -dığım | verb stem + -dik + owner's ending, before the noun the action is done to | which (I read, you saw …) | {Okuduğum} kitap çok güzel. | The book I'm reading is very good. | Okuyan ; Okudum ; Okuduğun
+-diğini bilmek | person with -in + verb with -dik + owner's ending + -i | (know) that, where, what … | Onun nerede {olduğunu} bilmiyorum. | I don't know where he is. | olmak ; olan ; oldu
+-ince | verb stem + -ince, -ınca, -unca or -ünce, the same for every person | when, as soon as | Eve {gelince} beni ara. | Call me when you get home. | gelerek ; geldi ; gelmek
+-ken | verb in -ir or -iyor + -ken, which never changes its vowel | while | Ben {uyurken} telefon çaldı. | The phone rang while I was sleeping. | uyuyup ; uyuyan ; uyumak
+-se, -sa | verb in -ir, -iyor or -ecek + -se or -sa + ending for the person | if | Yağmur {yağarsa} evde kalırız. | If it rains, we'll stay at home. | yağdı ; yağmadan ; yağarak
+-mek için | verb in -mek or -mak + için, when one person does both | in order to | Ekmek {almak için} çıktım. | I went out to buy bread. | aldığım için ; alarak ; alan
+-diği için | verb stem + -dik + owner's ending + için | because | Hasta {olduğum için} gelemedim. | I couldn't come because I was ill. | olmak için ; olan için ; olurum için
+-miş | verb stem + -miş, -mış, -muş or -müş, for what you heard or only noticed later | apparently, I hear that | Duydun mu? Ayşe {evlenmiş}. | Have you heard? Ayşe got married, they say. | evlenir ; evlenecek ; evlensin
+-il, -in (passive) | verb stem + -il or -in (-n after a vowel), before the tense | be done | Bu köprü 1973'te {yapıldı}. | This bridge was built in 1973. | yaptı ; yapar ; yaptırdı
+-dir, -t (causative) | verb stem + -dir or -t, before the tense | make or have someone do | Dün berberde saçımı {kestirdim}. | I had my hair cut at the barber's yesterday. | kesildim ; kesildi ; kesilmek
+
+# 4
+-erek, -arak | verb stem + -erek or -arak, the same for every person | by doing, while doing | Kapıyı {iterek} açtı. | He opened the door by pushing it. | itiyor ; itmeden ; itsin
+-meden, -madan | verb stem + -meden or -madan | without doing | Kahvaltı {etmeden} evden çıktı. | He left home without having breakfast. | etmiyor ; etmezse ; etmemek
+-memi, -meni istemek | verb stem + -me or -ma + owner's ending + -i + istemek | want someone to do | Annem eve erken {gelmemi} istedi. | Mum wanted me to come home early. | gelmek ; geldiğimi ; gelirim
+-mişti | verb stem + -miş + -ti, for what was over before something else | had done | Eve vardığımda herkes {uyumuştu}. | When I got home, everyone had gone to sleep. | uyur ; uyuyacak ; uyusun
+-ecekti, -acaktı | verb stem + -ecek or -acak + -ti or -tı, for a plan that came to nothing | was going to | Seni {arayacaktım} ama unuttum. | I was going to call you, but I forgot. | arayacağım ; arıyorum ; ararım
+-seydi | verb stem + -se or -sa + -ydi or -ydı, then a verb in -irdi | if … had … | Daha erken {gelseydin} onu görürdün. | If you had come earlier, you would have seen him. | geldiysen ; geldin ; gelmek
+-mesine rağmen | verb stem + -me or -ma + owner's ending + -(n)e or -(n)a + rağmen | although | Yorgun {olmasına rağmen} çalışmaya devam etti. | Although he was tired, he went on working. | olduğu için ; olması için ; olsun diye
+-dikçe | verb stem + -dikçe, -dıkça, -dukça or -dükçe | the more …, as … | Yaşım {ilerledikçe} daha az uyuyorum. | The older I get, the less I sleep. | ilerlemeden ; ilerlesin ; ilerlemiş

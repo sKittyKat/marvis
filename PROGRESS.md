@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2027-01-03 01:36 · 102 completed · 4 in progress · 2 not started
+Updated 2027-01-03 02:41 · 104 completed · 3 in progress · 2 not started
 
 ## To do
 
@@ -146,4 +146,10 @@ Updated 2027-01-03 01:36 · 102 completed · 4 in progress · 2 not started
 | 105 | Better hearing and voice on Mac | In Progress |  |
 | 106 | Mac: test everything with screenshots | In Progress |  |
 | 107 | Mac download, README and install steps | Not Started |  |
-| 108 | Speak 31 languages natively, same voice in each (1.15.0) | In Progress |  |
+| 108 | Speak 31 languages natively, same voice in each (1.15.0) | Completed | 2027-01-03 01:37 |
+
+## 1.16
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 109 | Study mode: lessons, drawing, quiz and planning for all languages | Completed | 2027-01-03 02:41 |
