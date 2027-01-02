@@ -48,7 +48,7 @@ try {
       this.threadId = "claude";
     };
   })()`);
-  const s = `(() => { const b = e.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("bar.html")).webContents, own = b.send.bind(b); b.send = (...x) => { if (x[1] === "end") t.ends.push({ kind: x[2]?.kind, text: x[2]?.text || x[2]?.title || "" }); return own(...x); }; })()`;
+  const s = `(() => { const b = e.webContents.getAllWebContents().find((w) => w.getURL().includes("bar.html")), own = b.send.bind(b); b.send = (...x) => { if (x[1] === "end") t.ends.push({ kind: x[2]?.kind, text: x[2]?.text || x[2]?.title || "" }); return own(...x); }; })()`;
   await main.run(`(() => { const e = require("electron"); ${s} })()`);
   const ask = async (text, limit = 25000) => {
     const [ends, claude] = await main.run("[t.ends.length, t.claude.length]");

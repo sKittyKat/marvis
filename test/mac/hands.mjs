@@ -113,6 +113,8 @@ if (sheet) {
 const page = path.join(process.env.RUNNER_TEMP || "/tmp", "shop.html");
 fs.writeFileSync(page, `<!doctype html><title>Shop page</title><body style="font:20px sans-serif"><h1>Order</h1><label>Name <input id=n></label><label>Size <select id=s><option>Small<option>Medium<option>Large</select></label><label><input type=checkbox id=c> Gift</label><label>Secret <input type=password></label><button onclick="o.textContent='Ordered '+n.value+' '+s.value+' '+c.checked">Order now</button><p id=o></p><div style="height:3000px"></div><p>The end</p>`);
 const profile = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || "/tmp", "chrome-"));
+// Otherwise macOS first asks whether an app from the internet may open.
+shell("sudo", ["xattr", "-dr", "com.apple.quarantine", "/Applications/Google Chrome.app"]);
 shell("open", ["-na", "Google Chrome", "--args", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--window-size=1000,640", "file://" + page]);
 const web = await find("chrome", "Shop page");
 ok("sees Chrome", web, { windows: await ask("windows"), runs: shell("bash", ["-c", "ps ax | grep -i chrome | head -5"]) });

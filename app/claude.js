@@ -42,7 +42,7 @@ const { pickTool } = require("./choices");
 const { versionsTool } = require("./versions");
 const { pricesTool } = require("./prices");
 const { hoursTool } = require("./hours");
-const { isIndonesian } = require("./voice");
+const { languageOf, languageNames } = require("./world");
 
 const signIn =
   "Sign in with Claude first. Open a terminal, run “claude auth login”, then try again.";
@@ -67,6 +67,11 @@ const longManner =
   " Files are kept as they were before a script of yours changes them, so an earlier one can come back with copies." +
   " As soon as it’s clear which project something is for, keep with project what they would otherwise have to tell you again: where its files are, its colors and fonts, and what they or their client want and don’t want.";
 const earlier = /\b(?:versions?|previous|earlier|before|first one|last one|older|original|go(?:ing)? back|back to|what we had|used to)\b/i;
+// They speak another language than English, so the answer comes in that one.
+function inTheirs(text) {
+  const name = languageNames[languageOf(text)];
+  return name && name !== "English" && `They said this in ${name}, or mixed with English as people do. Answer in ${name} the way people there talk every day, just as briefly, and leave names of apps and tools as they are. What you make keeps the language it is in.`;
+}
 // “What did I miss?”
 const plansDay = /\b(?:plan (?:out )?(?:my|the|our) (?:day|morning|afternoon|evening|night|week|work)|what (?:should|do) i (?:do|work on|start with|focus on|finish|tackle)(?: (?:first|next|today|now|tonight))?\s*(?:[?.!]|$)|(?:what(?:['’]s| is) (?:on )?my (?:plan|schedule|day))|organi[sz]e my (?:day|week|work)|rencana(?:kan)? hari)/i;
 const catches = /\b(?:catch me up|fill me in|what(?:['’]d| did) i miss|what have i missed|what(?:['’]s| is) new|anything new|bring me up to (?:date|speed)|(?:morning|daily|quick) (?:briefing|update|summary)|brief me)\b/i;
@@ -734,7 +739,7 @@ class ClaudePlan extends Subscription {
         catches.test(text) && this.catchUp?.(),
         plansDay.test(text) && this.dayPlan?.(),
         this.prices?.about(text),
-        isIndonesian(text) && "They said this in Indonesian, or mixed with English as people do. Answer in the same everyday Indonesian, just as briefly, and leave names of apps and tools as they are. What you make keeps the language it is in.",
+        inTheirs(text),
         this.choices?.about(),
         this.clips?.about(text),
         earlier.test(text) && this.versions?.about(this.projects?.fits(text, this.apps?.place || this.apps?.front)?.one.name || ""),

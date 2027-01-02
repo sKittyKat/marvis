@@ -75,9 +75,10 @@ const {
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
-const { Ears, namer, speaks } = require("./ears");
-const { Speaker, voices, voiceNamed, speaksEnglish, isIndonesian } = require("./voice");
-const { inPerson, meanwhile, still, forEar, begun, aloudFor } = require("./manner");
+const { Ears, namer, speaks, getRuntime, runs: runsHere } = require("./ears");
+const { Speaker, voices, voiceNamed, rate: ownRate } = require("./voice");
+const { World, worldVoices, sidOf, languageOf, languageParts } = require("./world");
+const { inPerson, meanwhile, meantimeIn, still, forEar, begun, aloudFor } = require("./manner");
 const { aboutWeather, hosts } = require("./weather");
 const { asksToBeIgnored, mayAskThat, callsBack, isCall } = require("./ignore");
 const { Brain } = require("./brain");
@@ -337,6 +338,24 @@ function spells(text) {
 }
 // Marvis's own voice. Without it, one of Windows speaks.
 let speaker = null;
+// The voices of other languages, once they have got them.
+let world = null;
+function worldSpeaker() {
+  if (linux || !getRuntime) return;
+  const models = (name) => path.join(config.chatFolder || path.join(app.getPath("userData"), "models"), name);
+  world = new World({
+    folder: () => models("voice-more"),
+    // The stronger ears brought the same program along.
+    runtime: () => [models("ears"), models("voice-more")].find(runsHere),
+    getRuntime,
+    on: () => config.nativeVoices !== false,
+    fork: (file, args) => utilityProcess.fork(file, args, { serviceName: "Marvis voice", stdio: "ignore" }),
+    changed: () => refreshSettings(),
+    request: (url, options) => net.fetch(url, options),
+  });
+}
+// The voice they chose. One that speaks every language can only be used when it's here.
+const chosenVoice = () => (Object.hasOwn(worldVoices, config.speaker || "") && world?.active ? config.speaker : voiceNamed(config.speaker));
 function packagedSpeaker() {
   const own = new Speaker(packagedPrograms("voice"), {
     name: voiceNamed(config.speaker),
@@ -363,18 +382,32 @@ let saidLast = 0,
 const ownVoice = () =>
   !!speaker?.works &&
   config.voice !== false &&
-  voiceNamed(config.speaker) !== "windows";
+  chosenVoice() !== "windows";
+// Who says which part of it: the English voice they chose, or the one that
+// speaks that language as people there do. Nothing if one of them can't.
+function speakable(words) {
+  const mine = chosenVoice();
+  if (!words || config.voice === false || mine === "windows") return;
+  const out = [];
+  for (const one of languageParts(words, languageCode(config.language) || "en", languageOf(request?.text))) {
+    const by = one.lang === "en" && !Object.hasOwn(worldVoices, mine) ? "own" : "world";
+    if (by === "own" ? !speaker?.works : !(world?.active && world.speaks(one.lang))) return;
+    if (out.at(-1)?.by === "own" && by === "own") out.at(-1).text += " " + one.text;
+    else out.push({ ...one, by });
+  }
+  return out.length ? out : undefined;
+}
 const warmVoice = () => ownVoice() && speaker.ready().catch(() => {});
 function aloud(text) {
   const { words } = forEar(text, aloudFor(request?.text));
-  const english = speaksEnglish(words, config.language);
-  return { words, own: ownVoice() && english };
+  const by = speakable(words);
+  return { words, own: !!by, by };
 }
 // The first sentences of an answer are said while the rest is still being written.
 let told;
 function tell(text) {
   const { reply, from = 0 } = live?.current ?? {};
-  if (reply !== text || config.voice === false || !ownVoice()) return;
+  if (reply !== text || config.voice === false || !(ownVoice() || world?.active)) return;
   if (told?.token !== epoch) told = undefined;
   if (told?.busy || told?.hushed || (speaking && !speaking.brief)) return;
   if (ignoring || request?.quiet || lesson || hearing || reviewing() || talking() || live.speech?.pausing) return;
@@ -383,7 +416,7 @@ function tell(text) {
   if (!words.startsWith(before)) return;
   const next = words.slice(before.length).trim();
   // Two words and a pause sound worse than a moment of silence.
-  if (next.length < 24 || !speaksEnglish(next, config.language)) return;
+  if (next.length < (languageOf(next) === "en" ? 24 : 10) || !speakable(next)) return;
   clearTimeout(meantime);
   const mine = (told = { token: epoch, from, words, ids: told?.ids ?? new Set() });
   mine.busy = say(next, true, { part: mine }).finally(() => (mine.busy = undefined));
@@ -407,25 +440,29 @@ async function say(text, brief = false, { after, part } = {}) {
   if (id !== saidLast) return;
   if (after || part?.ids.size > 1) over.adds(words);
   else over.says(words);
-  const language = isIndonesian(words) ? "id-ID" : undefined;
-  if (!own) return ui("say", { id, words, brief, language });
+  const by = own && speakable(words);
+  // Windows has voices for a few languages, and a native one is better than an English one.
+  const code = languageOf(words, languageCode(config.language) || "en");
+  const language = code === "en" ? undefined : code;
+  if (!by) return ui("say", { id, words, brief, language });
   const stopped = new AbortController();
   const mine = (speaking = { id, brief, stopped });
   mine.over = (async () => {
     let some = false;
     ui("say", { id, words, brief, own });
     try {
-      for await (const sound of speaker.say(words, stopped.signal)) {
-        some = true;
-        ui("sound", { id, sound });
-      }
+      for (const one of by)
+        for await (const sound of one.by === "own" ? speaker.say(one.text, stopped.signal) : world.say(one.text, one.lang, sidOf(chosenVoice()), stopped.signal)) {
+          some = true;
+          ui("sound", { id, sound, rate: one.by === "own" ? ownRate : 44100 });
+        }
       ui("sound", { id });
     } catch (error) {
       if (stopped.signal.aborted) return;
       console.warn("Marvis's own voice didn't speak.", error.message);
       // What was said so far isn't said again.
       if (some) ui("sound", { id });
-      else ui("say", { id, words, brief });
+      else ui("say", { id, words, brief, language });
     } finally {
       if (speaking === mine) speaking = null;
     }
@@ -436,7 +473,11 @@ async function say(text, brief = false, { after, part } = {}) {
 let meantime;
 function acknowledge(request) {
   clearTimeout(meantime);
-  if (config.voice === false || !speaksEnglish(request, config.language)) return;
+  const lang = languageOf(request, languageCode(config.language) || "en");
+  // Ready before the answer comes.
+  if (lang !== "en" && world?.speaks(lang)) world.warm();
+  const [soon, later_] = meantimeIn(lang) || [];
+  if (config.voice === false || (lang !== "en" && !(soon && world?.active))) return;
   const token = epoch;
   const later = ([[ms, words], ...more]) =>
     (meantime = setTimeout(() => {
@@ -445,8 +486,8 @@ function acknowledge(request) {
       if (more.length) later(more);
     }, ms));
   later([
-    [1300, () => meanwhile(request)],
-    [16000, still],
+    [1300, soon || (() => meanwhile(request))],
+    [16000, later_ || still],
   ]);
 }
 // After an answer the microphone stays open, so what follows needs no “Marvis”
@@ -1743,14 +1784,9 @@ function settings() {
     gameRisk: config.gameRisk === true,
     chat: chatModel?.report(),
     localMode: config.localMode === true && connection === "claude",
-    speaker: voiceNamed(config.speaker),
-    speakers: speaker
-      ? Object.entries(voices).map(([id, { name, detail }]) => ({
-          id,
-          name,
-          detail,
-        }))
-      : [],
+    speaker: chosenVoice(),
+    speakers: [...(speaker ? Object.entries(voices) : []), ...(world?.active ? Object.entries(worldVoices) : [])].map(([id, { name, detail }]) => ({ id, name, detail })),
+    nativeVoices: world?.report(),
     onboarded: !!config.onboarded,
     setupStep: config.setupStep || "",
     platform: process.platform,
@@ -2039,6 +2075,8 @@ handle("ears", async (action) => {
     whisper.getMore();
   }
   if (action === "cancelMore") whisper.cancelMore();
+  if (action === "getVoices") world?.get();
+  if (action === "cancelVoices") world?.cancel();
   return settings();
 });
 handle("onDevice", async (action) => {
@@ -3198,7 +3236,9 @@ function finish(message, kind = "done") {
   const pause = (voice && live?.speech?.pausing) || 0;
   if (pause && words && !after && config.voice !== false) {
     const { words: sound, own } = aloud(words);
-    if (own && sound) speaker.prepare(sound);
+    const by = own && sound && speakable(sound);
+    if (by?.length === 1 && by[0].by === "own") speaker.prepare(sound);
+    else if (by) world.warm();
   }
   setTimeout(() => {
     if (token !== epoch || busy || hearing || reviewing() || talking()) return;
@@ -5939,6 +5979,8 @@ async function run(input, command) {
   if (browserCommand(input))
     return end("note", tr("Type browser commands in the bar."));
   acted = false;
+  // Its voice is ready before the answer is.
+  if (command === undefined && config.voice !== false && languageOf(input) !== "en") world?.warm();
   if (command === undefined) numbers.clear();
   const simple =
     command === undefined &&
@@ -6117,6 +6159,7 @@ function cleanup() {
   auth = null;
   whisper?.close();
   speaker?.close();
+  world?.close();
   onDevice?.close();
   setup?.close();
 }
@@ -6219,6 +6262,7 @@ else
     }
     packagedWhisper();
     packagedSpeaker();
+    worldSpeaker();
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };

@@ -139,13 +139,24 @@ function ears() {
     () => say(loading === undefined ? "get" : "cancel"),
   );
 }
+// Speaking other languages the way people there do.
+function voicesMore() {
+  const { here: got, on, loading, size, problem } = prefs.nativeVoices;
+  const say = attempt((name) => marvis.invoke("ears", name).then(applyPrefs));
+  if (got) return toggles(tr("Speak other languages natively"), tr("31 languages, such as Indonesian, Japanese, Spanish and Arabic. Off, Windows speaks them."), on, attempt((next) => set("nativeVoices", next)));
+  return opens(
+    loading === undefined ? tr("Speak other languages natively") : tr("Getting it, {part} %", { part: Math.round(loading * 100) }),
+    loading !== undefined ? tr("Press to stop. It goes on later where it stopped.") : problem ? tr(problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Press to go on.") : tr("Gets a voice for 31 languages once, {size} MB. It runs on this PC, and nothing Marvis says is sent.", { size: Math.round(size / 1e6) }),
+    () => say(loading === undefined ? "getVoices" : "cancelVoices"),
+  );
+}
 // Indonesian too, also in the middle of an English sentence.
 function earsMore() {
   const { here: got, on, loading, size, problem } = prefs.ears.more;
   const say = attempt((name) => marvis.invoke("ears", name).then(applyPrefs));
-  if (got) return toggles(tr("Understand Indonesian"), tr("Also mixed with English. English stays as fast, Indonesian takes a second longer. It uses about 1 GB more memory."), on, attempt((next) => set("indonesian", next)));
+  if (got) return toggles(tr("Understand other languages"), tr("Indonesian, Japanese and 28 more, also mixed with English. English stays as fast, the others take a second longer and about 1.4 GB of memory while you speak them."), on, attempt((next) => set("indonesian", next)));
   return opens(
-    loading === undefined ? tr("Understand Indonesian") : tr("Getting it, {part} %", { part: Math.round(loading * 100) }),
+    loading === undefined ? tr("Understand other languages") : tr("Getting it, {part} %", { part: Math.round(loading * 100) }),
     loading !== undefined ? tr("Press to stop. It goes on later where it stopped.") : problem ? tr(problem === "space" ? "There isn’t enough room on that disk." : "The download didn’t finish. Press to go on.") : tr("Gets a second speech model once, {size} MB. It runs on this PC, and nothing you say is sent.", { size: Math.round(size / 1e6) }),
     () => say(loading === undefined ? "getMore" : "cancelMore"),
   );
@@ -630,6 +641,7 @@ const pages = {
           prefs.speakers.find((one) => one.id === prefs.speaker)?.name ??
             "The voice of Windows",
         ),
+      prefs.voice && prefs.nativeVoices?.can && voicesMore(),
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice && prefs.ears?.can && ears(),
       prefs.voice && prefs.ears?.can && prefs.ears.here && prefs.ears.on && earsMore(),
@@ -765,7 +777,9 @@ const pages = {
         attempt((id) => set("speaker", id)),
       ),
       tip(
-        "Choose one to hear it. The voices are made on this computer, and nothing Marvis says is sent anywhere. For anything but English, Windows speaks.",
+        prefs.nativeVoices?.here && prefs.nativeVoices.on
+          ? tr("Choose one to hear it. Those with 31 languages sound the same in all of them. The others speak English, and another voice that sounds much like them speaks the rest. All of it is made on this computer.")
+          : tr("Choose one to hear it. The voices are made on this computer, and nothing Marvis says is sent anywhere. For anything but English, Windows speaks."),
       ),
     ];
   },

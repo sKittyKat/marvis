@@ -436,7 +436,7 @@ function speak({ id, words, own, brief, language }) {
   window.speechSynthesis.speak(speech);
 }
 // The next piece of Marvis's own voice, right after the one before it.
-function hearSound({ id, sound }) {
+function hearSound({ id, sound, rate: fast = 24000 }) {
   const mine = saying;
   if (mine?.id !== id) return;
   if (!sound) {
@@ -453,7 +453,7 @@ function hearSound({ id, sound }) {
     mine.volume.connect((meter = ear.createAnalyser()));
     meter.fftSize = 1024;
   }
-  const buffer = ear.createBuffer(1, sound.length, 24000);
+  const buffer = ear.createBuffer(1, sound.length, fast);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < sound.length; i++) samples[i] = sound[i] / 32768;
   const source = ear.createBufferSource();

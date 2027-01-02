@@ -1,6 +1,7 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
 const { voiceNamed } = require("./voice");
+const { worldVoices } = require("./world");
 const { chatModels } = require("./chat-model");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
@@ -20,6 +21,7 @@ const options = {
   pushToTalk: flag,
   betterEars: flag,
   indonesian: flag,
+  nativeVoices: flag,
   fastTalk: flag,
   copies: flag,
   holdSend: flag,
@@ -27,7 +29,7 @@ const options = {
   filmQuiet: flag,
   micLevel: (value) => Number.isInteger(value) && value >= 25 && value <= 300,
   microphone: (value) => value === null || [value?.id, value?.name].every((one) => typeof one === "string" && one && one.length <= 300),
-  speaker: (value) => typeof value === "string" && voiceNamed(value) === value,
+  speaker: (value) => typeof value === "string" && (voiceNamed(value) === value || Object.hasOwn(worldVoices, value)),
   memory: flag,
   web: flag,
   slow: flag,

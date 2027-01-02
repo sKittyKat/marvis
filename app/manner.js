@@ -62,6 +62,19 @@ const meanwhile = (request) =>
   asks.test(request)
     ? pick("look", ["Let me look.", "Let me check.", "One second.", "Hmm, let me see."])
     : pick("do", ["On it.", "Sure.", "Got it.", "Leave it to me.", "Will do."]);
+// The same in other languages, as people say it there.
+const elsewhere = {
+  id: [["Oke, sebentar ya.", "Siap, saya kerjakan.", "Oke, saya urus."], ["Masih saya kerjakan, sebentar lagi.", "Sedikit lagi ya."]],
+  ja: [["はい、少々お待ちください。", "わかりました、やってみますね。"], ["もう少しかかりそうです。", "まだ作業中です。"]],
+  ko: [["네, 잠시만요.", "알겠어요, 해 볼게요."], ["조금만 더 기다려 주세요."]],
+  es: [["Vale, un momento.", "Ahora mismo."], ["Sigo en ello."]],
+  fr: [["D’accord, un instant.", "Je m’en occupe."], ["J’y travaille encore."]],
+  de: [["Alles klar, einen Moment.", "Ich kümmere mich darum."], ["Ich bin noch dran."]],
+  it: [["Va bene, un attimo.", "Ci penso io."], ["Ci sto ancora lavorando."]],
+  pt: [["Certo, um momento.", "Deixa comigo."], ["Ainda estou a tratar disso."]],
+  nl: [["Oké, een momentje.", "Ik regel het."], ["Ik ben er nog mee bezig."]],
+};
+const meantimeIn = (lang) => elsewhere[lang]?.map((all, i) => () => pick("elsewhere" + lang + i, all));
 const still = () => pick("still", ["Still on it.", "Bear with me.", "Still working on it."]);
 
 // What can be said out loud of something written. A long answer is only begun:
@@ -108,4 +121,4 @@ function begun(text, most = enough) {
 const brief = 230;
 const wantsAll = /\b(?:read|recite|tell me (?:the|a|more|about|everything)|story|explain|describe|in detail|details|everything|all of it|walk me through|what does it say|what did (?:he|she|they) (?:say|write)|catch me up|what did i miss|what(?:['’]s| is) new|brief me|translate|bacakan|jelaskan|ceritakan)\b/i;
 const aloudFor = (asked) => (wantsAll.test(asked || "") ? enough : brief);
-module.exports = { aloudFor, character, inPerson, meanwhile, still, forEar, begun };
+module.exports = { aloudFor, character, inPerson, meanwhile, meantimeIn, still, forEar, begun };

@@ -5,7 +5,7 @@ A voice assistant that works your Windows PC or your Mac beside you. Say “Marv
 ## What it does
 
 - **Opens when it hears its name.** “Marvis” on its own opens the bar, and “Marvis, open Spotify” does it in one breath. Only your computer listens for the word. Nothing is saved or sent.
-- **Answers out loud in a natural voice.** Pick one of six in Settings, under Voice, “How Marvis sounds”. The voices are made on your computer, so nothing it says is sent anywhere. They speak English. For other languages it uses a voice of Windows. Turning Voice off turns this off too.
+- **Answers out loud in a natural voice.** Pick one of six in Settings, under Voice, “How Marvis sounds”. The voices are made on your computer, so nothing it says is sent anywhere. They speak English. Other languages get a voice of their own, see below. Turning Voice off turns this off too.
 - **Has a character.** Calm, warm and a little dry. It says “On it” when something takes longer, and starts to answer while the rest is still being written. Add your own wishes in Settings, under Instructions.
 - **Listens on after an answer.** Follow up within about nine seconds without saying its name. Then it waits for “Marvis” again.
 - **Ignores you when you ask.** Say “Marvis, ignore me” before you talk to somebody else, also in the middle of its work. It finishes what it's doing without reacting to a word, until you say “Marvis, listen” or “Marvis, I'm back”. Then it tells you what it finished. “Ignore me for ten minutes” works too, and so does the menu beside the clock. “Marvis, stop” still stops it.
@@ -40,7 +40,8 @@ A voice assistant that works your Windows PC or your Mac beside you. Say “Marv
 - **Checks before print.** Size, bleed, sharpness, fonts, spelling and colors, for cards, badges, lanyards, posters and more.
 - **Hands over the files.** “Make an export pack” puts every size and format in one tidy folder. “Send it to my phone” puts a file in your chat with yourself.
 - **Finds references.** “Make a reference board for a dark skincare brand” shows nine to twelve pictures with what is good about each.
-- **Understands Indonesian.** Also mixed with English, once you've got the second speech model. See [Hearing](#hearing).
+- **Speaks 31 languages the way people there do.** Once you've got the voice for it in Settings, under Voice, Marvis answers in the language you speak, with a voice that sounds much like the English one you chose: Indonesian, Japanese, Korean, Arabic, Hindi, Vietnamese, Turkish, Russian and most languages of Europe. Foreign words in the middle of an English answer are said natively too. Or choose Leo, Max, Noah, Otto, Mia, Lena or Ruby, which sound the same in every language, English included. See [Other languages](#other-languages).
+- **Understands 30 languages.** Also mixed with English, once you've got the second speech model. See [Hearing](#hearing).
 - **Looks at its work.** When it has changed how something looks, it takes a look at it, up close where it matters, before it says that it's done.
 - **Keeps safety copies.** Before it changes, moves or deletes files, it keeps how they were: “bring back the earlier banner”. See [Safety copies](#safety-copies).
 - **Knows your projects.** Files, colors, decisions and feedback of each one, so you needn't explain them again. See [What it remembers](#what-it-remembers).
@@ -131,8 +132,15 @@ The files aren't encrypted. Anyone who can use your Windows account can read the
 
 - **Hear me better:** Settings, Voice, gets a stronger speech model once, about 680 MB, for PCs with Windows on an Intel or AMD processor. In my test with people who speak English with an accent it got 15 % of the words wrong, and the small model that comes with Marvis 31 %. It answers in about 0.2 seconds and takes about 250 MB more memory.
 - **Names:** it writes the names Marvis knows the way you write them, so “Jon” becomes John if that is who you know.
-- **Indonesian:** once you have that one, the same page gets a second model, [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), about 990 MB. English stays as fast. What the first model isn't sure of is heard again by the second one, which takes about a second longer. In my test with the Indonesian voice of Windows the first model got 89 % of the words wrong and the second 5 %. It needs about 1.4 GB of memory, but only runs while you speak Indonesian and for ten minutes after. Answers in Indonesian are read by the Indonesian voice of Windows, if you have it.
+- **Other languages:** once you have that one, the same page gets a second model, [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), about 990 MB. English stays as fast. What the first model isn't sure of is heard again by the second one, which takes about a second longer. In my test with the Indonesian voice of Windows the first model got 89 % of the words wrong and the second 5 %. It needs about 1.4 GB of memory, but only runs while you speak another language and for ten minutes after.
 - **If it can't:** for other languages, and whenever the strong model doesn't start, the small one listens. Nothing you say is saved or sent, with either of them.
+
+## Other languages
+
+- **The voice:** [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone, about 145 MB. It runs on your computer, needs about 350 MB of memory while it speaks and gives it back after ten minutes. Its first word comes after about half a second.
+- **How well:** I let a speech model write down one sentence in each of 18 languages. In 13 of them, 3 % of the letters or fewer were different, Indonesian, Japanese, Spanish, French, German, Italian and Arabic among them. Hindi, Czech and Swedish were weaker, with 11 to 21 %. That says how clearly it speaks, not how natural it sounds to somebody from there.
+- **Not in it:** Chinese, Thai, Malay and many others. For those, Windows speaks, if it has a voice for them.
+- **Its licence:** the model may be used and passed on, also in business, but not for harm, such as pretending to be somebody else. It comes with its own [terms](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE) (OpenRAIL-M).
 
 ## What it learns
 
@@ -233,7 +241,8 @@ To build it yourself, on a Mac with Xcode's command line tools: `node helper/mac
 | `app/quick.js` | simple requests, without AI |
 | `app/library.js`, `app/github.js`, `app/unzip.js` | skills from GitHub and from your files |
 | `app/talk.js`, `app/hotkey.js` | push to talk, and the shortcuts |
-| `app/ears.js`, `app/ears-host.js` | the stronger speech model, and names |
+| `app/ears.js`, `app/ears-host.js` | the stronger speech models, and names |
+| `app/world.js`, `app/world-host.js` | the voice for other languages, and which language something is |
 | `app/jobs.js` | what runs beside the conversation, and Claude Code jobs |
 | `app/sort.js` | what is a job, a quick thing, a question or talk |
 | `app/copies.js` | files as they were |

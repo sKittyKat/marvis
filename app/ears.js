@@ -62,6 +62,15 @@ function untar(packed, names) {
 
 const threads = () => String(Math.min(4, Math.max(2, cpus().length >> 1)));
 
+// The program alone, for the voices of other languages.
+const runs = (dir) => runtime.files.slice(0, 3).every((name) => fs.existsSync(path.join(dir, name)));
+async function getRuntime(dir, { signal, request } = {}) {
+  const packed = path.join(dir, "runtime.tgz");
+  await download(runtime, packed, { signal, request });
+  for (const [name, data] of untar(fs.readFileSync(packed), runtime.files)) fs.writeFileSync(path.join(dir, name), data);
+  fs.rmSync(packed, { force: true });
+}
+
 class Ears {
   // `folder` can change while Marvis runs, `second` is the small speech server.
   constructor(second, { folder, on = () => true, more = () => false, fork, changed = () => {}, request = fetch } = {}) {
@@ -306,4 +315,4 @@ const speaks = new Set("bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro
 // An English sentence has none of these. It lost its way, and the small one tries.
 const strange = /[\p{Script=Cyrillic}\p{Script=Greek}]|[ąćęłńśźżħġċřčšžđőűăţșț]/iu;
 const common = /^(?:the|this|that|these|those|then|there|they|and|but|can|could|would|should|what|when|where|which|who|why|how|open|close|show|make|send|put|take|give|tell|turn|find|look|play|stop|start|okay|yes|yeah|now|just|let|also|not|please|thanks|thank|hey|hello|have|has|had|was|were|will|with|from|for|his|her|him|she|you|your|our|are|all|any|one|two|three|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)$/i;
-module.exports = { Ears, namer, sound, untar, size, speaks, strange };
+module.exports = { Ears, getRuntime: fits && getRuntime, runs, namer, sound, untar, size, speaks, strange };
