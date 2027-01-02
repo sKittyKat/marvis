@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { fromHanzi, fromKanjiVG, packed, partsOf } from "./strokes.mjs";
 
 const { languages } = createRequire(import.meta.url)("../../app/study/languages.js");
+const { rows } = createRequire(import.meta.url)("../../app/study/shelf.js");
 const raw = path.resolve(process.argv[2]);
 const out = path.resolve(import.meta.dirname, "../../app/study/data");
 const only = process.argv[3];
@@ -61,6 +62,32 @@ const strokes = (name, all) => {
 };
 const han = (text) => [...text].filter((c) => /\p{Script=Han}/u.test(c));
 
+// After which beat the voice falls in every Japanese word, as its last column.
+// Words of other kinds have another melody at times: the first one is the usual.
+function melody() {
+  const kana = (text) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  const known = new Map();
+  const heard = new Map();
+  for (const line of fs.readFileSync(at("accents.txt"), "utf8").split(/\r?\n/)) {
+    const [word, reading, falls = ""] = line.split("\t");
+    const fall = /\d+/.exec(falls)?.[0];
+    if (fall === undefined) continue;
+    const sound = kana(reading || word);
+    if (!known.has(word + "|" + sound)) known.set(word + "|" + sound, fall);
+    heard.set(sound, (heard.get(sound) || new Set()).add(fall));
+  }
+  // Words written in kana are looked up by their sound, if there's only one melody for it.
+  const find = (word, reading) => {
+    const sound = kana(reading || word);
+    return known.get(word + "|" + sound) ?? (reading ? undefined : heard.get(sound)?.size === 1 ? [...heard.get(sound)][0] : undefined);
+  };
+  const fall = (word, reading) => find(word, reading) ?? (/.する$/.test(word) ? find(word.slice(0, -2), reading.slice(0, -2)) : undefined);
+  const words = rows("words/ja").map((row) => [row[0], row[1], row[2], row[3], fall(row[1], row[2]) ?? ""]);
+  console.log("words without a melody:", words.filter((row) => !row[4]).length, words.filter((row) => !row[4]).slice(0, 40).map((row) => row[1]).join(" "));
+  write("words/ja", words);
+  // Kanji are read aloud with their first reading.
+  write("kanji", rows("kanji").map(([level, sign, on, kun, meaning, parts]) => [level, sign, on, kun, meaning, parts || "", known.get(sign + "|" + kana((kun || on).split("、")[0])) ?? ""]));
+}
 function japanese() {
   const level = JSON.parse(fs.readFileSync(at("kanji.json"), "utf8"));
   // Many words have a kanji that nobody uses. Those are learned in kana.
@@ -299,5 +326,5 @@ function others() {
     write("words/" + code, rows.map(([id, ...rest]) => [id, ...rest]).map((row) => row.join("\t").replace(/\t+$/, "").split("\t")));
   }
 }
-const all = { ja: japanese, zh: chinese, ko: korean, others };
-for (const [name, make] of Object.entries(all)) if (!only || only.split(",").includes(name)) make();
+const all = { ja: () => (japanese(), melody()), melody, zh: chinese, ko: korean, others };
+for (const [name, make] of Object.entries(all)) if (only ? only.split(",").includes(name) : name !== "melody") make();

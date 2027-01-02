@@ -58,7 +58,7 @@ function compile(source, to, refs = [], ...more) {
   run(path.join(net, "csc.exe"), [
     ...["/nologo", "/codepage:65001", "/optimize+", "/target:exe"],
     ...["/platform:x64", "/out:" + to, "/lib:" + path.join(net, "WPF")],
-    ...refs.map((ref) => `/r:${ref}.dll`),
+    ...refs.map((ref) => `/r:${ref.endsWith(".winmd") ? path.join(process.env.SystemRoot, "System32/WinMetadata", ref) : ref + ".dll"}`),
     ...[source, ...more].map((one) => path.join(here, "helper", one)),
   ]);
 }
@@ -220,6 +220,8 @@ else if (undo) {
     compile("play.cs", path.join(work, "play.exe"), ["System.Web.Extensions", "System.Drawing"], "shield.cs");
     made["resources/hands/marvis-keep.exe"] = "keep.exe";
     compile("keep.cs", path.join(work, "keep.exe"));
+    made["resources/hands/marvis-native.exe"] = "native.exe";
+    compile("native.cs", path.join(work, "native.exe"), ["System.Runtime", "Windows.Foundation.winmd", "Windows.Media.winmd", "Windows.Storage.winmd"]);
     // This one is built already. Its source needs tools that few people have.
     made["resources/hands/marvis-glass.exe"] = "glass.exe";
     fs.copyFileSync(path.join(here, "helper/glass/marvis-glass.exe"), path.join(work, "glass.exe"));

@@ -113,6 +113,8 @@ const { Hours } = require("./hours");
 const { Fast } = require("./fast");
 const { Boards } = require("./boards");
 const { PopWindows, reveal } = require("./pop-windows");
+const { NativeVoices } = require("./native-voices");
+const { plain: soundsOf, forNative } = require("./study/aloud");
 const { Notes } = require("./notes");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -476,14 +478,25 @@ async function say(text, brief = false, { after, part } = {}) {
 // `over` when everything was said. Short parts are kept for the next time.
 const lessonSounds = new Map();
 let lesson_;
+// The words of the language are said by somebody who grew up with it, if Windows
+// has such a voice. People copy what they hear.
+const natives = windows ? new NativeVoices({ file: path.join(process.resourcesPath, "hands", "marvis-native.exe") }) : undefined;
 async function lessonSound({ text, code, slow }, signal) {
+  if (code !== "en") await natives?.ready;
   const world_ = code !== "en" || Object.hasOwn(worldVoices, chosenVoice());
   const key = [text, code, slow, chosenVoice()].join("|");
   const kept = lessonSounds.get(key);
   if (kept) return lessonSounds.delete(key), lessonSounds.set(key, kept), kept;
   const sounds = [];
-  const rate = world_ ? 44100 : ownRate;
-  for await (const sound of world_ ? world.say(text, code === "sh" ? "hr" : code, sidOf(chosenVoice()), signal, code === "en" ? 1.06 : slow ? 0.62 : 0.9) : speaker.say(text, signal)) sounds.push(sound);
+  let rate = world_ ? 44100 : ownRate;
+  const speed = slow ? 0.62 : 0.88;
+  // A few words it only says its own way.
+  const said = code !== "en" && natives?.has(code) && (await natives.say(forNative(text, code), code, speed).catch(() => natives.say(forNative(soundsOf(text), code), code, speed)).catch((error) => console.warn(error.message)));
+  signal.throwIfAborted();
+  if (said) {
+    sounds.push(said.sound);
+    rate = said.rate;
+  } else for await (const sound of world_ ? world.say(soundsOf(text), code === "sh" ? "hr" : code, sidOf(chosenVoice()), signal, code === "en" ? 1.06 : slow ? 0.62 : 0.9) : speaker.say(text, signal)) sounds.push(sound);
   const long = sounds.reduce((sum, { length }) => sum + length, 0);
   // How loud it is, twenty-five times a second.
   const level = [];
@@ -509,7 +522,7 @@ function teach(parts, { started = () => {}, over: done = () => {} } = {}) {
   speaking?.stopped.abort();
   const stopped = new AbortController();
   const mine = (speaking = lesson_ = { id, brief: true, stopped });
-  const words = all.map(({ text }) => text).join(" ");
+  const words = all.map(({ text }) => soundsOf(text)).join(" ");
   over.says(words);
   ui("say", { id, words, brief: true, own: true });
   (async () => {
@@ -550,7 +563,7 @@ let lessonAhead = Promise.resolve();
 function readyTeacher(parts) {
   for (const part of parts) if (part.text.trim() && part.text.length < 48 && canTeach(part)) lessonAhead = lessonAhead.then(() => study?.active && lessonSound(part, new AbortController().signal)).catch(() => {});
 }
-const lessonVoice = (code) => !!world?.active && world.speaks(code === "sh" ? "hr" : code);
+const lessonVoice = (code) => !!natives?.has(code) || (!!world?.active && world.speaks(code === "sh" ? "hr" : code));
 // A request that takes longer gets a word meanwhile, as people do.
 let meantime;
 function acknowledge(request) {
@@ -5134,9 +5147,9 @@ function startStudy() {
     say: teach,
     ready: readyTeacher,
     hush: hushTeacher,
-    rested: () => lessonSounds.clear(),
+    rested: () => (lessonSounds.clear(), natives?.close()),
     speaks: lessonVoice,
-    warm: () => world?.warm(),
+    warm: () => (world?.warm(), natives?.open()),
     sounds: () => config.voice !== false,
     claude: () => new ClaudeCode(),
     mayAsk: () => provider() === "claude" && config.localMode !== true,

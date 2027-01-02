@@ -171,7 +171,7 @@ class Study {
     }
     const one = this.load(code);
     const { course, state } = one;
-    if (this.speaks(code)) this.warm();
+    this.warm();
     this.test = this.session = undefined;
     this.focus = focus && (["words", "grammar", "draw"].includes(focus) || course.signs.some(({ group }) => group === focus)) ? focus : undefined;
     const stage = level && course.stageNamed(level);

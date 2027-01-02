@@ -62,7 +62,7 @@ class Course {
   get characters() {
     if (this.made.characters) return this.made.characters;
     let all = [];
-    if (this.code === "ja") all = rows("kanji").map(([n, sign, on, kun, meaning, parts = ""]) => ({ id: "s:" + sign, strand: "signs", stage: this.place(Number(n)), sign, on, kun, meaning, parts, group: "kanji" }));
+    if (this.code === "ja") all = rows("kanji").map(([n, sign, on, kun, meaning, parts = "", pitch]) => ({ id: "s:" + sign, strand: "signs", stage: this.place(Number(n)), sign, on, kun, meaning, parts, group: "kanji", ...(pitch && { pitch: Number(pitch) }) }));
     if (this.code === "zh") all = rows("hanzi").map(([n, sign, sound, meaning]) => ({ id: "s:" + sign, strand: "signs", stage: this.place(Number(n)), sign, sound, meaning, group: "characters" }));
     return (this.made.characters = all);
   }
@@ -75,12 +75,13 @@ class Course {
   get words() {
     if (this.made.words) return this.made.words;
     const all = [];
-    const own = (word, reading, meaning, stage, note = "") => all.push({ id: `w:${word}${reading ? ":" + reading : ""}`, strand: "words", stage, word, reading, meaning, note });
+    const own = (word, reading, meaning, stage, note = "", pitch) => all.push({ id: `w:${word}${reading ? ":" + reading : ""}`, strand: "words", stage, word, reading, meaning, note, ...(pitch && { pitch: Number(pitch) }) });
     for (const one of this.more.own || []) own(one.word, one.reading || "", one.meaning, 0);
     const mine = new Set(all.map(({ word }) => word));
     if (["ja", "ko", "zh"].includes(this.code)) {
-      for (const [n, word, reading, meaning] of rows("words/" + this.code))
-        if (!mine.has(word)) own(word, this.code === "ko" ? "" : reading, meaning, this.place(Number(n)), this.code === "ko" && reading ? reading : "");
+      // In Japanese the last one says after which beat the voice falls.
+      for (const [n, word, reading, meaning, pitch] of rows("words/" + this.code))
+        if (!mine.has(word)) own(word, this.code === "ko" ? "" : reading, meaning, this.place(Number(n)), this.code === "ko" && reading ? reading : "", this.code === "ja" ? pitch : undefined);
     } else {
       const concepts = rows("concepts");
       for (const [id, word, reading = "", gender = ""] of rows("words/" + this.code)) {

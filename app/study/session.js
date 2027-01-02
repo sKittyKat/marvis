@@ -4,7 +4,8 @@
 // get right the more new things come.
 const strokes = require("./strokes");
 const hangul = require("./hangul");
-const { seen, heard, bare } = require("./course");
+const { seen, bare } = require("./course");
+const { marked } = require("./aloud");
 const { kana, romaji, toHiragana, confused } = require("./scripts");
 const { again, hard, good, easy } = require("./memory");
 
@@ -253,9 +254,9 @@ class Session {
   // What is read aloud.
   saying(item) {
     const { course } = this;
-    if (item.strand === "words") return course.script === "kana" && item.reading ? item.reading : item.word;
-    if (item.strand === "grammar") return course.code === "ja" ? heard(item.sentence).replace(/ /g, "") : seen(item.sentence).replace(course.code === "zh" ? / /g : /$^/, "");
-    if (item.group === "kanji") return (item.kun || item.on || "").split("、")[0].replace(/\..*/, "").replace(/^-|-$/g, "");
+    if (item.strand === "words") return course.script === "kana" ? marked(item.reading || item.word, item.pitch) : item.word;
+    if (item.strand === "grammar") return course.code === "ja" ? item.sentence.replace(/[{} ]/g, "") : seen(item.sentence).replace(course.code === "zh" ? / /g : /$^/, "");
+    if (item.group === "kanji") return marked(toHiragana((item.kun || item.on || "").split("、")[0].replace(/\..*/, "").replace(/^-|-$/g, "")), item.pitch);
     // One short sound alone is hard to catch. Teachers say it twice.
     if (course.script === "hangul") {
       const one = hangul.middle.includes(item.sign) ? hangul.join("ㅇ", item.sign) : hangul.join(item.sign, "ㅡ");
