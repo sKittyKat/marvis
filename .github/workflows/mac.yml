@@ -1,0 +1,47 @@
+# Builds Marvis.app for Macs with an Apple chip and tries it on one.
+name: Mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/cache@v5
+        with:
+          path: backup
+          key: base-0.9.12
+      - name: This Mac
+        run: |
+          sw_vers; uname -m; csrutil status; swift --version 2>&1 | head -2
+          system_profiler SPDisplaysDataType | grep -i resolution || true
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access" || true
+          ls /Applications | head -60
+      - name: Build
+        run: node helper/mac/build.mjs out
+      - name: First start
+        run: node test/mac/first.mjs out/Marvis.app pictures
+      - name: Pack
+        if: always()
+        run: ditto -c -k --keepParent out/Marvis.app Marvis-mac-arm64.zip
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Marvis-mac-arm64
+          path: Marvis-mac-arm64.zip
+          compression-level: 0

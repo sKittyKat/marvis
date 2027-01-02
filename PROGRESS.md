@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2027-01-03 00:22 · 100 completed · 0 in progress · 1 not started
+Updated 2027-01-03 00:32 · 100 completed · 0 in progress · 7 not started
 
 ## To do
 
@@ -135,3 +135,14 @@ Updated 2027-01-03 00:22 · 100 completed · 0 in progress · 1 not started
 | 99 | Work timer and a plan for the day (1.14.0) | Completed | 2027-01-03 00:03 |
 | 100 | Guides: Canva, print check, export pack, send to phone, reference board (1.14.0) | Completed | 2027-01-03 00:03 |
 | 101 | Understand spoken Indonesian (1.14.0) | Completed | 2027-01-03 00:22 |
+
+## Mac version
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 102 | A test Mac on GitHub that builds and starts Marvis.app | Not Started |  |
+| 103 | hands.swift: works inside Mac apps (windows, read, press, type, keys, scroll, picture) | Not Started |  |
+| 104 | Mac keys, scripts (zsh, AppleScript, Adobe), finding apps, wording | Not Started |  |
+| 105 | Better hearing and voice on Mac | Not Started |  |
+| 106 | Mac: test everything with screenshots | Not Started |  |
+| 107 | Mac download, README and install steps | Not Started |  |
