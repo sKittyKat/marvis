@@ -151,7 +151,7 @@ function spoken(text, lang) {
 
 class World {
   // `runtime` is the folder with the program that runs it, or nothing yet.
-  constructor({ folder, runtime, getRuntime, on = () => true, fork, changed = () => {}, request = fetch, resting = 600000 } = {}) {
+  constructor({ folder, runtime, getRuntime, on = () => true, fork, changed = () => {}, request = fetch, resting = 240000 } = {}) {
     Object.assign(this, { folder, runtime, getRuntime, on, fork, changed, request, resting, next: 1, waiting: new Map() });
   }
   get here() {
@@ -168,7 +168,7 @@ class World {
     this.tired = setTimeout(() => this.end(), this.resting);
     this.tired.unref?.();
     return (this.ready ??= new Promise((resolve, reject) => {
-      const child = (this.child = this.fork(path.join(__dirname, "world-host.js"), [this.runtime(), this.folder(), String(Math.min(4, Math.max(2, cpus().length >> 1)))]));
+      const child = (this.child = this.fork(path.join(__dirname, "world-host.js"), [this.runtime(), this.folder(), String(Math.min(3, Math.max(2, cpus().length >> 1)))]));
       const slow = setTimeout(() => child.kill(), 20000);
       child.on("message", (message) => {
         if (message.ready) {

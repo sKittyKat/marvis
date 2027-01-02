@@ -407,7 +407,7 @@ function hush() {
   marvis.send("saying", false, id, !done || sources.size > 0);
   refresh();
 }
-function speak({ id, words, own, brief, language }) {
+function speak({ id, words, own, brief, teacher, language }) {
   // “On it” is said to the end, and the answer goes on from there.
   const before = saying?.brief ? saying : undefined;
   if (before) clearTimeout(before.timer);
@@ -415,6 +415,7 @@ function speak({ id, words, own, brief, language }) {
   const mine = (saying = {
     id,
     brief,
+    teacher,
     own,
     sources: before?.sources ?? new Set(),
     volume: before?.volume,
@@ -506,7 +507,8 @@ function chime(ring) {
   }
   earTimer = setTimeout(() => !saying && ear?.suspend(), 5000);
 }
-const talks = () => !!saying?.heard && mode === "idle";
+// The teacher in study mode is seen himself when he talks.
+const talks = () => !!saying?.heard && !saying.teacher && mode === "idle";
 function finish({ kind, text, notice: problem }) {
   if (kind === "missed") {
     used = usedBefore;

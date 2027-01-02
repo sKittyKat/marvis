@@ -31,7 +31,7 @@ const where = (name) =>
 // He isn't in the window but floats beside it, on a layer that clicks go through.
 const layer = window.open("about:blank", "float");
 for (const name of ["../tokens.css", "marvis/marvis.css"]) layer.document.head.append(Object.assign(layer.document.createElement("link"), { rel: "stylesheet", href: new URL(name, location.href).href }));
-const marvis = new Marvis(layer, sheet, { where, waits: (how) => act("waits", { how }), poked: () => act("poked"), reach: (him) => popBridge.reach(him), carry: (state) => popBridge.drag(state) });
+const marvis = new Marvis(layer, sheet, { where, waits: (how) => act("waits", { how }), poked: () => bubble.talking || act("poked"), reach: (him) => popBridge.reach(him), carry: (state) => popBridge.drag(state) });
 popBridge.float((at) => marvis.moved(at));
 popBridge.near((point) => marvis.noticed(point));
 // He stays level with what it's about.

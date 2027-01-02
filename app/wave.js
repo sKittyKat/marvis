@@ -68,10 +68,14 @@ class Wave {
   }
   start() {
     if (this.frame) return;
+    let last = 0;
     const step = (time) => {
+      this.frame = requestAnimationFrame(step);
+      // A fast screen asks for more pictures than anybody can see.
+      if (time - last < 14.5) return;
+      last = time;
       this.level += (this.target - this.level) * 0.22;
       drawWave(this.canvas, this.level, this.still.matches ? 0 : time);
-      this.frame = requestAnimationFrame(step);
     };
     this.frame = requestAnimationFrame(step);
   }

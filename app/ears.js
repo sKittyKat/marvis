@@ -122,7 +122,7 @@ class Ears {
   other() {
     if (this.closed || !this.both) return Promise.reject(Error("There is none."));
     clearTimeout(this.otherOver);
-    this.otherOver = setTimeout(() => this.endOther(), 600000);
+    this.otherOver = setTimeout(() => this.endOther(), 150000);
     this.otherOver.unref?.();
     return (this.second_ ??= new Promise((resolve, reject) => {
       const child = (this.otherChild = this.fork(path.join(__dirname, "ears-host.js"), [this.folder(), threads(), this.moreFolder]));

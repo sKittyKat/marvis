@@ -44,7 +44,7 @@ async function work() {
         // Lets a “stop” in between two sentences.
         await new Promise((resolve) => setImmediate(resolve));
         if (stopped.has(one.id)) break;
-        const { samples } = A.offlineTtsGenerateWithConfig(voice, { text, enableExternalBuffer: false, generationConfig: { sid: one.sid, speed: one.speed || 1.08, numSteps: first && !one.speed ? 6 : 8, silenceScale: 0.2, extra: { lang: one.lang } } });
+        const { samples } = A.offlineTtsGenerateWithConfig(voice, { text, enableExternalBuffer: false, generationConfig: { sid: one.sid, speed: one.speed || 1.08, numSteps: first || one.speed ? 6 : 8, silenceScale: 0.2, extra: { lang: one.lang } } });
         first = false;
         if (samples.length) process.parentPort.postMessage({ id: one.id, sound: finished(samples, rate) });
       }

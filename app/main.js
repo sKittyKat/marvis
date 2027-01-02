@@ -524,7 +524,7 @@ function teach(parts, { started = () => {}, over: done = () => {} } = {}) {
   const mine = (speaking = lesson_ = { id, brief: true, stopped });
   const words = all.map(({ text }) => soundsOf(text)).join(" ");
   over.says(words);
-  ui("say", { id, words, brief: true, own: true });
+  ui("say", { id, words, brief: true, teacher: true, own: true });
   (async () => {
     // The next part is made while this one is still being said.
     const made = all.map((part) => lessonSound(part, stopped.signal));
@@ -5505,6 +5505,9 @@ ipcMain.on("wake", (event, bytes, played) => {
   if (keyDown && wake.saved) return void wake.audio(bytes);
   if (!minding) return;
   if (ignoring) return void (saying || wake.audio(bytes));
+  // The teacher in study mode finishes what he says, whatever happens in the
+  // room. And nobody needs to work out what was heard meanwhile.
+  if (lesson_ && !keyDown) return over.rest();
   if (saying || over.active) {
     if (!voice && !reviewing() && !lesson) over.audio(bytes, played);
     return;
@@ -5519,6 +5522,7 @@ ipcMain.on("audio", (_, bytes, played) => {
   if (!voice || closed()) return;
   // Its own “Say Marvis, listen” isn't somebody who says it.
   if (ignoring) return void (saying || wake.audio(bytes));
+  if (lesson_ && !keyDown) return over.rest();
   if (saying || over.active) {
     if (reviewing()) over.rest();
     else if (whisper) over.audio(bytes, played);

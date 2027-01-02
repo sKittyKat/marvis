@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2027-01-03 04:08 · 107 completed · 3 in progress · 2 not started
+Updated 2027-01-03 04:25 · 108 completed · 3 in progress · 2 not started
 
 ## To do
 
@@ -166,3 +166,9 @@ Updated 2027-01-03 04:08 · 107 completed · 3 in progress · 2 not started
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
 | 112 | Native accent for the words of the language in lessons | Completed | 2027-01-03 04:08 |
+
+## 1.19
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 113 | Study mode lighter, and he keeps talking when bothered | Completed | 2027-01-03 04:25 |

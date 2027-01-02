@@ -6,6 +6,8 @@ const path = require("node:path");
 const { mail, ownShape } = require("./visibility");
 
 const gap = 14;
+// So much room has somebody who floats beside a window: on each side, above and below.
+const around = { side: 320, above: 200, below: 90 };
 const crosses = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const inside = ({ workArea }, { x, y }, width, height = 60) => x >= workArea.x - width + 60 && x + 60 <= workArea.x + workArea.width && y >= workArea.y && y + Math.min(height, 60) <= workArea.y + workArea.height;
 // The first free place, from the upper right corner down and then to the left.
@@ -39,8 +41,8 @@ class PopWindows {
     mine("act", (one, what, value) => typeof what === "string" && one.act?.(what, value && typeof value === "object" ? value : {}));
   }
   // saved: where it goes first. moved: they put it somewhere.
-  // floats: somebody floats beside it, on a clear sheet over the screen that
-  // clicks go through. Its page opens that.
+  // floats: somebody floats beside it, on a clear sheet around it that clicks go
+  // through. Its page opens that.
   make({ page, width, closed, saved = () => undefined, moved = () => {}, act, pinned = true, floats = false }) {
     const win = new BrowserWindow({
       width,
@@ -129,8 +131,8 @@ class PopWindows {
     Object.assign(next, { file, url: `data:image/jpeg;base64,${small.toJPEG(84).toString("base64")}` });
     one.send("pop:picture", key, next.url);
   }
-  // The sheet lies over the screen its window is on, and the page hears where the
-  // window is there, and on which side there is room.
+  // The sheet lies round its window and goes where that goes. The page hears on
+  // which side there is room, and how much of the screen there is on each.
   beside(one) {
     const { float, win } = one;
     if (!float || float.isDestroyed() || win.isDestroyed() || !one.placed) return;
@@ -138,13 +140,12 @@ class PopWindows {
     const { workArea } = screen.getDisplayMatching(at);
     const [left, right] = [at.x - workArea.x, workArea.x + workArea.width - at.x - at.width];
     if (!one.side || (one.side === "left" ? left : right) < 190) one.side = left >= 190 || left >= right ? "left" : "right";
-    // Not quite all of it, or Windows takes it for an app in full screen.
-    const sheet = { x: workArea.x + 4, y: workArea.y + 4, width: workArea.width - 8, height: workArea.height - 8 };
+    const sheet = { x: at.x - around.side, y: at.y - around.above, width: at.width + around.side * 2, height: at.height + around.above + around.below };
     const was = one.sheet;
     const moved = was ? [sheet.x - was.x, sheet.y - was.y] : [0, 0];
     one.sheet = sheet;
     if (!was || Object.keys(sheet).some((key) => sheet[key] !== was[key])) float.setBounds(sheet);
-    one.send("pop:float", { side: one.side, left: at.x - sheet.x, top: at.y - sheet.y, width: sheet.width, height: sheet.height, moved });
+    one.send("pop:float", { side: one.side, left: around.side, top: around.above, width: sheet.width, height: sheet.height, room: [left, at.y - workArea.y, right], moved });
     if (win.isVisible() && !float.isVisible()) float.showInactive();
   }
   // Is the pointer on him? He also sees it when it's near.
