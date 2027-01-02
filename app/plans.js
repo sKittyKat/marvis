@@ -473,7 +473,7 @@ class Plans {
     if (until === "file") {
       const full = String(place || "").replace(/^~(?=[\\/]|$)/, homedir());
       // Another computer on the network would get the sign-in of this one.
-      if (!/^[a-z]:[\\/]/i.test(full)) throw Error("path has to be a full path on this computer, such as C:\\Users\\…");
+      if (!(process.platform === "win32" ? /^[a-z]:[\\/]/i : /^\/(?!\/)/).test(full)) throw Error(`path has to be a full path on this computer, such as ${process.platform === "win32" ? "C:\\Users\\…" : "/Users/…"}`);
       const folder = await fs.promises.stat(full).then((s) => s.isDirectory(), () => false);
       if (!folder && !(await fs.promises.stat(path.dirname(full)).catch(() => null))) throw Error("that folder doesn’t exist.");
       if (folder) return { until, path: full, folder, there: await this.files(full) };

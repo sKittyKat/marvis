@@ -30,7 +30,7 @@ const ask = async (op, more) => {
 };
 const shell = (...args) => {
   try {
-    return execFileSync(...args, { encoding: "utf8" });
+    return execFileSync(...args, { encoding: "utf8", timeout: 15000 });
   } catch (error) {
     return error.message;
   }

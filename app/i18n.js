@@ -2777,14 +2777,18 @@ function language(locale) {
 // Much here was written on a PC. On a Mac it speaks of the Mac.
 const onMac = typeof process === "object" && process.platform ? process.platform === "darwin" : typeof navigator === "object" && /Mac/.test(navigator.userAgent);
 function hereWords(text, mac = onMac) {
-  if (!mac || typeof text !== "string" || !/PC\b|Windows/.test(text)) return text;
+  if (!mac || typeof text !== "string" || !/PC\b|Windows|\bCtrl\b|\btray\b|taskbar/.test(text)) return text;
   return text
     .replace(/\bthis (?:Windows )?PC\b/g, "this Mac")
     .replace(/\bThis PC\b/g, "This Mac")
     .replace(/\b(a|the|your|their) (?:Windows )?PC\b/g, "$1 Mac")
     .replace(/\bvoice of Windows\b/g, "voice of macOS")
     .replace(/\bWindows (uses|speaks|has|keeps)\b/g, "macOS $1")
-    .replace(/\b(with|in|by) Windows\b(?! settings)/g, "$1 macOS");
+    .replace(/\b(with|in|by) Windows\b(?! settings)/g, "$1 macOS")
+    .replace(/\bUse Ctrl or Alt\b/g, "Use Control, Option or Command")
+    .replace(/\bPress Ctrl, Shift and Alt\b/g, "Press Control, Shift and Option")
+    .replace(/\bin the tray\b/g, "in the menu bar")
+    .replace(/\bin the taskbar\b/g, "in the Dock");
 }
 
 function translate(locale, text, values = {}) {
