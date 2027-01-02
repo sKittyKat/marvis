@@ -6,15 +6,70 @@ const list = document.getElementById("list");
 const foot = document.getElementById("foot");
 const way = document.getElementById("way");
 const title = document.getElementById("title");
+const head = document.getElementById("head");
 const close = document.getElementById("close");
 close.append(draw("close"));
 close.onclick = () => popBridge.close();
+icons.silent = '<path d="M4.500 9.800v4.400h3l4.500 3.800V6L7.500 9.800zM16 9.500l5 5M21 9.500l-5 5"/>';
 icons.sound = '<path d="M4.500 9.800v4.400h3l4.500 3.800V6L7.500 9.800zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>';
 const fit = pop(sheet, list);
 const act = (what, value) => popBridge.act(what, value);
 let now = {},
   ink,
   timer;
+
+// ---- The teacher
+// What he can point at.
+const where = (name) =>
+  ({
+    word: () => head.querySelector(".big .own, .glyph, .asks, .hear"),
+    ink: () => list.querySelector(".ink"),
+    example: () => list.querySelector(".example p"),
+    sentence: () => list.querySelector(".hole, .example p") || head.querySelector(".asks"),
+    answer: () => list.querySelector(".choice.right") || list.querySelector(".after .glyph, .example p") || head.querySelector(".big .own"),
+  })[name]?.();
+// He isn't in the window but floats beside it, on a layer that clicks go through.
+const layer = window.open("about:blank", "float");
+for (const name of ["../tokens.css", "marvis/marvis.css"]) layer.document.head.append(Object.assign(layer.document.createElement("link"), { rel: "stylesheet", href: new URL(name, location.href).href }));
+const marvis = new Marvis(layer, sheet, { where, waits: (how) => act("waits", { how }), poked: () => act("poked"), reach: (him) => popBridge.reach(him), carry: (state) => popBridge.drag(state) });
+popBridge.float((at) => marvis.moved(at));
+popBridge.near((point) => marvis.noticed(point));
+// He stays level with what it's about.
+marvis.focus = () => {
+  const target = where(marvis.aims || (marvis.home === "watch" ? "ink" : "word"));
+  if (!target) return;
+  const { top, height } = target.getBoundingClientRect();
+  return marvis.at.top + top + Math.min(height / 2, 120);
+};
+const bubble = new Bubble(marvis, {
+  ruby: (text) => ruby(text),
+  over: () => goOn(),
+  // What he points at answers with a small bounce.
+  points: (name) => {
+    const target = where(name);
+    if (!target || popped.still.matches || name === "ink") return;
+    target.animate([{ transform: "none" }, { transform: "scale(1.07)", offset: 0.35 }, { transform: "none" }], { duration: 520, delay: 160, easing: "ease-in-out" });
+  },
+});
+const talks = document.getElementById("talks");
+talks.onclick = () => {
+  act("talks", { on: !(now.talks ?? true) });
+  speaks(!(now.talks ?? true));
+};
+function speaks(on) {
+  now.talks = on;
+  talks.replaceChildren(draw(on ? "sound" : "silent"));
+  talks.title = on ? "He speaks. Click for only his bubble" : "He’s quiet. Click to hear him";
+  talks.setAttribute("aria-label", "Marvis speaks");
+  talks.setAttribute("aria-pressed", String(on));
+}
+// The next question waits until he has finished, but not longer than that.
+let after;
+function goOn() {
+  if (!after || bubble.talking) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => after && act("next"), Math.max(320, after - performance.now()));
+}
 
 // ---- Small parts
 // Words in the language they learn. The right letters depend on the language:
@@ -35,6 +90,7 @@ const speaker = (text) => now.sound && round("", "Say it", "sound", () => act("s
 const label = (text) => h("p.what", null, text);
 const size = (text) => (text.length > 26 ? "long" : text.length > 9 ? "mid" : text.length > 3 ? "some" : "few");
 const show = (...nodes) => list.replaceChildren(h("div.view", null, ...nodes));
+const beside = (...nodes) => head.replaceChildren(...nodes.flat().filter(Boolean));
 const buttons = (...nodes) => {
   foot.replaceChildren(...nodes.filter(Boolean));
   foot.hidden = !foot.children.length;
@@ -48,8 +104,8 @@ function enter(node) {
 // ---- Starting
 function welcome({ own: name, stages, plan }) {
   title.textContent = now.title;
+  beside(h("p.hello.own", { lang: now.lang }, name));
   show(
-    h("p.hello.own", { lang: now.lang }, name),
     h(
       "div.picks",
       null,
@@ -69,6 +125,7 @@ function languages({ all }) {
     for (const row of rows) row.hidden = !row.dataset.find.includes(find.value.trim().toLowerCase());
     fit();
   };
+  beside();
   show(find, box);
   buttons();
 }
@@ -98,17 +155,19 @@ function trace({ sign, strokes }, done) {
     stroke: (points) => {
       if (!strokes) return true;
       if (at >= strokes.length) return false;
-      const { ok } = Strokes.next(points, strokes, at);
+      const { ok, what } = Strokes.next(points, strokes, at);
       if (ok) {
         ink.strokes.push(strokes[at++]);
         missed = 0;
-        if (at === strokes.length) done();
+        marvis.sees();
+        if (at === strokes.length) done(), act("traced", { how: "done" });
         else hint();
       } else {
         missed++;
         ink.canvas.classList.remove("no");
         void ink.canvas.offsetWidth;
         ink.canvas.classList.add("no");
+        act("traced", { how: what, missed });
         hint(true);
       }
       return false;
@@ -138,30 +197,26 @@ function learnSign(question) {
   const { box, again } = trace(one, () => go.focus());
   const facts = h("div.facts");
   const beginner = !!question.sound && !question.meaning;
+  beside(h("div.lead", null, own("span.glyph", question.lower ? `${question.lower} ${question.big}` : question.big), h("div", null, h("b", null, beginner ? question.sound : question.meaning), h("small", null, question.name || (beginner ? "" : question.sound || ""))), speaker(question.say) || ""));
   facts.append(
-    h("div.lead", null, own("span.glyph", question.lower ? `${question.lower} ${question.big}` : question.big), h("div", null, h("b", null, beginner ? question.sound : question.meaning), h("small", null, question.name || (beginner ? "" : question.sound || ""))), speaker(question.say) || ""),
     ...[question.on && h("p.read", null, h("i", null, "On"), own("span", question.on)), question.kun && h("p.read", null, h("i", null, "Kun"), own("span", question.kun))].filter(Boolean),
   );
   if (question.like) facts.append(h("p.like", null, question.like));
   if (question.parts) facts.append(own("p.like", question.parts.replace(/、/g, "  ·  ")));
-  show(label(one.strokes ? "New. Write over it" : "New. Draw over it"), facts, box, question.used?.length ? h("div.used", null, ...question.used.map(({ word, reading, meaning }) => h("p", null, own("b", word), own("span", reading || ""), h("small", null, meaning)))) : "");
+  show(facts.children.length ? facts : "", box, question.used?.length ? h("div.used", null, ...question.used.map(({ word, reading, meaning }) => h("p", null, own("b", word), own("span", reading || ""), h("small", null, meaning)))) : "");
   buttons(btn("sec", "I know it", () => act("answer", { knew: true })), one.strokes ? btn("sec", "Show again", again) : "", go);
 }
 function learn(question) {
   ink = undefined;
   if (question.signs) return learnSign(question);
+  beside(h("div.big." + size(question.big), null, own("span", question.big), speaker(question.say) || ""), question.strand === "words" && question.reading ? own("p.sound", question.reading) : "");
   if (question.strand === "words")
     show(
-      label("New word"),
-      h("div.big." + size(question.big), null, own("span", question.big), speaker(question.say) || ""),
-      question.reading ? own("p.sound", question.reading) : "",
       h("p.means", null, question.meaning, question.note ? h("small", null, /^\p{Script=Han}/u.test(question.note) ? own("span", question.note) : question.note) : ""),
       question.example ? h("div.example", null, own("p", close_(question.example.sentence)), h("small", null, question.example.translation)) : "",
     );
   else
     show(
-      label("New grammar"),
-      h("div.big.mid", null, own("span", question.big), speaker(question.say) || ""),
       h("p.means", null, question.meaning),
       h("p.built", null, question.built),
       h("div.example", null, filled(question.example.sentence), h("small", null, question.example.translation)),
@@ -179,17 +234,19 @@ function filled(sentence, answer) {
 // ---- Asking
 function ask(question) {
   ink = undefined;
-  const head = [];
-  if (question.listen) head.push(h("button.hear", { "aria-label": "Play it again", onclick: () => act("say", { text: question.listen }) }, draw("sound")));
+  const top = [];
+  const below = [];
+  if (question.listen) top.push(h("button.hear", { "aria-label": "Play it again", onclick: () => act("say", { text: question.listen }) }, draw("sound")));
   if (question.sentence) {
     const node = own("p.hole", "");
     node.append(...ruby(question.sentence.before), h("i.blank"), ...ruby(question.sentence.after));
-    head.push(node);
+    below.push(node);
   }
-  if (question.big) head.push(question.ours ? h("div.big." + size(question.big), null, own("span", question.big)) : h("p.asks." + size(question.big), null, question.big));
-  if (question.small) head.push(question.ours || question.sentence ? h("p.under", null, question.small) : own("p.under", question.small));
+  if (question.big) top.push(question.ours ? h("div.big." + size(question.big), null, own("span", question.big)) : h("p.asks." + size(question.big), null, question.big));
+  if (question.small) (question.sentence ? below : top).push(question.ours || question.sentence ? h("p.under", null, question.small) : own("p.under", question.small));
   const body = question.choices ? choosing(question) : question.draw ? writing(question) : question.tiles ? laying(question) : typing(question);
-  show(label(question.label), ...head, ...[body].flat());
+  beside(label(question.label), ...top);
+  show(...below, ...[body].flat());
 }
 const gaveUp = () => btn("sec", now.test ? "I don’t know" : "Show me", () => act("answer", { gaveUp: true }));
 function choosing({ choices, oursBelow }) {
@@ -268,9 +325,8 @@ function writing({ draw: signs, rivals }) {
     const { sign, strokes } = signs[at];
     all[at] = ink.strokes;
     if (!strokes) {
-      const { right, like } = Glyphs.judge(ink.strokes, shapeOf(sign), (rivals || []).filter((x) => x !== sign).map((x) => ({ sign: x, forms: shapeOf(x) })));
+      const { right } = Glyphs.judge(ink.strokes, shapeOf(sign), (rivals || []).filter((x) => x !== sign).map((x) => ({ sign: x, forms: shapeOf(x) })));
       shapes[at] = right;
-      if (like) writing.like = like;
     }
     if (at < signs.length - 1) {
       const small = ink.canvas.cloneNode();
@@ -309,8 +365,7 @@ const say = (text, kind) => {
   return node;
 };
 function again({ hint, drawn }) {
-  const shown = now.like || hint;
-  say(shown, "almost");
+  say(hint, "almost");
   if (ink) {
     const first = drawn?.findIndex((one) => !one.right) ?? 0;
     // What was wrong, in red, until they write again.
@@ -328,6 +383,7 @@ function again({ hint, drawn }) {
 }
 function verdict(answer) {
   clearTimeout(timer);
+  after = undefined;
   const { right, facts, note, signs } = answer;
   for (const node of list.querySelectorAll(".choice")) {
     const i = Number(node.dataset.i);
@@ -355,7 +411,7 @@ function verdict(answer) {
     }
   }
   const more = h("div.after");
-  const big = list.querySelector(".big .own");
+  const big = head.querySelector(".big .own");
   if (facts) {
     const word = now.strand === "words" || now.strand === "signs";
     if (word && (!big || facts.reading || facts.sound || facts.kun)) more.append(h("div.lead", null, own("span.glyph" + (facts.big.length > 4 ? ".wide" : ""), facts.big), h("div", null, h("b", null, facts.meaning || facts.sound), own("small", facts.meaning ? facts.reading || facts.sound || [facts.kun, facts.on].filter(Boolean).join("  ") : facts.name || "")), speaker(facts.say) || ""));
@@ -373,7 +429,7 @@ function verdict(answer) {
   buttons(go);
   go.focus({ preventScroll: true });
   // What was right and needs no reading goes on by itself.
-  if (right && !note && now.strand !== "grammar") timer = setTimeout(() => act("next"), now.draw ? 1900 : 1350);
+  if (right && !note && now.strand !== "grammar") after = performance.now() + (now.draw ? 1700 : 1000);
   list.scrollTop = list.scrollHeight;
 }
 // Missed it: the right way is shown, one character after the other.
@@ -404,9 +460,11 @@ const kinds = () => {
   return h("div.opts", null, h("button.opt" + (now.focus ? "" : ".now"), { onclick: () => act("more", {}) }, "Everything"), ...all.map(([focus, name]) => h("button.opt" + (now.focus === focus ? ".now" : ""), { onclick: () => act("more", { focus }) }, name)));
 };
 function done({ asked, right, fresh, soon, streak, levels: all, tip }) {
-  show(
+  beside(
     asked ? h("p.score", null, h("b", null, String(right)), ` of ${asked} right`) : h("p.score", null, "Nothing is due"),
     h("p.under", null, [fresh && `${fresh} new`, soon ? `${soon} to review by tomorrow` : "", streak > 1 && `${streak} days in a row`].filter(Boolean).join("  ·  ")),
+  );
+  show(
     levels(all),
     tip ? h("p.hint", null, tip) : "",
     label("Go on with"),
@@ -415,12 +473,13 @@ function done({ asked, right, fresh, soon, streak, levels: all, tip }) {
   buttons(btn("sec", "How you learn", () => act("plan")), btn("pri", "Go on", () => act("next")));
 }
 function placed({ stage, first }) {
-  show(label(first ? "You start with" : "Your level"), h("p.score", null, h("b", null, stage)), h("p.under", null, first ? "The letters first, then words and grammar." : "What is easier counts as known. Now and then it’s asked, to be sure."));
+  beside(label(first ? "You start with" : "Your level"), h("p.score", null, h("b", null, stage)));
+  show(h("p.under", null, first ? "The letters first, then words and grammar." : "What is easier counts as known. Now and then it’s asked, to be sure."));
   buttons(btn("sec", "Change", () => act("welcome")), btn("pri", "Start", () => act("more", {})));
 }
 function planned({ plan, busy }) {
+  beside(h("p.asks.mid", null, "How you learn"), h("p.under", null, busy ? "Looking it up…" : plan.sources.length ? "From the web" : ""));
   show(
-    label(busy ? "Looking it up…" : plan.sources.length ? "How you learn, from the web" : "How you learn"),
     h("ol.steps", null, ...plan.steps.map(({ title, why }) => h("li", null, h("b", null, title), h("small", null, why)))),
     plan.sources.length ? h("p.sources", null, ...plan.sources.map(({ title }, i) => h("button", { onclick: () => act("source", { i }) }, title))) : "",
   );
@@ -431,7 +490,7 @@ function planned({ plan, busy }) {
 const voices = () => act("voices", { all: [...new Set((window.speechSynthesis?.getVoices() || []).filter(({ localService }) => localService).map(({ lang }) => lang.slice(0, 2)))] });
 window.speechSynthesis?.addEventListener("voiceschanged", voices);
 voices();
-function aloud({ text, lang, slow }) {
+function spokenHere({ text, lang, slow }) {
   const voice = speechSynthesis.getVoices().find((one) => one.localService && one.lang.startsWith(lang));
   if (!voice) return;
   speechSynthesis.cancel();
@@ -441,7 +500,11 @@ function aloud({ text, lang, slow }) {
 const views = { welcome, languages, learn, ask, done, placed, plan: planned };
 popBridge.show((data) => {
   if (data.most) popped.most = data.most;
-  if (data.view === "voice") return aloud(data);
+  if (data.view === "aloud") return spokenHere(data);
+  if (data.view === "tell") return bubble.tell(data);
+  if (data.view === "said") return bubble.voice(data);
+  if (data.view === "over") return bubble.finished(data);
+  if (data.view === "does") return marvis.does(data);
   if (data.part !== undefined) {
     way.hidden = false;
     way.firstElementChild.style.width = `${(data.part * 100).toFixed(1)}%`;
@@ -451,8 +514,12 @@ popBridge.show((data) => {
   else if (data.view === "tested") tested(data);
   else {
     clearTimeout(timer);
+    after = undefined;
     now = data;
-    writing.like = writing.again = undefined;
+    speaks(data.talks !== false);
+    marvis.busy();
+    bubble.clear();
+    writing.again = undefined;
     ink?.still();
     ink = undefined;
     title.textContent = data.title;
@@ -460,6 +527,7 @@ popBridge.show((data) => {
     views[data.view]?.(data);
     list.scrollTop = 0;
     enter(list.firstChild);
+    if (head.firstChild) enter(head);
   }
   fit();
 });

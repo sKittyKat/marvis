@@ -153,6 +153,7 @@ Say “I want to study Japanese now”, “quiz me on N3 kanji”, “teach me h
 - **It follows you.** What you know well comes back after weeks, what you missed after a few questions. The better it goes, the more new things come, and the harder they're asked: first picking the meaning, later listening, typing, writing and putting sentences in order. Say “too easy” or “too hard” to change the level.
 - **It looks up how the language is best learned.** Once for each language, on the web, with its sources under “How you learn”. Without a connection or Claude, it uses a plan of its own.
 - **It reads everything aloud**, with the voice for other languages.
+- **Marvis teaches it himself:** he floats beside the window, points at the word he explains, and says and shows in a bubble what was right, what was mixed up and how to remember it. He cheers, comforts, scratches his head, nods off if you leave, and looks where you point. Carry him and the window comes along; the loudspeaker button makes him quiet. He's only there while you study.
 - **Your voice works too:** “next”, “I don't know”, “say it again”, “slower”, “number two”, or the answer itself. “Stop studying” closes it. “Add these words to my Japanese lessons” puts in words of yours.
 
 All of it is built in, 5 MB in all, and works without a connection. What you learned is in `brain\study`. The sources of the words and strokes, with their licences, are in [SOURCES.md](app/study/data/SOURCES.md).
@@ -257,7 +258,8 @@ What's different there:
 | `app/ears.js`, `app/ears-host.js` | the stronger speech models, and names |
 | `app/world.js`, `app/world-host.js` | the voice for other languages, and which language something is |
 | `app/study` | study mode: what to teach and ask (`session.js`), writing by hand (`strokes.js`, `glyphs.js`, `ink.js`), when to ask again (`memory.js`), lessons and words |
-| `helper/study`, `test/study.mjs` | making the learning data, and learners who test it |
+| `app/study/marvis`, `app/study/guide.js` | the teacher: his poses (`poses.js`), one body that flows from any pose into any other (`rig.js`), how he is drawn (`draw.js`), what he does (`acts.js`), his life beside the window (`marvis.js`), and what he says |
+| `helper/study`, `test/study.mjs`, `test/marvis.mjs` | making the learning data, and learners who test it |
 | `app/jobs.js` | what runs beside the conversation, and Claude Code jobs |
 | `app/sort.js` | what is a job, a quick thing, a question or talk |
 | `app/copies.js` | files as they were |

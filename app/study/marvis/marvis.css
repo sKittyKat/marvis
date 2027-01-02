@@ -1,0 +1,85 @@
+/* The layer beside the study window: the character and his bubble, and nothing else. */
+html,
+body {
+  background: transparent;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+.marvis,
+.bubble {
+  left: 0;
+  position: absolute;
+  top: 0;
+  will-change: transform;
+}
+.bubble {
+  color: var(--color-text);
+  font: 400 15px / 1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  pointer-events: none;
+  transition: opacity 180ms;
+  width: max-content;
+}
+.bubble p {
+  animation: says 380ms var(--spring) both;
+  background: light-dark(#ffffff, #2b2d33);
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 0.5px light-dark(#00000014, #ffffff24),
+    0 6px 22px light-dark(#1b2f6b24, #00000066);
+  margin: 0;
+  padding: 11px 15px 12px;
+  position: relative;
+  transform-origin: var(--tip) 100%;
+}
+.bubble p::after {
+  background: inherit;
+  border-radius: 0 0 5px 0;
+  bottom: -6px;
+  content: "";
+  height: 15px;
+  left: calc(var(--tip) - 7.5px);
+  position: absolute;
+  transform: rotate(45deg);
+  width: 15px;
+  z-index: -1;
+}
+@keyframes says {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.bubble span {
+  opacity: 0;
+  transition: opacity 160ms;
+}
+.bubble span.said {
+  opacity: 1;
+}
+.bubble .own {
+  color: var(--color-link);
+  font-size: 18px;
+}
+.bubble .own:lang(ja) {
+  font-family: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho NP-R", "Klee One", "Yu Gothic UI", "Hiragino Sans", sans-serif;
+}
+.bubble .own:lang(zh) {
+  font-family: "KaiTi", "Kaiti SC", "Microsoft YaHei UI", sans-serif;
+}
+.bubble .own:lang(ko) {
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.bubble rt {
+  font-size: 0.5em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble p {
+    animation: none;
+  }
+}

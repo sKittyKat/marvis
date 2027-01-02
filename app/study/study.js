@@ -8,11 +8,11 @@ const { Session } = require("./session");
 const { Placement } = require("./placement");
 const { Memory, day } = require("./memory");
 const { Teacher, basics } = require("./teacher");
+const { Guide } = require("./guide");
 const { languages, languageIn, plain } = require("./languages");
 
 const line = (text, length) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, length);
 const groups = { hiragana: /\bhiraganas?\b/, katakana: /\bkatakanas?\b/, kanji: /\b(?:kanjis?|n[1-5] kanji)\b/, characters: /\b(?:hanzi|characters?)\b/, letters: /\b(?:hangul|hangeul|alphabet|letters|huruf|abjad)\b/, words: /\b(?:vocab(?:ulary)?|words|kosakata|kata-kata)\b/, grammar: /\b(?:grammar|tata bahasa|particles?)\b/, draw: /\b(?:writing|handwriting|strokes?|stroke order|menulis)\b/ };
-const spoken = { hiragana: "hiragana", katakana: "katakana", kanji: "kanji", characters: "characters", letters: "the letters", words: "words", grammar: "grammar", draw: "writing" };
 // The alphabets name their language.
 const named = { hiragana: "ja", katakana: "ja", kanji: "ja", hanzi: "zh", hangul: "ko", hangeul: "ko" };
 const filler = "(?:now|today|tonight|again|please|with me|with you|a bit|a little|some more|more|for a (?:bit|while)|for \\w+ minutes|from (?:zero|scratch|the beginning|the start)|as a beginner|sekarang|dulu|yuk|dong|lagi|sama kamu|bareng)";
@@ -24,12 +24,15 @@ const starts = [
 ];
 
 class Study {
-  // folder: where progress is kept. make: opens a window. say: speaks a word in
-  // a language. speaks: whether it can. claude: starts a conversation with Claude Code.
-  constructor({ folder, make, say = () => {}, hush = () => {}, speaks = () => false, warm = () => {}, claude, mayAsk = () => false, maySearch = () => true, sounds = () => true, open = () => {}, now = Date.now, random = Math.random, model }) {
-    Object.assign(this, { folder, make, say, hush, speaks, warm, sounds, open, now, random });
+  // folder: where progress is kept. make: opens a window. say: speaks parts, each
+  // in its language, and tells when. speaks: whether it can. claude: starts a
+  // conversation with Claude Code.
+  constructor({ folder, make, say = () => false, ready = () => {}, rested = () => {}, hush = () => {}, speaks = () => false, warm = () => {}, claude, mayAsk = () => false, maySearch = () => true, sounds = () => true, open = () => {}, now = Date.now, random = Math.random, model }) {
+    Object.assign(this, { folder, make, say, ready, rested, hush, speaks, warm, sounds, open, now, random });
     this.teacher = new Teacher({ make: claude, on: () => !!claude && mayAsk(), searches: maySearch, ...(model && { model }) });
     this.windows = new Set();
+    this.guide = new Guide({ random });
+    this.told = 0;
   }
   get active() {
     return !!this.win;
@@ -51,6 +54,10 @@ class Study {
   get last() {
     return this.read(path.join(this.folder, "last.json"))?.code;
   }
+  // Whether the teacher speaks aloud. His bubble is always there.
+  get talks() {
+    return (this.talks_ ??= this.read(path.join(this.folder, "last.json"))?.talks !== false);
+  }
   load(code) {
     if (this.one?.code === code) return this.one;
     this.save(true);
@@ -67,7 +74,7 @@ class Study {
     const work = () => {
       const { plan, ...state } = one.state;
       this.write(this.file(one.code), { v: 1, state, plan: one.plan, days: one.days, asked: one.asked, more: one.more, cards: one.memory.save() });
-      this.write(path.join(this.folder, "last.json"), { code: one.code });
+      this.write(path.join(this.folder, "last.json"), { code: one.code, ...(!this.talks && { talks: false }) });
     };
     if (now) return work();
     this.saving = setTimeout(work, 1500);
@@ -155,10 +162,12 @@ class Study {
   // ---- Starting
   begin({ code, focus, level, from } = {}) {
     code ??= this.last;
-    const win = this.show();
+    // The teacher greets them himself, so Marvis says nothing beside him.
+    const fresh = !this.win;
+    this.show();
     if (!code) {
       this.pickLanguage();
-      return "Which language?";
+      return " ";
     }
     const one = this.load(code);
     const { course, state } = one;
@@ -175,25 +184,25 @@ class Study {
       this.only = this.focus ? stage : undefined;
       if (!this.focus && stage > state.floor.stage) this.place({ letters: true, stage });
     } else if (!state.floor && !["hiragana", "katakana", "letters"].includes(this.focus)) {
-      this.welcome();
-      return `Let’s learn ${course.name}. Where do you start?`;
+      this.welcome(!fresh);
+      return " ";
     } else if (!state.floor) this.place({ letters: false, stage: 0 });
-    this.sit();
-    const due = this.session?.start || 0;
-    return this.focus ? `${course.name}, ${spoken[this.focus]}.` : due > 5 ? `${course.name}. ${due} things to review.` : `${course.name}. Let’s go.`;
+    this.sit({ fresh });
+    return " ";
   }
   show() {
     if (this.win) {
       this.win.front();
       return this.win;
     }
-    return (this.win = this.make({ closed: () => this.close(), act: (what, value) => this.act(what, value) }));
+    const win = this.make({ closed: () => (this.win === win ? this.close() : win.close()), act: (what, value) => this.win === win && this.act(what, value) });
+    return (this.win = win);
   }
   put(data) {
     const { one } = this;
     this.view = data.view;
     if (data.say !== undefined) this.saying = data.say;
-    this.win?.show({ title: one ? one.course.name : "Study", lang: one?.code, script: one?.course.script, leftward: one?.course.leftward, sound: !!one && this.can(one.code), ...data });
+    this.win?.show({ talks: this.talks, title: one ? one.course.name : "Study", lang: one?.code, script: one?.course.script, leftward: one?.course.leftward, sound: !!one && this.can(one.code), ...data });
   }
   pickLanguage() {
     const mine = fs.existsSync(this.folder) ? fs.readdirSync(this.folder).map((name) => name.slice(0, -5)).filter((code) => languages.has(code)) : [];
@@ -201,10 +210,39 @@ class Study {
     const order = [...new Set([...mine, ...first, ...languages.keys()])];
     this.one = undefined;
     this.put({ view: "languages", title: "What do you want to learn?", all: order.map((code) => ({ code, name: languages.get(code).name, own: languages.get(code).own, mine: mine.includes(code) })) });
+    this.tell(this.guide.languages());
   }
-  welcome() {
+  welcome(back, quiet) {
     const { course } = this.one;
     this.put({ view: "welcome", own: course.own, stages: course.stages, plan: this.plan });
+    if (!quiet) this.tell(this.guide.welcome(course, back));
+  }
+  // ---- The teacher
+  // His line goes to the window, and his voice says it. The window hears when
+  // each part begins, so that words, hands and voice go together.
+  // Ways in which what he says next may begin.
+  next(item, question) {
+    if (question.kind === "learn") return ["traced", "new", "word"];
+    if (item.strand === "grammar") return ["aw", "gave", "grammar"];
+    return ["wrong", "gave", ...(this.session.missed.has(item.id) ? ["back"] : []), ...(question.choices ? [] : ["almost", "second"]), item.strand === "signs" ? "new" : "word"];
+  }
+  tell(line, { slow } = {}) {
+    if (!this.win || !line) return;
+    const { parts = [], home, act, aim, silent } = line;
+    if (!parts.length) return void ((act || home) && this.win.show({ view: "does", act, aim, home }));
+    const id = ++this.told;
+    const code = this.one?.code;
+    const aloud = parts.map((part) => this.part(part, code, slow));
+    const mine = this.win;
+    const hooks = { started: (at) => mine.show({ view: "said", id, ...at }), over: () => mine.show({ view: "over", id }) };
+    // First the bubble, as the voice may begin at once.
+    const speaks = !silent && this.talks && this.sounds();
+    if (silent) this.hush();
+    mine.show({ view: "tell", id, home, spoken: speaks, lang: code, leftward: this.one?.course.leftward, parts: parts.map(({ text, own, act, aim, pause }) => ({ text, own, act, aim, pause })) });
+    if (speaks && !this.say(aloud, hooks)) mine.show({ view: "tell", id, home, spoken: false, lang: code, leftward: this.one?.course.leftward, parts: parts.map(({ text, own }, i) => ({ text, own, act: i ? parts[i].act : undefined, aim: parts[i].aim, pause: parts[i].pause })) });
+  }
+  part({ text, own, say, pause }, code = this.one?.code, slow) {
+    return { pause, text: String((own ? (this.speaks(code) ? say : "") : text) ?? "").replace(/[“”…]/g, ""), code: own ? code : "en", slow };
   }
   // Where they start: from the letters, or with whole levels behind them.
   place(floor) {
@@ -219,11 +257,11 @@ class Study {
     if (by > 0) this.place(state.floor.letters || !course.alphabet.length ? { letters: true, stage: Math.min(course.stages.length - 1, state.floor.stage + 1) } : { letters: true, stage: 0 });
     else if (!state.floor.stage) {
       state.pace = Math.max(0.4, (state.pace || 1) * 0.6);
-      this.sit();
-      return "Then slower, with fewer new things.";
+      this.sit({ line: this.guide.shift(by) });
+      return " ";
     } else this.place({ letters: true, stage: state.floor.stage - 1 });
-    this.sit();
-    return `Okay. ${course.stages[state.floor.stage]} now.`;
+    this.sit({ line: this.guide.shift(by, course.stages[state.floor.stage]) });
+    return " ";
   }
   get plan() {
     return this.one?.plan || (this.one && basics(this.one.course));
@@ -240,9 +278,9 @@ class Study {
       return;
     }
     this.save();
-    if (this.view === "welcome") this.welcome();
+    if (this.view === "welcome") this.welcome(true, true);
     if (this.view === "plan") this.showPlan();
-    else if (this.view === "done") this.finish();
+
   }
   // Lessons for a level nobody wrote yet, prepared for the next time.
   async prepare(one) {
@@ -258,14 +296,16 @@ class Study {
     if (this.one === one) this.save();
   }
   // ---- A sitting
-  sit() {
-    const { course, memory, state } = this.one;
+  // line: what the teacher says first. fresh: he only just came in.
+  sit({ line, fresh, again } = {}) {
+    const { course, memory, state, days } = this.one;
     this.test = undefined;
     this.done = undefined;
     this.session = new Session({ course, memory, state, random: this.random, voice: this.can(course.code) && this.sounds(), focus: this.focus, stage: this.only });
-    this.step();
+    const before = line || (fresh || again ? this.guide.greet(course, { days: this.streak(days), due: this.session.start, again }) : undefined);
+    this.step(before);
   }
-  step() {
+  step(before) {
     const { session, test } = this;
     if (!session && !test) return;
     const question = (test || session).next();
@@ -273,12 +313,19 @@ class Study {
     const part = test ? test.part : Math.min(1, session.count / session.most);
     const say = question.say || question.listen || "";
     this.put({ view: question.kind, part, ...question, right_: undefined, say });
-    // A new thing and a question by ear are heard at once.
-    if ((question.kind === "learn" || question.listen) && say) this.aloud(say);
+    if (test) return this.tell(before || (test.count ? this.guide.tested(test.count) : this.guide.test()));
+    const { item } = session.now;
+    const line = question.kind === "learn" ? this.guide.learn(item, question) : this.guide.ask(item, question, { count: session.count, most: session.most, again: session.missed.has(item.id) });
+    // After a greeting he goes straight on with the first thing.
+    this.tell(before?.parts ? { ...line, silent: false, parts: [...before.parts.map((one, i, all) => (i === all.length - 1 ? { ...one, text: one.text + " " } : one)), ...(question.kind === "learn" || question.listen ? line.parts : [])] } : line);
+    // What he'll say if they are right is made meanwhile.
+    this.prepared = question.kind === "ask" && !session.missed.has(item.id) ? this.guide.right(item, { spoken: session.saying(item), tries: 1 }) : undefined;
+    // What he will say next is ready before it happens.
+    if (this.talks && this.sounds()) this.ready([...(this.prepared?.parts || []), ...this.guide.soon(this.next(item, question))].map((one) => this.part(one)));
   }
   onward() {
     if (this.view === "learn") return this.answer({ learned: true });
-    if (this.view === "done") return this.sit();
+    if (this.view === "done") return this.sit({ again: true });
     if (this.view === "verdict" || this.view === "ask") this.step();
   }
   answer(given) {
@@ -288,13 +335,14 @@ class Study {
       if (!verdict) return;
       this.view = "tested";
       this.win?.show({ view: "tested", ...verdict });
+      this.hush();
       clearTimeout(this.soon);
       return void (this.soon = setTimeout(() => this.test === test && this.step(), 420));
     }
     const verdict = session?.answer(given);
     if (!verdict) return;
     if (verdict.kind === "next") return this.step();
-    if (verdict.kind === "again") return void this.win?.show({ view: "again", ...verdict });
+    if (verdict.kind === "again") return void (this.win?.show({ view: "again", ...verdict }), this.guide.scored(false), this.tell(this.guide.almost(verdict.hint)));
     this.view = "verdict";
     const { days } = this.one;
     const today = new Date(this.now()).toLocaleDateString("sv");
@@ -306,8 +354,12 @@ class Study {
     this.save();
     const say = verdict.facts?.say || "";
     this.saying = say;
-    this.win?.show({ view: "verdict", ...verdict, say, part: Math.min(1, session.count / session.most) });
-    if (say) this.aloud(say);
+    const { about, ...shown } = verdict;
+    const { item } = session.now;
+    this.win?.show({ view: "verdict", ...shown, say, part: Math.min(1, session.count / session.most) });
+    const plain = verdict.right && !verdict.note && !about.missed && about.tries === 1;
+    this.tell(verdict.right ? (plain && this.prepared) || this.guide.right(item, { spoken: say, note: verdict.note, ...about }) : this.guide.wrong(item, { spoken: say, gaveUp: verdict.gaveUp, answer: verdict.answer, ...about }));
+    this.guide.scored(verdict.right);
   }
   placed() {
     const { result } = this.test;
@@ -315,12 +367,15 @@ class Study {
     this.place(result);
     const { course } = this.one;
     this.put({ view: "placed", stage: result.letters ? course.stages[result.stage] : course.script === "kana" ? "Hiragana" : "The alphabet", first: !result.letters });
+    this.tell(this.guide.placed(course.stages[result.stage], result.letters));
   }
   finish() {
     const { one, session } = this;
     this.session = undefined;
     if (session) this.done = session.summary;
-    this.put({ view: "done", ...this.done, ...this.progress(one), tip: this.tip(one), focus: this.focus });
+    const tip = this.tip(one);
+    this.put({ view: "done", ...this.done, ...this.progress(one), tip, focus: this.focus });
+    if (session) this.tell(this.guide.done(this.done, tip));
     this.save();
     this.prepare(one).catch(() => {});
   }
@@ -332,16 +387,20 @@ class Study {
     const learned = (one) => memory.has(one.id) || (one.stage < 0 ? state.floor?.letters : one.stage < (state.floor?.stage || 0));
     const all = [...course.signs, ...course.words, ...course.grammar];
     const levels = [...(course.alphabet.length ? [{ name: course.script === "kana" ? "Kana" : "Letters", of: all.filter((x) => x.stage < 0) }] : []), ...course.stages.map((name, i) => ({ name, of: all.filter((x) => x.stage === i) }))].map(({ name, of }) => ({ name, part: of.length ? of.filter(learned).length / of.length : 0, all: of.length }));
+    const streak = this.streak(days);
+    const soon = memory.ahead(1);
+    return { levels, streak, known: memory.cards.size, soon };
+  }
+  streak(days) {
     let streak = 0;
     for (let at = this.now(); ; at -= day) {
       const key = new Date(at).toLocaleDateString("sv");
       if (days[key]) streak++;
-      else if (streak || at < this.now() - day) break;
+      else if (streak || at < this.now() - day) return streak;
     }
-    const soon = memory.ahead(1);
-    return { levels, streak, known: memory.cards.size, soon };
   }
   showPlan() {
+    if (this.view !== "plan") setTimeout(() => this.view === "plan" && this.tell(this.guide.plan(!!this.one?.plan)), 0);
     this.put({ view: "plan", plan: this.plan, busy: this.teacher.busy.has("plan " + this.one.code), ...this.progress(this.one) });
   }
   // ---- Sound
@@ -351,9 +410,9 @@ class Study {
   aloud(text, slow) {
     const { one } = this;
     if (!one || !text || !this.can(one.code)) return;
-    if (this.speaks(one.code)) return void this.say(text, one.code, slow);
+    if (this.speaks(one.code)) return void this.say([{ text, code: one.code, slow }]);
     // One of Windows' own voices, in the window itself.
-    this.win?.show({ view: "voice", text, lang: one.code, slow: !!slow });
+    this.win?.show({ view: "aloud", text, lang: one.code, slow: !!slow });
   }
   // ---- What the window tells
   act(what, value = {}) {
@@ -363,7 +422,16 @@ class Study {
     if (what === "voices" && Array.isArray(value.all)) return void (this.windows = new Set(value.all.filter((code) => typeof code === "string").slice(0, 200)));
     if (what === "language" && languages.has(value.code)) return void this.begin({ code: value.code });
     if (what === "languages") return this.pickLanguage();
+    if (what === "talks") {
+      this.talks_ = value.on !== false;
+      if (!this.talks_) this.hush();
+      this.write(path.join(this.folder, "last.json"), { code: this.one?.code || this.last, ...(!this.talks_ && { talks: false }) });
+      return;
+    }
+    if (what === "waits" && ["long", "drowsy", "woke"].includes(value.how)) return void (["ask", "learn", "done", "welcome"].includes(this.view) && this.tell(this.guide.waits(value.how)));
+    if (what === "poked") return void this.tell(this.guide.poked());
     if (!this.one) return;
+    if (what === "traced" && ["done", "backwards", "order", "shape"].includes(value.how)) return void (this.view === "learn" && this.tell(this.guide.traced(value.how, Number(value.missed))));
     if (what === "zero") return this.place({ letters: false, stage: 0 }), this.sit();
     if (what === "test") {
       this.session = undefined;
@@ -380,32 +448,33 @@ class Study {
       this.only = undefined;
       return this.sit();
     }
-    if (what === "welcome") return (this.test = this.session = undefined), this.welcome();
+    if (what === "welcome") return (this.test = this.session = undefined), this.welcome(true);
     if (what === "plan") return this.showPlan();
     if (what === "research") {
       this.research(this.one, true);
       return this.showPlan();
     }
-    if (what === "back") return this.session ? this.step() : this.one.state.floor ? this.finish() : this.welcome();
+    if (what === "back") return this.session ? this.step() : this.one.state.floor ? this.finish() : this.welcome(true);
     if (what === "source") {
       const { url } = this.plan.sources[Number(value.i)] || {};
       if (url) this.open(url);
     }
   }
   bye() {
-    const { session, one } = this;
-    const words = session?.count ? `${session.right} of ${session.count} right. See you next time.` : "Okay.";
-    this.close();
-    return one ? words : "Okay.";
+    this.close(true);
+    return " ";
   }
-  close() {
+  // He says goodbye and goes, and the window closes behind him.
+  close(aloud) {
     const { win } = this;
     clearTimeout(this.soon);
-    this.hush();
+    const line = this.guide.bye(this.session?.summary);
+    this.tell(aloud ? line : { ...line, silent: true });
     if (this.one) this.save(true);
     // What was read for it is let go.
-    this.win = this.session = this.test = this.one = this.saying = this.view = undefined;
-    win?.close();
+    this.win = this.session = this.test = this.one = this.saying = this.view = this.prepared = undefined;
+    this.rested();
+    if (win) setTimeout(() => win.close(), 1450);
   }
   // ---- For Claude
   about() {
@@ -446,7 +515,7 @@ class Study {
       return n ? `Added ${n} words. They come first the next time.` : "There were no words to add.";
     }
     this.begin({ code, focus: Object.hasOwn(groups, focus || "") ? focus : undefined, level });
-    return "The study window is open. Say so in a few words, and leave the teaching to it.";
+    return "The study window is open, and his own teacher in it greets them aloud. Answer with “Have fun.” and nothing else.";
   }
   // One that isn't built in. Claude makes the first words.
   async newLanguage(language) {
@@ -458,7 +527,7 @@ class Study {
       this.write(this.file(code), { v: 1, more: { about: { name, own: name, script: "latin" }, words: all } });
     }
     this.begin({ code });
-    return `The study window is open with first words in ${name}.`;
+    return "The study window is open, and the teacher in it greets them aloud. Answer with “Have fun.” and nothing else.";
   }
 }
 const studyTool = {

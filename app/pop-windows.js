@@ -34,10 +34,14 @@ class PopWindows {
     mine("size", (one, height) => Number.isFinite(height) && this.size(one, Math.ceil(height)));
     mine("close", (one) => one.closed());
     mine("drag", (one, state) => this.drag(one, state));
+    // Only he himself can be clicked there.
+    mine("reach", (one, him) => void (one.him = Array.isArray(him) && him.length === 4 && him.every(Number.isFinite) ? him : undefined));
     mine("act", (one, what, value) => typeof what === "string" && one.act?.(what, value && typeof value === "object" ? value : {}));
   }
   // saved: where it goes first. moved: they put it somewhere.
-  make({ page, width, closed, saved = () => undefined, moved = () => {}, act, pinned = true }) {
+  // floats: somebody floats beside it, on a clear sheet over the screen that
+  // clicks go through. Its page opens that.
+  make({ page, width, closed, saved = () => undefined, moved = () => {}, act, pinned = true, floats = false }) {
     const win = new BrowserWindow({
       width,
       height: 80,
@@ -54,7 +58,19 @@ class PopWindows {
       webPreferences: { preload: path.join(__dirname, "pop-preload.js"), sandbox: true, contextIsolation: true },
     });
     ownShape(win);
-    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.setWindowOpenHandler(({ url, frameName }) => (floats && !one.float && url === "about:blank" && frameName === "float" ? { action: "allow", overrideBrowserWindowOptions: { parent: win, width: 10, height: 10, show: false, frame: false, transparent: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, focusable: false, hasShadow: false, skipTaskbar: true, title: "Marvis", webPreferences: { sandbox: true, contextIsolation: true, preload: path.join(__dirname, "pop-preload.js") } } } : { action: "deny" }));
+    win.webContents.on("did-create-window", (layer) => {
+      one.float = layer;
+      ownShape(layer);
+      layer.setMenu?.(null);
+      layer.setIgnoreMouseEvents(true);
+      layer.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      layer.webContents.on("will-navigate", (event) => event.preventDefault());
+      layer.setAlwaysOnTop(one.pinned, "floating");
+      this.beside(one);
+      const watch = setInterval(() => (layer.isDestroyed() ? clearInterval(watch) : this.near(one)), 110);
+      layer.once("closed", () => clearInterval(watch));
+    });
     win.webContents.on("will-navigate", (event) => event.preventDefault());
     const one = { win, width, closed, saved, moved, act, send: mail(win.webContents), pictures: new Map() };
     this.all.add(one);
@@ -78,6 +94,7 @@ class PopWindows {
     if (one.pinned === on) return;
     one.pinned = on;
     one.win.setAlwaysOnTop(on, "floating");
+    if (one.float && !one.float.isDestroyed()) one.float.setAlwaysOnTop(on, "floating");
   }
   show(one, data) {
     if (one.win.isDestroyed()) return;
@@ -112,6 +129,36 @@ class PopWindows {
     Object.assign(next, { file, url: `data:image/jpeg;base64,${small.toJPEG(84).toString("base64")}` });
     one.send("pop:picture", key, next.url);
   }
+  // The sheet lies over the screen its window is on, and the page hears where the
+  // window is there, and on which side there is room.
+  beside(one) {
+    const { float, win } = one;
+    if (!float || float.isDestroyed() || win.isDestroyed() || !one.placed) return;
+    const at = win.getBounds();
+    const { workArea } = screen.getDisplayMatching(at);
+    const [left, right] = [at.x - workArea.x, workArea.x + workArea.width - at.x - at.width];
+    if (!one.side || (one.side === "left" ? left : right) < 190) one.side = left >= 190 || left >= right ? "left" : "right";
+    // Not quite all of it, or Windows takes it for an app in full screen.
+    const sheet = { x: workArea.x + 4, y: workArea.y + 4, width: workArea.width - 8, height: workArea.height - 8 };
+    const was = one.sheet;
+    const moved = was ? [sheet.x - was.x, sheet.y - was.y] : [0, 0];
+    one.sheet = sheet;
+    if (!was || Object.keys(sheet).some((key) => sheet[key] !== was[key])) float.setBounds(sheet);
+    one.send("pop:float", { side: one.side, left: at.x - sheet.x, top: at.y - sheet.y, width: sheet.width, height: sheet.height, moved });
+    if (win.isVisible() && !float.isVisible()) float.showInactive();
+  }
+  // Is the pointer on him? He also sees it when it's near.
+  near(one) {
+    const { float, sheet, him } = one;
+    if (!sheet || !float.isVisible()) return;
+    const at = screen.getCursorScreenPoint();
+    const [x, y] = [at.x - sheet.x, at.y - sheet.y];
+    const on = !!him && ((x - him[0]) / him[2]) ** 2 + ((y - him[1]) / him[3]) ** 2 < 1;
+    if (on !== one.on) float.setIgnoreMouseEvents(!(one.on = on));
+    if (!him || Math.hypot(x - him[0], y - him[1]) > 420 || (x === one.last?.x && y === one.last?.y)) return;
+    one.last = { x, y };
+    one.send("pop:near", one.last);
+  }
   size(one, height) {
     const { win, width } = one;
     if (win.isDestroyed() || height < 20 || height > 5000 || (one.placed && height === one.height)) return;
@@ -120,6 +167,7 @@ class PopWindows {
       const { x, y } = win.getBounds();
       const { workArea } = screen.getDisplayMatching(win.getBounds());
       win.setBounds({ x, y: one.grip ? y : Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - height)), width, height });
+      this.beside(one);
       return this.settle(one);
     }
     const own = one.saved();
@@ -134,6 +182,7 @@ class PopWindows {
     // Its first picture is drawn unseen, or an empty window would flash.
     win.setOpacity(0);
     win.showInactive();
+    this.beside(one);
     setTimeout(() => {
       if (win.isDestroyed()) return;
       win.setOpacity(1);
@@ -160,16 +209,19 @@ class PopWindows {
     const at = screen.getCursorScreenPoint();
     const from = one.win.getBounds();
     if (state === "start") return void (one.grip = { x: at.x - from.x, y: at.y - from.y });
+    // It was only a click.
+    if (state === "drop") return void (one.grip = undefined);
     if (!one.grip) return;
     const now = { x: at.x - one.grip.x, y: at.y - one.grip.y };
     one.win.setBounds({ ...now, width: one.width, height: one.height });
+    this.beside(one);
     if (state !== "end") return;
     one.grip = undefined;
     one.put = true;
     // Its upper edge stays in reach.
     const { workArea } = screen.getDisplayMatching(one.win.getBounds());
     const y = Math.max(workArea.y, Math.min(now.y, workArea.y + workArea.height - 48));
-    if (y !== now.y) one.win.setBounds({ x: now.x, y, width: one.width, height: one.height });
+    if (y !== now.y) one.win.setBounds({ x: now.x, y, width: one.width, height: one.height }), this.beside(one);
     one.moved({ x: now.x, y, right: workArea.x + workArea.width - now.x - one.width, top: y - workArea.y });
   }
   // Marvis takes a picture of the screen, and these don't belong in it.
@@ -178,6 +230,7 @@ class PopWindows {
       if (one.win.isDestroyed() || !one.win.isVisible()) continue;
       one.away = true;
       one.win.hide();
+      if (one.float && !one.float.isDestroyed()) one.float.hide();
     }
   }
   back() {
@@ -185,6 +238,7 @@ class PopWindows {
       if (!one.away || one.win.isDestroyed()) continue;
       one.away = false;
       one.win.showInactive();
+      this.beside(one);
       one.send("pop:enter");
     }
   }
@@ -201,7 +255,10 @@ class PopWindows {
     one.ends = true;
     if (one.win.isDestroyed()) return;
     one.send("pop:leave");
-    setTimeout(() => one.win.isDestroyed() || one.win.destroy(), one.placed ? 190 : 0);
+    setTimeout(() => {
+      if (one.float && !one.float.isDestroyed()) one.float.destroy();
+      if (!one.win.isDestroyed()) one.win.destroy();
+    }, one.placed ? 190 : 0);
   }
 }
 // Shows the file in its folder. It never opens or runs one.

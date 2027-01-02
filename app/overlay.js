@@ -37,7 +37,7 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
-// Marvis's own pointer, the peak of its logo. The tip is the exact place. It
+// Marvis's own pointer. The tip is the exact place. It
 // glides there from where it last was, and dips as it presses.
 let peak;
 function movePointer(step, pixel) {

@@ -37,7 +37,7 @@ function pop(sheet, list, { mine } = {}) {
     const { moves } = grip;
     grip = undefined;
     sheet.classList.remove("taken");
-    if (!moves) return;
+    if (!moves) return popBridge.drag("drop");
     moves.end();
     // The click that follows a drag isn't one.
     const no = (click) => (click.stopPropagation(), click.preventDefault());

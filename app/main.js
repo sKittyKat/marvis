@@ -470,25 +470,85 @@ async function say(text, brief = false, { after, part } = {}) {
   })();
   return mine.over;
 }
-// A word of a lesson, said by the voice that is at home in that language. It
-// isn't an answer, so nothing of it is shown in the bar.
-async function pronounce(words, code, slow) {
-  const lang = code === "sh" ? "hr" : code;
-  if (!words || !lessonVoice(code) || theirCall || ignoring) return;
+// What the teacher in study mode says: a few parts, each in its own language. It
+// isn't an answer, so nothing of it is shown in the bar. `started` hears when a
+// part begins, how long it takes and how loud it is, which moves his body, and
+// `over` when everything was said. Short parts are kept for the next time.
+const lessonSounds = new Map();
+let lesson_;
+async function lessonSound({ text, code, slow }, signal) {
+  const world_ = code !== "en" || Object.hasOwn(worldVoices, chosenVoice());
+  const key = [text, code, slow, chosenVoice()].join("|");
+  const kept = lessonSounds.get(key);
+  if (kept) return lessonSounds.delete(key), lessonSounds.set(key, kept), kept;
+  const sounds = [];
+  const rate = world_ ? 44100 : ownRate;
+  for await (const sound of world_ ? world.say(text, code === "sh" ? "hr" : code, sidOf(chosenVoice()), signal, code === "en" ? 1.06 : slow ? 0.62 : 0.9) : speaker.say(text, signal)) sounds.push(sound);
+  const long = sounds.reduce((sum, { length }) => sum + length, 0);
+  // How loud it is, twenty-five times a second.
+  const level = [];
+  const step = Math.round(rate / 25);
+  for (const sound of sounds)
+    for (let i = 0; i < sound.length; i += step) {
+      let sum = 0;
+      for (let k = i; k < Math.min(sound.length, i + step); k += 4) sum += sound[k] * sound[k];
+      level.push(Math.min(1, Math.round((Math.sqrt(sum / (step / 4)) / 5200) * 100) / 100));
+    }
+  const made = { sounds, rate, ms: (long / rate) * 1000, level };
+  if (text.length < 48) lessonSounds.set(key, made);
+  for (const old of lessonSounds.keys()) if (lessonSounds.size > 60) lessonSounds.delete(old);
+  return made;
+}
+const canTeach = ({ code }) => (code === "en" ? Object.hasOwn(worldVoices, chosenVoice()) ? !!world?.active : !!speaker?.works && chosenVoice() !== "windows" : lessonVoice(code));
+// Says whether his voice comes along at all.
+function teach(parts, { started = () => {}, over: done = () => {} } = {}) {
+  const all = parts.map((part, i) => ({ ...part, i })).filter((part) => part.text.trim() && canTeach(part));
+  if (!all.length || theirCall || ignoring) return false;
   const id = ++saidLast;
+  if (lesson_) ui("hush");
   speaking?.stopped.abort();
   const stopped = new AbortController();
-  const mine = (speaking = { id, brief: true, stopped });
+  const mine = (speaking = lesson_ = { id, brief: true, stopped });
+  const words = all.map(({ text }) => text).join(" ");
   over.says(words);
   ui("say", { id, words, brief: true, own: true });
-  try {
-    for await (const sound of world.say(words, lang, sidOf(chosenVoice()), stopped.signal, slow ? 0.62 : 0.9)) ui("sound", { id, sound, rate: 44100 });
-  } catch (error) {
-    if (!stopped.signal.aborted) console.warn("The word wasn't said.", error.message);
-  } finally {
-    if (!stopped.signal.aborted) ui("sound", { id });
+  (async () => {
+    // The next part is made while this one is still being said.
+    const made = all.map((part) => lessonSound(part, stopped.signal));
+    for (const one of made) one.catch(() => {});
+    // Such as the moment in which he comes in.
+    let until = Date.now() + parts.reduce((sum, { pause = 0 }) => sum + pause, 0);
+    for (const [n, part] of all.entries()) {
+      const { sounds, rate, ms, level } = await made[n].catch((error) => (stopped.signal.aborted || console.warn("The teacher didn't say that.", error.message), { sounds: [], ms: 0, level: [] }));
+      if (stopped.signal.aborted) return;
+      if (until - Date.now() > 400) await new Promise((resolve) => setTimeout(resolve, until - Date.now() - 300));
+      if (stopped.signal.aborted) return;
+      const now = Date.now();
+      const at = Math.max(now + 30, until);
+      if (!n && at - now > 60) await new Promise((resolve) => setTimeout(resolve, at - now));
+      until = at + ms;
+      for (const sound of sounds) ui("sound", { id, sound, rate });
+      started({ part: part.i, wait: Math.max(0, at - Date.now()), ms, level });
+    }
+    ui("sound", { id });
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, until - Date.now() + 60)));
+    if (!stopped.signal.aborted) done();
+  })().finally(() => {
     if (speaking === mine) speaking = null;
-  }
+    if (lesson_ === mine) lesson_ = undefined;
+  });
+  return true;
+}
+function hushTeacher() {
+  if (!lesson_) return;
+  lesson_.stopped.abort();
+  lesson_ = undefined;
+  ui("hush");
+}
+// What he will say if they are right is ready before they answer.
+let lessonAhead = Promise.resolve();
+function readyTeacher(parts) {
+  for (const part of parts) if (part.text.trim() && part.text.length < 48 && canTeach(part)) lessonAhead = lessonAhead.then(() => study?.active && lessonSound(part, new AbortController().signal)).catch(() => {});
 }
 const lessonVoice = (code) => !!world?.active && world.speaks(code === "sh" ? "hr" : code);
 // A request that takes longer gets a word meanwhile, as people do.
@@ -5060,14 +5120,21 @@ function startPops() {
     },
   });
 }
+// A new study window leaves room above it, for the teacher and his bubble.
+const roomy = () => {
+  const { height } = (bar && !bar.isDestroyed() && bar.isVisible() ? screen.getDisplayMatching(bar.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea;
+  return { right: 30, top: Math.max(14, Math.min(170, height - 690)) };
+};
 // Lessons. What they know is kept beside everything else he remembers.
 function startStudy() {
   if (!pops) return;
   study = new Study({
     folder: path.join(app.getPath("userData"), "brain", "study"),
-    make: ({ closed, act }) => pops.make({ page: "study/page", width: 420, closed, act, saved: () => config.studyPlace, moved: ({ right, top }) => write({ ...config, studyPlace: { right, top } }) }),
-    say: pronounce,
-    hush: () => speaking?.brief && speaking.stopped.abort(),
+    make: ({ closed, act }) => pops.make({ page: "study/page", width: 420, closed, act, floats: true, saved: () => config.studyPlace || roomy(), moved: ({ right, top }) => write({ ...config, studyPlace: { right, top } }) }),
+    say: teach,
+    ready: readyTeacher,
+    hush: hushTeacher,
+    rested: () => lessonSounds.clear(),
     speaks: lessonVoice,
     warm: () => world?.warm(),
     sounds: () => config.voice !== false,

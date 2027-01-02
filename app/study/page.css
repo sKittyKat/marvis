@@ -578,3 +578,20 @@ rt {
   background: var(--color-fill);
   color: var(--color-text-3);
 }
+
+/* What it's about stands above the rest. */
+#talks {
+  margin-right: 2px;
+}
+#head {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 13px;
+}
+#head:empty {
+  display: none;
+}
+#list {
+  padding-top: 12px;
+}

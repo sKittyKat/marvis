@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2027-01-03 02:41 · 104 completed · 3 in progress · 2 not started
+Updated 2027-01-03 03:37 · 106 completed · 3 in progress · 2 not started
 
 ## To do
 
@@ -153,3 +153,10 @@ Updated 2027-01-03 02:41 · 104 completed · 3 in progress · 2 not started
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
 | 109 | Study mode: lessons, drawing, quiz and planning for all languages | Completed | 2027-01-03 02:41 |
+
+## 1.17
+
+| # | Task | Status | Completed |
+|---|------|--------|-----------|
+| 110 | New icon and logo: his face | Completed | 2027-01-03 03:37 |
+| 111 | Study mode: the Marvis character as teacher, with bubble, voice, expressions and gestures | Completed | 2027-01-03 03:37 |

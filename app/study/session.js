@@ -325,6 +325,7 @@ class Session {
   }
   put(item, task) {
     const { course } = this;
+    this.owners = undefined;
     const rivals = this.course.alphabet.length && !this.course.strokes(this.course.alphabet[0].sign) ? this.course.alphabet.map(({ sign }) => sign) : undefined;
     if (item.strand === "signs") {
       const meaning = item.stage < 0 ? item.sound : item.meaning;
@@ -403,6 +404,9 @@ class Session {
       if (wrong.length === 3) break;
     }
     const mixed = shuffled(taken, this.random);
+    // Whose each of the others is, to explain a mistake.
+    const of_ = new Map(wrong.map((x) => [of(x), { text: x.word || x.sign, say: this.saying(x), means: x.stage < 0 ? x.sound : x.meaning }]));
+    this.owners = mixed.map((text) => of_.get(text));
     return { choices: mixed, right_: mixed.indexOf(right) };
   }
   // ---- Answering
@@ -429,8 +433,10 @@ class Session {
     // A second try with a hint, where there is something to do better.
     if (!verdict.right && !given.gaveUp && verdict.hint && now.tries < 2) return { kind: "again", ...verdict };
     now.over = true;
+    const times = (this.missed.get(item.id) || 0) + (verdict.right ? 0 : 1);
+    const about = { tries: now.tries, times, missed: verdict.right && times > 0, quick: Date.now() - now.at < 3000, mixed: verdict.right ? undefined : this.owners?.[given.choice] };
     this.mark(now, verdict, given);
-    return { kind: "verdict", ...verdict, id: item.id, facts: this.facts(item), signs: question.draw, answer: this.solution(item, task), last: this.count >= this.most && !this.later.length };
+    return { kind: "verdict", about, ...verdict, id: item.id, facts: this.facts(item), signs: question.draw, answer: this.solution(item, task), last: this.count >= this.most && !this.later.length };
   }
   first(item) {
     if (item.strand === "signs") return this.course.script === "latin" ? "read" : "draw";
