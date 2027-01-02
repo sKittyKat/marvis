@@ -15,7 +15,7 @@ const voices = {
 const usual = "peter";
 const voiceNamed = (id) => (id === "windows" || Object.hasOwn(voices, id) ? id : usual);
 const rate = 24000;
-const program = "pocket-tts.exe";
+const program = process.platform === "win32" ? "pocket-tts.exe" : "pocket-tts";
 const settings = "voice.yaml";
 // Without internet, whatever a request to its port asks for.
 const nowhere = "http://127.0.0.1:9";
@@ -48,6 +48,7 @@ class Speaker extends PackagedServer {
       SystemRoot: process.env.SystemRoot,
       TEMP: process.env.TEMP,
       USERPROFILE: dir,
+      ...(process.platform === "darwin" && { HOME: dir, TMPDIR: process.env.TMPDIR || "/tmp" }),
       HF_HUB_OFFLINE: "1",
       HTTP_PROXY: nowhere,
       HTTPS_PROXY: nowhere,

@@ -2,7 +2,9 @@
 // and not only for the few that Marvis knows. The list stays on this computer.
 const { execFile, spawn } = require("node:child_process");
 const { once } = require("node:events");
-const { win32: path } = require("node:path");
+const { win32: path, posix } = require("node:path");
+const fs = require("node:fs");
+const { homedir } = require("node:os");
 
 const list = [
   "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
@@ -75,6 +77,7 @@ class InstalledApps {
   }
   // Takes about a second on another core. Not again within five minutes.
   refresh(now = Date.now()) {
+    if (process.platform === "darwin") return void (now - this.at > 300000 && ((this.at = now), this.look()));
     if (process.platform !== "win32" || now - this.at < 300000) return;
     this.at = now;
     this.run(
@@ -92,6 +95,21 @@ class InstalledApps {
         }
       },
     );
+  }
+  // On a Mac they lie in a few folders.
+  async look() {
+    const all = [];
+    const into = async (folder, depth) => {
+      for (const one of await fs.promises.readdir(folder, { withFileTypes: true }).catch(() => [])) {
+        if (one.name.startsWith(".")) continue;
+        const file = posix.join(folder, one.name);
+        if (one.name.endsWith(".app")) all.push({ Name: one.name.slice(0, -4), AppID: file });
+        else if (depth && one.isDirectory()) await into(file, depth - 1);
+      }
+    };
+    await Promise.all([into("/Applications", 2), into("/System/Applications", 1), into("/System/Cryptexes/App/System/Applications", 0), into(posix.join(homedir(), "Applications"), 1)]);
+    all.push({ Name: "Finder", AppID: "/System/Library/CoreServices/Finder.app" });
+    this.set({ apps: all, open: this.open });
   }
   // The app somebody means, or nothing if that isn't clear. `strict` leaves out
   // names that were only begun: “open meeting” is more likely on the screen.
@@ -143,6 +161,12 @@ class InstalledApps {
   async launch(name, desktop) {
     const app = this.find(name);
     if (!app) throw Error("Unsupported app");
+    if (process.platform === "darwin") {
+      const child = this.start("/usr/bin/open", ["-a", app.id], { stdio: "ignore" });
+      const [code] = await once(child, "exit");
+      if (code) throw Error("Could not open " + app.name + ".");
+      return;
+    }
     const target = app.id.startsWith("steam:") ? app.id : "shell:AppsFolder\\" + app.id;
     if (await desktop?.(target)) return;
     try {

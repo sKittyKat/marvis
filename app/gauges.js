@@ -3,6 +3,8 @@
 // whatever a small script answers. Each gauge gives readings, one for each line
 // on the board: { key, name, done, of, value, note, state, left, picture, place }.
 const fs = require("node:fs");
+const { execFile } = require("node:child_process");
+const { mac, shell } = require("./on-mac");
 const path = require("node:path");
 const os = require("node:os");
 const zlib = require("node:zlib");
@@ -374,7 +376,19 @@ class Computer {
     this.spawn = spawn;
     if (this.what.some((one) => /graphics|temperature/.test(one))) this.watch();
   }
+  // A Mac has one graphics card, which tells how busy it is. What counts as free
+  // there is only what nothing uses, so what can be given back is added.
+  async ask() {
+    const said = (file, args) => new Promise((resolve) => execFile(file, args, { timeout: 3000, maxBuffer: 4e6 }, (_, out) => resolve(String(out || ""))));
+    const [card, memory] = await Promise.all([this.what.some((one) => /graphics/.test(one)) ? said("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]) : "", this.what.includes("memory") ? said("/usr/bin/vm_stat", []) : ""]);
+    const load = Number(/"Device Utilization %"=(\d+)/.exec(card)?.[1]);
+    if (Number.isFinite(load)) this.card = { name: /"model" = "([^"]+)"/.exec(card)?.[1] || "Graphics", load, used: Number(/"In use system memory"=(\d+)/.exec(card)?.[1] || 0) / 2 ** 20, all: os.totalmem() / 2 ** 20 };
+    const page = Number(/page size of (\d+)/.exec(memory)?.[1]);
+    const count = (name) => Number(new RegExp(name + ":\\s+(\\d+)").exec(memory)?.[1] || 0);
+    if (page) this.spare = page * ["Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"].reduce((sum, name) => sum + count(name), 0);
+  }
   watch() {
+    if (mac) return;
     const file = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "nvidia-smi.exe");
     if (!fs.existsSync(file)) return;
     const child = (this.child = this.spawn(file, ["--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits", "-l", "2"], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
@@ -401,22 +415,24 @@ class Computer {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     await this.first;
+    if (mac) await this.ask();
     const { card } = this;
+    const free = this.spare ?? os.freemem();
     const say = {
       cpu: () => ({ name: "Processor", done: this.cores() ?? 0, of: 100, trend: true }),
-      memory: () => ({ name: "Memory", done: os.totalmem() - os.freemem(), of: os.totalmem(), note: `${((os.totalmem() - os.freemem()) / 2 ** 30).toFixed(1)} of ${Math.round(os.totalmem() / 2 ** 30)} GB` }),
+      memory: () => ({ name: "Memory", done: os.totalmem() - free, of: os.totalmem(), note: `${((os.totalmem() - free) / 2 ** 30).toFixed(1)} of ${Math.round(os.totalmem() / 2 ** 30)} GB` }),
       graphics: () => card && { name: "Graphics card", done: card.load, of: 100, note: line(card.name, 60), trend: true },
       "graphics memory": () => card && { name: "Graphics memory", done: card.used, of: card.all, note: `${(card.used / 1024).toFixed(1)} of ${(card.all / 1024).toFixed(0)} GB` },
-      temperature: () => card && { name: "Graphics temperature", value: `${card.heat} °C`, trend: card.heat },
+      temperature: () => card?.heat !== undefined && { name: "Graphics temperature", value: `${card.heat} °C`, trend: card.heat },
       disk: async () => {
         const root = path.parse(os.homedir()).root;
         const { bsize, blocks, bavail } = await fs.promises.statfs(root);
-        return { name: `Drive ${root.slice(0, 2)}`, done: (blocks - bavail) * bsize, of: blocks * bsize, note: `${size(bavail * bsize)} free` };
+        return { name: mac ? "Disk" : `Drive ${root.slice(0, 2)}`, done: (blocks - bavail) * bsize, of: blocks * bsize, note: `${size(bavail * bsize)} free` };
       },
     };
     const all = await Promise.all(this.what.map(async (one) => ({ key: one, level: true, ...(await say[one]()) })));
     const known = all.filter(({ name }) => name);
-    if (!known.length) throw Error("No NVIDIA graphics card answers here.");
+    if (!known.length) throw Error(mac ? "This Mac doesn’t tell that." : "No NVIDIA graphics card answers here.");
     return known;
   }
   close() {
@@ -566,6 +582,7 @@ class App {
 const alters =
   /\b(?:Remove|Set|Move|Copy|Rename|Clear|Stop|Restart|Suspend|Resume|Add|Export|Import|Install|Uninstall|Update|Enable|Disable|Register|Unregister|Send|Push|Save|Write|Reset|Mount|Dismount|Format|Initialize|Repair|Checkpoint|Restore|Publish|Submit|Grant|Revoke|Protect|Unprotect|Lock|Unlock|Expand|Compress)-(?!Host\b|Output\b|Variable\b|StrictMode\b|Location\b|Member\b|Type\b)[A-Z]\w+|\bNew-(?!Object\b|TimeSpan\b|Variable\b|Guid\b)[A-Z]\w+|\bStart-(?!Sleep\b)[A-Z]\w+|(?<![-\w.$])(?:Out-File|Tee-Object|Invoke-(?:Expression|Item|Command|WmiMethod|CimMethod)|iex|icm|ii|saps|start|del|erase|rm|rmdir|rd|ri|mv|move|mi|cp|copy|cpi|ren|rni|kill|spps|taskkill|shutdown|reg|schtasks|sc\.exe|net\.exe|mshta|rundll32|certutil|bitsadmin|curl\.exe)\b(?=\s|$)|-(?:OutFile|Method\s+["']?(?!get\b|head\b)\w|Body|InFile|EncodedCommand)\b|::(?:Write\w*|Delete|Move|Copy|Create\w*|Append\w*|Replace|Encrypt|Decrypt|Start|Load\w*|SetAttributes)\s*\(|\.(?:Kill|Delete|Remove|Terminate|MoveTo|CopyTo|Quit|CloseMainWindow|Upload\w*|DownloadFile|SendKeys|Run|Exec)\s*\(/i;
 function readsOnly(text) {
+  if (mac) return !shell.board.test(String(text).replace(/2>\s*\/dev\/null|2>&1/g, " "));
   const bare = String(text).replace(/<#[\s\S]*?#>/g, " ").replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"$`]|`.)*"/g, '""').replace(/(?:\d|\*)?>\s*\$null|2>&1/g, " ");
   return !alters.test(bare) && !/(?<![-=<])>/.test(bare);
 }
@@ -577,6 +594,7 @@ class Script {
     if (!String(row.text ?? "").trim()) throw Error("Give the script in text.");
     if (row.text.length > 6000) throw Error("That script is too long for a board.");
     if (!readsOnly(row.text)) throw Error("A script on a board runs again and again, so it may only read. Nothing in it may start, stop, write, move, delete or send something.");
+    if (mac) return;
     const code = Buffer.from(row.text, "utf8").toString("base64");
     const loop = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'
 $own = [scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${code}')))
@@ -616,7 +634,24 @@ while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) {
       this.wrong = "Its answer is too long for a board.";
     }
   }
+  // zsh starts in a few milliseconds, so nothing has to stay open there.
+  run() {
+    return new Promise((resolve) => {
+      this.child = execFile("/bin/zsh", ["-c", 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; ' + this.row.text], { cwd: os.homedir(), timeout: 12000, maxBuffer: 2e5 }, (error, out, wrong) => {
+        const text = String(out || "").trim();
+        if (error && !text) return resolve((this.wrong = line(wrong || error.message, 300)));
+        this.wrong = undefined;
+        try {
+          this.got = JSON.parse(text);
+        } catch {
+          this.got = text.split("\n").filter(Boolean);
+        }
+        resolve();
+      });
+    });
+  }
   async read() {
+    if (mac) await this.run();
     await this.first;
     if (this.wrong && !this.got) throw Error(this.wrong);
     const all = (Array.isArray(this.got) ? this.got : [this.got]).filter((one) => one != null).slice(0, 24);
@@ -629,7 +664,7 @@ while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) {
   }
   close() {
     this.closed = true;
-    this.child.kill();
+    this.child?.kill();
   }
 }
 // A line as Claude or its script gives it, with nothing else in it.

@@ -3,7 +3,7 @@
 A simple to-do list of everything this project needs, kept up to date as the work goes.
 Statuses: Not Started, In Progress, Completed. The completion time is recorded when a task is marked done.
 
-Updated 2027-01-03 00:32 · 100 completed · 0 in progress · 7 not started
+Updated 2027-01-03 00:45 · 102 completed · 3 in progress · 2 not started
 
 ## To do
 
@@ -140,9 +140,9 @@ Updated 2027-01-03 00:32 · 100 completed · 0 in progress · 7 not started
 
 | # | Task | Status | Completed |
 |---|------|--------|-----------|
-| 102 | A test Mac on GitHub that builds and starts Marvis.app | Not Started |  |
-| 103 | hands.swift: works inside Mac apps (windows, read, press, type, keys, scroll, picture) | Not Started |  |
-| 104 | Mac keys, scripts (zsh, AppleScript, Adobe), finding apps, wording | Not Started |  |
-| 105 | Better hearing and voice on Mac | Not Started |  |
-| 106 | Mac: test everything with screenshots | Not Started |  |
+| 102 | A test Mac on GitHub that builds and starts Marvis.app | Completed | 2027-01-03 00:43 |
+| 103 | hands.swift: works inside Mac apps (windows, read, press, type, keys, scroll, picture) | Completed | 2027-01-03 00:43 |
+| 104 | Mac keys, scripts (zsh, AppleScript, Adobe), finding apps, wording | In Progress |  |
+| 105 | Better hearing and voice on Mac | In Progress |  |
+| 106 | Mac: test everything with screenshots | In Progress |  |
 | 107 | Mac download, README and install steps | Not Started |  |

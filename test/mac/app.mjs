@@ -37,7 +37,7 @@ export async function start(app, settings = {}, { port = 9400, args = [] } = {})
   const data = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || "/tmp", "marvis-"));
   fs.writeFileSync(path.join(data, "preferences.json"), JSON.stringify({ localVoice: true, onboarded: true, reviewMode: "never", language: "en", setupStep: "", provider: "claude", voice: false, autoListen: false, automaticUpdates: false, wakePhrase: false, fastTalk: false, callName: false, ...settings }));
   const said = [];
-  const child = spawn(path.join(app, "Contents/MacOS/Marvis"), [`--remote-debugging-port=${port}`, `--inspect=${port + 1}`, `--user-data-dir=${data}`, "--mute-audio", "--login", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(path.join(app, "Contents/MacOS/Marvis"), [`--remote-debugging-port=${port}`, `--inspect=${port + 1}`, `--user-data-dir=${data}`, "--mute-audio", ...args], { stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (part) => said.push(String(part)));
   let over;
   child.once("exit", (code, signal) => (over = `${code ?? signal}`));

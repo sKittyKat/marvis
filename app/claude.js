@@ -124,6 +124,8 @@ function command() {
   const folders = [
     join(homedir(), ".local", "bin"),
     ...(process.env.PATH || "").split(delimiter),
+    // An app on a Mac doesn't get the folders that a terminal knows.
+    ...(process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".claude", "local"), join(homedir(), ".npm-global", "bin"), join(homedir(), ".bun", "bin")] : []),
   ];
   for (const dir of folders.filter(Boolean))
     if (existsSync(join(dir, file))) return join(dir, file);

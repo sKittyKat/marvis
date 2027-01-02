@@ -5,13 +5,14 @@ const { installedApps, plain, short, near } = require("./apps");
 const { folders } = require("./commands");
 const { named } = require("./controls/cost");
 const { afterWake } = require("./wake");
+const { mac, keys: keysHere, settingsPage } = require("./on-mac");
 
-const browsers = /^(?:chrome|msedge|firefox|brave|opera|vivaldi|arc|feather|zen|librewolf|chromium)$/i;
-const terminals = /^(?:windowsterminal|cmd|powershell|pwsh|conhost|wsl|mintty|alacritty|wezterm|tabby|warp)/i;
+const browsers = /^(?:chrome|safari|msedge|firefox|brave|opera|vivaldi|arc|feather|zen|librewolf|chromium)$/i;
+const terminals = /^(?:windowsterminal|terminal|iterm2?|ghostty|cmd|powershell|pwsh|conhost|wsl|mintty|alacritty|wezterm|tabby|warp)/i;
 // Here “play”, “zoom in” and the like mean the project, not the music.
 const studios = /^(?:afterfx|adobe premiere|premiere|photoshop|illustrator|indesign|audition|animate|blender|resolve|figma|ableton|reaper|fl64|obs64|robloxstudio|unity|unrealeditor|code|cursor|devenv)/i;
 const calls = /^(?:zoom|teams|ms-teams|discord|slack|webex|skype)/i;
-const tabbed = /^(?:explorer|windowsterminal|notepad|code|cursor|figma|parallax-studio)$/i;
+const tabbed = /^(?:explorer|finder|terminal|windowsterminal|notepad|code|cursor|figma|parallax-studio)$/i;
 
 const sites = {
   youtube: "youtube.com", google: "google.com", gmail: "mail.google.com", "google mail": "mail.google.com",
@@ -38,6 +39,7 @@ const also = {
   terminal: "windows terminal host", "windows terminal": "windows terminal host", edge: "microsoft edge", chrome: "google chrome",
   ppt: "powerpoint", whatsapp: "whatsapp",
 };
+if (mac) Object.assign(also, { "file explorer": "finder", explorer: "finder", files: "finder", finder: "finder", terminal: "terminal", "windows terminal": "terminal", settings: "system settings" });
 const tens = { ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, half: 50, zero: 0 };
 
 const before =
@@ -147,7 +149,7 @@ function one(text, view, tell) {
   const exe = front?.exe || "";
   const web = browsers.test(exe);
   const here = (how) => ({ do: "window", window: front.window, how });
-  const key = (keys, times) => ({ do: "keys", window: front.window, keys, ...(times && { times }) });
+  const key = (keys, times) => ({ do: "keys", window: front.window, keys: keysHere(keys), ...(times && { times }) });
   const control = (name, verb) => {
     if (!view.controls) return void (tell.need = true);
     return controlOf(name, view, verb);
@@ -156,7 +158,7 @@ function one(text, view, tell) {
   const press = (name, verb) => {
     const hit = control(name, verb);
     // What pays, sends or deletes gets a second thought from Claude.
-    if (!hit || named(hit.name) || (hit.role === "item" && /^explorer$/i.test(exe))) return null;
+    if (!hit || named(hit.name) || (hit.role === "item" && /^(?:explorer|finder)$/i.test(exe))) return null;
     return step({ do: "press", ref: hit.ref }, (verb === "open" ? "Opened " : "Pressed ") + cut(hit.name), { more: hit.more });
   };
 
@@ -200,14 +202,14 @@ function one(text, view, tell) {
   const tabs = web || tabbed.test(exe);
   if (/^close (?:(?:this|the|that|my)(?: current)? |current )?tab$/.test(text)) return tabs ? step(key("ctrl+w"), "Closed the tab") : null;
   if (/^(?:open )?(?:a )?new tab$/.test(text)) return tabs ? step(key(/^windowsterminal$/i.test(exe) ? "ctrl+shift+t" : "ctrl+t"), "New tab") : null;
-  if (/^(?:open )?(?:a )?new window$/.test(text)) return web || /^explorer$/i.test(exe) ? step(key("ctrl+n"), "New window") : null;
+  if (/^(?:open )?(?:a )?new window$/.test(text)) return web || /^(?:explorer|finder)$/i.test(exe) ? step(key("ctrl+n"), "New window") : null;
   if (/^(?:reopen|bring back|restore)(?: the| my)?(?: last| closed)*(?: closed)? tab$/.test(text)) return web ? step(key("ctrl+shift+t"), "Reopened the tab") : null;
   if (/^(?:(?:go|switch) to )?(?:the )?next tab$/.test(text)) return tabs ? step(key("ctrl+tab"), "Next tab", { again: true }) : null;
   if (/^(?:(?:go|switch) (?:back )?to )?(?:the )?previous tab$/.test(text)) return tabs ? step(key("ctrl+shift+tab"), "Previous tab", { again: true }) : null;
   if ((m = /^(?:(?:go|switch) to )?(?:the )?(?:tab (?:number )?([1-8])|(first|second|third|fourth|fifth|last) tab)$/.exec(text)))
     return web ? step(key("ctrl+" + (m[1] || { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, last: 9 }[m[2]])), "Switched tabs") : null;
   if (/^(?:refresh|reload)(?: (?:it|this|(?:the|this) page|the tab|the browser))?$/.test(text)) return web ? step(key("f5"), "Refreshed") : null;
-  if ((m = /^go (back|forward)(?: (?:a|one) page)?$|^(?:the )?(previous|next) page$/.exec(text)) && (web || /^explorer$/i.test(exe)))
+  if ((m = /^go (back|forward)(?: (?:a|one) page)?$|^(?:the )?(previous|next) page$/.exec(text)) && (web || /^(?:explorer|finder)$/i.test(exe)))
     return step(key(/back|previous/.test(text) ? "alt+left" : "alt+right"), /back|previous/.test(text) ? "Went back" : "Went forward");
   if ((m = /^zoom (in|out)(?: (?:a (?:bit|little)|more))?$/.exec(text))) return web ? step(key(m[1] === "in" ? "ctrl+=" : "ctrl+-"), "Zoomed " + m[1], { again: true }) : null;
   if (/^(?:reset (?:the )?zoom|actual size)$/.test(text)) return web ? step(key("ctrl+0"), "Zoom is back to normal") : null;
@@ -289,7 +291,7 @@ function one(text, view, tell) {
     const name = m[2].replace(/^(?:up|the|my) /, "");
     const starts = /^(?:open|launch|start|run|buka|bring up|pull up)/.test(verb);
     if (isThis.test(name) || /^(?:a|an|another|new|some|all|every|both|each|one of)\b/.test(name)) return null;
-    if ((m = /^(.+?) settings$/.exec(name))) for (const [words, page] of Object.entries(pages)) if (RegExp(`^(?:${words})$`).test(m[1])) return step({ do: "go", text: "ms-settings:" + page }, "Opening " + cut(m[1]) + " settings");
+    if ((m = /^(.+?) settings$/.exec(name))) for (const [words, page] of Object.entries(pages)) if (RegExp(`^(?:${words})$`).test(m[1])) return step({ do: "go", text: settingsPage(page) }, "Opening " + cut(m[1]) + " settings");
     const windows = windowsOf(name, view, true);
     if (windows.length) return step({ do: "window", window: windows[0].window, how: "front" }, "Here’s " + cut(title(windows[0])), { window: windows[0].window });
     const folder = name.replace(/ folder$/, "");

@@ -3,9 +3,9 @@
 // the list of windows. It reads, presses and asks nothing.
 const { plain } = require("./apps");
 
-const browsers = /chrom|msedge|edge|firefox|brave|opera|vivaldi|\barc\b|feather|browser|\bzen\b/i;
+const browsers = /chrom|safari|msedge|edge|firefox|brave|opera|vivaldi|\barc\b|feather|browser|\bzen\b/i;
 // Windows opens these for whichever app needs them.
-const helpers = /^(?:PickerHost|OpenWith|WerFault|consent|CredentialUIBroker|msiexec|rundll32|dllhost)$/i;
+const helpers = /^(?:UserNotificationCenter|universalAccessAuthWarn|SecurityAgent|CoreServicesUIAgent|PickerHost|OpenWith|WerFault|consent|CredentialUIBroker|msiexec|rundll32|dllhost)$/i;
 // One of these runs windows for many apps, so sharing it means nothing.
 const shared = /^(?:explorer|ApplicationFrameHost|dllhost|rundll32|svchost)$/i;
 const maker = /^(?:adobe|microsoft|google|autodesk|nvidia|the|my|app|application|program|windows)$/;

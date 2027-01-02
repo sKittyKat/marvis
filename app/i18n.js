@@ -2774,12 +2774,25 @@ function language(locale) {
     : "zh-Hans";
 }
 
+// Much here was written on a PC. On a Mac it speaks of the Mac.
+const onMac = typeof process === "object" && process.platform ? process.platform === "darwin" : typeof navigator === "object" && /Mac/.test(navigator.userAgent);
+function hereWords(text, mac = onMac) {
+  if (!mac || typeof text !== "string" || !/PC\b|Windows/.test(text)) return text;
+  return text
+    .replace(/\bthis (?:Windows )?PC\b/g, "this Mac")
+    .replace(/\bThis PC\b/g, "This Mac")
+    .replace(/\b(a|the|your|their) (?:Windows )?PC\b/g, "$1 Mac")
+    .replace(/\bvoice of Windows\b/g, "voice of macOS")
+    .replace(/\bWindows (uses|speaks|has|keeps)\b/g, "macOS $1")
+    .replace(/\b(with|in|by) Windows\b(?! settings)/g, "$1 macOS");
+}
+
 function translate(locale, text, values = {}) {
   if (typeof text !== "string") return text;
   const messages = translations[locale];
   const message =
     messages && Object.hasOwn(messages, text) ? messages[text] : text;
-  return message.replace(/\{([a-z]+)\}/g, (token, key) =>
+  return hereWords(message).replace(/\{([a-z]+)\}/g, (token, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : token,
   );
 }
@@ -2825,6 +2838,7 @@ if (typeof module !== "undefined")
     language,
     translate,
     translateDocument,
+    hereWords,
     tables: {
       ko: korean,
       "zh-Hans": simplifiedChinese,

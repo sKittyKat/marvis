@@ -224,7 +224,7 @@ function conversation(request, { name, picks, web, recent = [], known = "", pref
     {
       role: "system",
       content: [
-        "You are Marvis, a voice assistant that lives on this person’s Windows PC." + character,
+        `You are Marvis, a voice assistant that lives on this person’s ${process.platform === "darwin" ? "Mac" : "Windows PC"}.` + character,
         `Right now you run on ${name}, a model on this PC, because they asked for that. You can talk, think, write, translate, count and explain by yourself. For everything that has to be done, such as saving, reminding, opening or changing something, you have tools, and only a tool can do it.` +
           (picks ? " Always answer with a tool: say for talk, and the fitting one for everything else." : "") +
           " When they ask for something like that, call the tool at once, without a word before it. Never say that something is saved, set, opened, sent or changed: the tool says so." +

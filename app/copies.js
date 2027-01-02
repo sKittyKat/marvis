@@ -3,6 +3,7 @@
 // two weeks at most, and the oldest go first when there are too many.
 const fs = require("node:fs");
 const path = require("node:path");
+const { mac, shell } = require("./on-mac");
 
 const MB = 1e6;
 const day = 86400000;
@@ -13,15 +14,24 @@ const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLower
 const inside = (file, folder) => (path.resolve(file) + path.sep).toLowerCase().startsWith(path.resolve(folder).toLowerCase().replace(/[\\/]+$/, "") + path.sep);
 // Made again by itself, or not theirs.
 const skips = /^(?:node_modules|\.git|\.next|\.cache|dist|build|out|\.turbo|\.venv|venv|__pycache__|target|\.gradle|coverage)$/i;
-const system = /^[a-z]:[\\/](?:windows|program files|program files \(x86\)|programdata|\$recycle\.bin)(?:[\\/]|$)/i;
+const system = mac ? /^\/(?:System|Library|usr|bin|sbin|etc|var|private\/(?:etc|var)|dev|Applications)(?:\/|$)/ : /^[a-z]:[\\/](?:windows|program files|program files \(x86\)|programdata|\$recycle\.bin)(?:[\\/]|$)/i;
 
 // What a PowerShell script can change or take away.
-const changes = /\b(?:Remove-Item|Move-Item|Rename-Item|Copy-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Set-ItemProperty|Expand-Archive|Compress-Archive|Export-\w+|ConvertTo-\w+\s*>|robocopy|del|erase|rm|rmdir|rd|mv|move|ren|cp|copy|xcopy)\b|\.(?:Delete|Save|SaveAs2?|ExportAsFixedFormat|MoveTo|CopyTo|Write\w*|Replace)\s*\(|\[(?:System\.)?IO\.(?:File|Directory)\]::(?!Exists|Read|Get|Enumerate)|(?<![-=|])>{1,2}\s*["'$\w]/i;
-const takes = /\b(?:Remove-Item|Move-Item|Rename-Item|del|erase|rm|rmdir|rd|mv|move|ren)\b|\.(?:Delete|MoveTo)\s*\(|::(?:Delete|Move)\b/i;
+const changes = mac ? shell.changes : /\b(?:Remove-Item|Move-Item|Rename-Item|Copy-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Set-ItemProperty|Expand-Archive|Compress-Archive|Export-\w+|ConvertTo-\w+\s*>|robocopy|del|erase|rm|rmdir|rd|mv|move|ren|cp|copy|xcopy)\b|\.(?:Delete|Save|SaveAs2?|ExportAsFixedFormat|MoveTo|CopyTo|Write\w*|Replace)\s*\(|\[(?:System\.)?IO\.(?:File|Directory)\]::(?!Exists|Read|Get|Enumerate)|(?<![-=|])>{1,2}\s*["'$\w]/i;
+const takes = mac ? shell.takes : /\b(?:Remove-Item|Move-Item|Rename-Item|del|erase|rm|rmdir|rd|mv|move|ren)\b|\.(?:Delete|MoveTo)\s*\(|::(?:Delete|Move)\b/i;
 
 // Full paths in a script, however it writes them.
 function pathsIn(text) {
   const found = new Set();
+  if (mac) {
+    const add = (one) => {
+      const file = one.replace(/\\(.)/g, "$1").replace(/^~(?=\/)/, process.env.HOME || "~").replace(/[\s;,)\]}]+$/, "").replace(/\/+$/, "");
+      if (/^\/[^/]/.test(file) && !/[*?\r\n]/.test(file)) found.add(path.normalize(file));
+    };
+    for (const [, , one] of String(text).matchAll(/(["'`])((?:~|\$HOME)?\/[^"'`\r\n]{1,400})\1/g)) add(one.replace(/^\$HOME/, "~"));
+    for (const [one] of String(text).matchAll(/(?<![\w"'`:\/.])~?\/(?:\\.|[^\s"'`;|<>)&])+/g)) add(one);
+    return [...found];
+  }
   const add = (one) => {
     let file = one.replace(/\\\\/g, "\\").replace(/^\/([a-z])\//i, "$1:/").replace(/%20/g, " ").trim();
     file = file.replace(/[\s;,)\]}]+$/, "").replace(/[\\/]+$/, "");

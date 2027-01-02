@@ -23,6 +23,15 @@ const runtime = {
   digest: "Lf1A2KpglbuiGpGDZYmZmsCmo52VzpKJD/3UU2ZGbva1vx2SdrOy6regSTJEJ5+qLS+eyJTYZ6O78gwWNFPR3g==",
   files: ["sherpa-onnx.node", "sherpa-onnx-c-api.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll"],
 };
+if (process.platform === "darwin")
+  Object.assign(runtime, {
+    url: "https://registry.npmjs.org/sherpa-onnx-darwin-arm64/-/sherpa-onnx-darwin-arm64-2.0.4.tgz",
+    size: 10822267,
+    digest: "s4NckU2HXB+cdWVELMnSGcTEzPUXB4lHGipESIuCWnUdsLWE68YmGuxczykgaWqci5uHFp2Szd19YRcjsSAv4Q==",
+    files: ["sherpa-onnx.node", "libsherpa-onnx-c-api.dylib", "libonnxruntime.dylib"],
+  });
+// Where there is a strong one: Windows on Intel or AMD, and Macs with an Apple chip.
+const fits = (process.platform === "win32" && process.arch === "x64") || (process.platform === "darwin" && process.arch === "arm64");
 // A second model for those who speak Indonesian too, also mixed with English.
 const fromMore = "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/";
 const moreModel = [
@@ -70,7 +79,7 @@ class Ears {
     return [...model.map(({ name }) => name), ...runtime.files.slice(0, 3)].every((name) => fs.existsSync(path.join(dir, name)));
   }
   get active() {
-    return process.platform === "win32" && process.arch === "x64" && this.on() && !this.failed && this.here;
+    return fits && this.on() && !this.failed && this.here;
   }
   get incomplete() {
     return this.second.incomplete && !this.active;
@@ -167,7 +176,7 @@ class Ears {
     return this.active || this.second.available();
   }
   report() {
-    return { here: this.here, on: this.on(), runs: this.active, size, loading: this.loading, problem: this.problem, more: { here: this.moreHere, on: this.more(), size: moreSize, loading: this.loadingMore, problem: this.moreProblem }, can: process.platform === "win32" && process.arch === "x64" };
+    return { here: this.here, on: this.on(), runs: this.active, size, loading: this.loading, problem: this.problem, more: { here: this.moreHere, on: this.more(), size: moreSize, loading: this.loadingMore, problem: this.moreProblem }, can: fits };
   }
   // Gets it once, after they said so. A stopped download goes on where it was.
   async get() {

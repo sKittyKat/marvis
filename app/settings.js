@@ -659,7 +659,7 @@ const pages = {
         ),
       prefs.voice &&
         prefs.packagedVoice &&
-        prefs.platform === "win32" &&
+        prefs.platform !== "linux" &&
         toggles(
           "In a call, only react to my name",
           "In Discord, Teams and others. Or say “Marvis, ignore me” at any time.",

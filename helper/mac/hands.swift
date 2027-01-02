@@ -473,7 +473,10 @@ func roleOf(_ f: [String: CFTypeRef], _ above: String) -> String {
     if sub == "AXOutlineRow" { return "item" }
     return roles[role] ?? "group"
 }
+// The round buttons of every window have no names of their own, or odd ones.
+let lights = ["AXCloseButton": "Close", "AXMinimizeButton": "Minimize", "AXZoomButton": "Zoom", "AXFullScreenButton": "Full screen", "AXToolbarButton": "Toolbar"]
 func nameOf(_ f: [String: CFTypeRef], _ role: String) -> String {
+    if let usual = lights[words(f["AXSubrole"])] { return usual }
     var name = clean(words(f["AXTitle"]), 220)
     if name.isEmpty { name = clean(words(f["AXDescription"]), 220) }
     if name.isEmpty, role == "text" { name = clean(words(f["AXValue"]), 220) }
@@ -530,10 +533,8 @@ func visit(_ one: AXUIElement, _ walk: Walk, _ depthNow: Int, _ above: String, _
     if works {
         var value = ""
         if !secret, let raw = f["AXValue"], !["checkbox", "option", "tab", "button", "menu item"].contains(role) { value = clean(words(raw), 300) }
+        if let usual = lights[sub] { name = usual }
         if name.isEmpty, role != "field" { name = clean(words(f["AXHelp"]), 120) }
-        if name.isEmpty, role == "button" {
-            name = ["AXCloseButton": "Close", "AXMinimizeButton": "Minimize", "AXZoomButton": "Zoom", "AXFullScreenButton": "Full screen", "AXToolbarButton": "Toolbar"][sub] ?? ""
-        }
         var label = name
         if label.isEmpty, value.isEmpty, role != "field" {
             let id = clean(words(f["AXIdentifier"]), 40)

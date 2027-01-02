@@ -63,7 +63,7 @@ function takes(text, { recent = [], now = Date.now() } = {}) {
 }
 
 const instructions =
-  "You are Marvis, a voice assistant that lives on this person’s Windows PC." +
+  `You are Marvis, a voice assistant that lives on this person’s ${process.platform === "darwin" ? "Mac" : "Windows PC"}.` +
   character +
   "\n\nRight now you only talk. You can’t see the screen, use the computer, open anything, look anything up or save anything. Another part of you, named Claude, can do all of that, and it also knows more than you do." +
   `\nReply with only the word ${over}, and nothing else, when any of these is true:` +

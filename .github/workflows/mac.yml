@@ -21,7 +21,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: backup
-          key: base-0.9.12
+          key: base-3
       - name: This Mac
         run: |
           sw_vers; uname -m; csrutil status; swift --version 2>&1 | head -2
@@ -43,6 +43,14 @@ jobs:
         run: node test/mac/hands.mjs out/Marvis.app pictures
       - name: First start
         run: node test/mac/first.mjs out/Marvis.app pictures
+      - name: The whole of him
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node test/mac/whole.mjs out/Marvis.app pictures
+      - name: Hearing and speaking
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node test/mac/hear.mjs out/Marvis.app
       - name: Pack
         if: always()
         run: ditto -c -k --keepParent out/Marvis.app Marvis-mac-arm64.zip

@@ -97,6 +97,27 @@ if (!process.env.SKIP_HANDS) {
   run("swiftc", ["-O", "-swift-version", "5", "-target", "arm64-apple-macos13.0", "-o", at("Resources", "hands", "marvis-hands"), source], { stdio: "inherit" });
 }
 
+// ---- Marvis's own voices, from the people who made them
+const list = JSON.parse(fs.readFileSync(path.join(here, "helper/voice.json"), "utf8"));
+const voices = path.join(shelf, "voice");
+fs.mkdirSync(voices, { recursive: true });
+const get = async (url, digest, to) => {
+  if (fs.existsSync(to) && sha(to) === digest) return to;
+  console.log(`Downloading ${path.basename(to)}`);
+  const res = await fetch(url);
+  if (!res.ok) throw Error(`${url} answered ${res.status}`);
+  fs.writeFileSync(to, Buffer.from(await res.arrayBuffer()));
+  if (sha(to) !== digest) throw Error(`${path.basename(to)} isn’t the file it should be`);
+  return to;
+};
+const packed = await get(list.mac.url, list.mac.sha256, path.join(voices, "program-mac.tar.gz"));
+fs.mkdirSync(at("Resources", "voice"));
+run("tar", ["-xzf", packed, "-C", at("Resources", "voice"), "--strip-components=1"]);
+for (const [file, [from, , digest]] of Object.entries(list.files)) fs.copyFileSync(await get(list.from + from, digest, path.join(voices, file)), at("Resources", "voice", file));
+fs.copyFileSync(path.join(here, "helper/voice.yaml"), at("Resources", "voice", "voice.yaml"));
+fs.copyFileSync(path.join(here, "helper/voice.txt"), at("Resources", "voice", "NOTICE.txt"));
+fs.chmodSync(at("Resources", "voice", "pocket-tts"), 0o755);
+
 // ---- Signed without a certificate, as Macs with an Apple chip run nothing unsigned
 const rights = path.join(here, "helper/mac/rights.plist");
 const sign = (file, more = []) => run("codesign", ["--force", "--sign", "-", "--timestamp=none", ...more, file], { stdio: ["ignore", "pipe", "pipe"] });

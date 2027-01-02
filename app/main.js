@@ -1456,7 +1456,7 @@ let keyDown = false,
   pressedOver = false,
   // Whether holding the key is what made it listen.
   pressBegan = false;
-const pushes = () => windows && !!whisper && !waylandOnly && config.pushToTalk === true && config.voice !== false;
+const pushes = () => (windows || mac) && !!whisper && !waylandOnly && config.pushToTalk === true && config.voice !== false;
 const closed = () => muted() || (pushes() && !keyDown);
 const talkKeys = () => labels(talkKey?.current || shortcut);
 let talkKey, muteKey;
@@ -1716,7 +1716,7 @@ function settings() {
     voice: config.voice !== false,
     micMuted: config.micMuted === true,
     pushToTalk: pushes(),
-    pushes: windows && !!whisper,
+    pushes: (windows || mac) && !!whisper,
     talkKeys: talkKeys(),
     talkShortcut: config.talkShortcut || "",
     muteShortcut: muteKey?.current || "",
@@ -4966,7 +4966,7 @@ function startPops() {
       }),
     asks: ({ text, name }) =>
       direct
-        .agree({ action: "type", text }, { kind: scriptCost({ app: "powershell", text }), app: { id: "powershell", name: "Windows" }, title: tr("Read this again and again for “{name}”?", { name: name || tr("a pop-up") }), details: text.slice(0, 600) }, { check() {} })
+        .agree({ action: "type", text }, { kind: scriptCost({ app: "powershell", text }), app: { id: "powershell", name: mac ? "this Mac" : "Windows" }, title: tr("Read this again and again for “{name}”?", { name: name || tr("a pop-up") }), details: text.slice(0, 600) }, { check() {} })
         .then(
           () => true,
           () => false,
@@ -5023,7 +5023,7 @@ const byNameOnly = () => {
   return (theirCall || theirFilm || !!games?.listening) && !letIn;
 };
 function watchCall() {
-  if (asking || !(voice || ignoring) || process.platform !== "win32" || !hands.available) return;
+  if (asking || !(voice || ignoring) || !hands.available) return;
   asking = true;
   hands
     .ask("mic", {}, { limit: 3000 })
@@ -5045,10 +5045,10 @@ function watchCall() {
 }
 setInterval(watchCall, 2500);
 // Players, and browsers while a page fills the whole screen.
-const films = /^(?:vlc|mpv|mpc-?(?:hc|be)(?:64)?|potplayer(?:mini)?(?:64)?|wmplayer|microsoft\.media\.player|video\.ui|netflix|disney\+?|primevideo|kodi|plex(?:htpc)?|applicationframehost|chrome|msedge|firefox|brave|opera|vivaldi|arc|zen)$/i;
+const films = /^(?:vlc|iina|infuse|quicktime player|tv|safari|mpv|mpc-?(?:hc|be)(?:64)?|potplayer(?:mini)?(?:64)?|wmplayer|microsoft\.media\.player|video\.ui|netflix|disney\+?|primevideo|kodi|plex(?:htpc)?|applicationframehost|chrome|msedge|firefox|brave|opera|vivaldi|arc|zen)$/i;
 let around = 0;
 function lookAround(now) {
-  if (locked || process.platform !== "win32" || !hands.available || !hands.idle || now - around < 2000) return;
+  if (locked || !hands.available || !hands.idle || now - around < 2000) return;
   around = now;
   clips?.look();
   if (config.filmQuiet === false) return void (theirFilm = false);

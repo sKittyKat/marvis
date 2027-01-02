@@ -2,7 +2,7 @@
 // browser. It only touches what it opened itself.
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { wait } from "./app.mjs";
 
@@ -109,9 +109,10 @@ if (sheet) {
 const page = path.join(process.env.RUNNER_TEMP || "/tmp", "shop.html");
 fs.writeFileSync(page, `<!doctype html><title>Shop page</title><body style="font:20px sans-serif"><h1>Order</h1><label>Name <input id=n></label><label>Size <select id=s><option>Small<option>Medium<option>Large</select></label><label><input type=checkbox id=c> Gift</label><label>Secret <input type=password></label><button onclick="o.textContent='Ordered '+n.value+' '+s.value+' '+c.checked">Order now</button><p id=o></p><div style="height:3000px"></div><p>The end</p>`);
 const profile = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || "/tmp", "chrome-"));
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--window-size=1000,760", "file://" + page], { stdio: "ignore" });
+shell("open", ["-na", "Google Chrome", "--args", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--window-size=1000,640", "file://" + page]);
 const web = await find("chrome", "Shop page");
-ok("sees Chrome", web, await ask("windows"));
+ok("sees Chrome", web, { windows: await ask("windows"), runs: shell("bash", ["-c", "ps ax | grep -i chrome | head -5"]) });
+if (!web) shell("screencapture", ["-x", path.join(pics, "no-chrome.png")]);
 if (web) {
   await wait(1500);
   seen = await ask("read", { window: web.window });
@@ -156,7 +157,7 @@ console.log("     mic", JSON.stringify(await ask("mic")), "screen", JSON.stringi
 out = await ask("window", { window: web?.window, how: "close" });
 await wait(900);
 ok("closes a window", out.ok && !(await ask("windows")).windows?.some((w) => w.window === web?.window), out);
-chrome.kill();
+shell("pkill", ["-f", profile]);
 shell("osascript", ["-e", 'tell application "TextEdit" to quit saving no']);
 hands.close();
 console.log(`${good} right, ${bad} wrong`);

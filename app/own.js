@@ -444,4 +444,12 @@ const ownTool = {
     additionalProperties: false,
   },
 };
+// On a Mac all of this is about the Mac.
+const { hereWords } = require("./i18n");
+for (const name of ["instant", "use"]) {
+  const said = Own.prototype[name];
+  Own.prototype[name] = function (...args) {
+    return hereWords(said.apply(this, args));
+  };
+}
 module.exports = { Own, ownTool, ownNames };
