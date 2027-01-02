@@ -42,4 +42,7 @@ const shell = {
   board: /(?:^|[\s;&|(`])(?:rm|rmdir|mv|cp|ditto|rsync|touch|tee|truncate|ln|kill|killall|pkill|shutdown|reboot|launchctl|open|osascript|defaults\s+(?:write|delete)|sudo|chmod|chown|mkdir|dd|install|brew|npm|pip3?|git|ssh|scp|nc|eval|exec|source)\b|\bsed\s+-i|(?<![-=0-9&])>{1,2}\s*(?!\/dev\/null)\S|\bcurl\b[^\n|;]*\s(?:-X|--request|-d|--data\S*|-F|--form|-T|--upload-file|-o|-O|--output)\b/,
 };
 
-module.exports = { mac, keys, settingsPage, actions, told, shell };
+// The guides name keys as on Windows.
+const guide = (text) => (mac ? text.replace(/\bctrl\b/g, "cmd").replace(/\bCtrl\b/g, "Cmd").replace(/\balt\b(?=\+| and| key)/g, "option").replace(/read its pixels in powershell with System\.Drawing/, "read its pixels in shell with sips -g pixelWidth -g pixelHeight -g dpiWidth").replace(/\bpowershell\b/gi, "shell") : text);
+
+module.exports = { mac, guide, keys, settingsPage, actions, told, shell };

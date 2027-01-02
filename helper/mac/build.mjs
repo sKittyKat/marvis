@@ -27,13 +27,24 @@ const shelf = path.join(here, "backup");
 fs.mkdirSync(shelf, { recursive: true });
 const zip = path.join(shelf, path.basename(base.url));
 const sha = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-if (!fs.existsSync(zip) || sha(zip) !== base.sha256) {
-  console.log(`Downloading ${path.basename(zip)}`);
-  const res = await fetch(base.url);
-  if (!res.ok) throw Error(`${base.url} answered ${res.status}`);
-  fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
-  if (sha(zip) !== base.sha256) throw Error("That isn’t the file it should be.");
+// Once, and only exactly the file that was tested.
+async function get(url, digest, to) {
+  if (fs.existsSync(to) && sha(to) === digest) return to;
+  console.log(`Downloading ${path.basename(to)}`);
+  for (let i = 0; ; i++)
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw Error(`${url} answered ${res.status}`);
+      fs.writeFileSync(to, Buffer.from(await res.arrayBuffer()));
+      break;
+    } catch (error) {
+      if (i >= 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000 * (i + 1)));
+    }
+  if (sha(to) !== digest) throw Error(`${path.basename(to)} isn’t the file it should be`);
+  return to;
 }
+await get(base.url, base.sha256, zip);
 const app = path.join(out, name + ".app");
 fs.rmSync(app, { recursive: true, force: true });
 const raw = path.join(out, "raw");
@@ -101,15 +112,6 @@ if (!process.env.SKIP_HANDS) {
 const list = JSON.parse(fs.readFileSync(path.join(here, "helper/voice.json"), "utf8"));
 const voices = path.join(shelf, "voice");
 fs.mkdirSync(voices, { recursive: true });
-const get = async (url, digest, to) => {
-  if (fs.existsSync(to) && sha(to) === digest) return to;
-  console.log(`Downloading ${path.basename(to)}`);
-  const res = await fetch(url);
-  if (!res.ok) throw Error(`${url} answered ${res.status}`);
-  fs.writeFileSync(to, Buffer.from(await res.arrayBuffer()));
-  if (sha(to) !== digest) throw Error(`${path.basename(to)} isn’t the file it should be`);
-  return to;
-};
 const packed = await get(list.mac.url, list.mac.sha256, path.join(voices, "program-mac.tar.gz"));
 fs.mkdirSync(at("Resources", "voice"));
 run("tar", ["-xzf", packed, "-C", at("Resources", "voice"), "--strip-components=1"]);

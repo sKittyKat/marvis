@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { guide } = require("./on-mac");
 
 // What Marvis knows about creative work: one short text for each craft and each
 // app. Claude only gets the ones that fit the request and what is in front, and
@@ -20,7 +21,7 @@ class Skills {
       const at = text.indexOf("\n---\n");
       const head = Object.fromEntries(text.slice(0, at).split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
       const words = [...new Set(list(head.words))];
-      this.read.push({ id: file.slice(0, -3), name: head.name, apps: list(head.apps), words, tool: !!head.tool, body: text.slice(at + 5).trim() });
+      this.read.push({ id: file.slice(0, -3), name: head.name, apps: list(head.apps), words, tool: !!head.tool, body: guide(text.slice(at + 5).trim()) });
       for (const word of words) this.often.set(word, (this.often.get(word) || 0) + 1);
     }
     return this.read;

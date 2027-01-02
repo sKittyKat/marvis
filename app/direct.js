@@ -1117,7 +1117,7 @@ class Direct {
       case "keys": {
         const item = step.ref == null && !step.name ? null : await this.control(step, signal);
         // Only keys that follow on from what just closed a pop-up go on behind it.
-        const whole = step.window || /^(?:alt\+f4|(?:ctrl\+)?(?:shift\+)?(?:w|f4|q)|enter|return|space|delete|backspace)$/i.test(String(step.keys || step.text || "").replace(/\s/g, ""));
+        const whole = step.window || /^(?:alt\+f4|(?:(?:ctrl|cmd)\+)?(?:shift\+)?(?:w|f4|q)|enter|return|space|delete|backspace)$/i.test(String(step.keys || step.text || "").replace(/\s/g, ""));
         const w = item || (await (whole ? this.exactly(step, signal) : this.window(step, signal)));
         // Keys for the window would land in a pop-up nobody knew of.
         if (first && !item) {
@@ -1127,7 +1127,7 @@ class Direct {
         }
         const keys = String(step.keys || step.text || "").toLowerCase().replace(/\s/g, "");
         if (!keys) throw Error("Give keys.");
-        const like = { action: "press", text: keys, effect };
+        const like = { action: "press", text: mac ? keys.replace(/\b(?:cmd|command)\b/g, "primary").replace(/\b(?:option|opt)\b/g, "alt") : keys, effect };
         let kind = cost(like, { app: app(w) });
         // Function keys and the like, which only do what the app shows.
         if (kind === "unknown" && effect === "none" && !/(?:^|\+)(?:enter|space)$/.test(keys)) kind = null;
@@ -1135,7 +1135,7 @@ class Direct {
         const asked = await this.agree(like, { kind, item: undefined, app: app(w) }, { check });
         this.say("Pressing {name}", keys);
         go(item);
-        const front = /^(?:win|meta)\b|^alt\+(?:tab|f4)$/.test(keys);
+        const front = mac ? /^cmd\+(?:tab|space|q|h)$/.test(keys) : /^(?:win|meta)\b|^alt\+(?:tab|f4)$/.test(keys);
         await this.unwatched(keys, () =>
           ask("keys", { window: w.window, ref: item?.ref, keys, times: step.times || 1, stay: front }, 30000),
         );

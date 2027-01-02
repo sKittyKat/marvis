@@ -52,7 +52,6 @@ jobs:
         continue-on-error: true
         run: node test/mac/hear.mjs out/Marvis.app
       - name: Pack
-        if: always()
         run: ditto -c -k --keepParent out/Marvis.app Marvis-mac-arm64.zip
       - uses: actions/upload-artifact@v6
         if: always()
